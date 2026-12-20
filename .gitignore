@@ -1,0 +1,8 @@
+# MyST build output
+_build/
+
+# Python and editor caches
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store

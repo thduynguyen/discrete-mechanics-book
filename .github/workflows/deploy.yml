@@ -1,0 +1,59 @@
+# Builds the MyST book at the repository root and deploys it to GitHub Pages.
+# In GitHub repository settings, enable Pages with Source: GitHub Actions.
+
+name: Deploy Book to GitHub Pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - '**.md'
+      - '**.ipynb'
+      - '**.css'
+      - 'figures/**'
+      - 'plugins/**'
+      - 'myst.yml'
+      - 'tools/check_site.py'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+env:
+  # The site is served from https://<owner>.github.io/<repository>/
+  BASE_URL: /${{ github.event.repository.name }}
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.x
+      - name: Install MyST Markdown
+        run: npm install -g mystmd
+      - name: Build HTML book
+        run: myst build --html
+      - name: Check built pages for math errors
+        run: python3 tools/check_site.py
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: './_build/html'
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
