@@ -1,7 +1,7 @@
 """Build and execute a companion notebook of the book.
 
 Usage, from the repository root, with a Python that has nbformat, nbclient,
-ipykernel, numpy, scipy and plotly:
+ipykernel, jax, numpy and plotly:
 
     python3 tools/nb.py chapter01_examples
 
@@ -45,8 +45,8 @@ Licensed under the BSD 3-Clause License. See LICENSE.md for details."""
 
 INSTALL_DEPS = """try:
     import google.colab
-    # Install the scientific Python stack used by this notebook.
-    %pip install --quiet numpy scipy plotly
+    # Install the companion package of the book and the plotting library.
+    %pip install --quiet plotly "git+https://github.com/thduynguyen/discrete-mechanics-book"
 except ImportError:
     pass  # Not running on Colab, do nothing"""
 
@@ -103,7 +103,7 @@ def build(stem):
         "display_name": "Python 3", "language": "python", "name": "python3"}
     notebook.metadata["language_info"] = {"name": "python"}
     for i, cell in enumerate(notebook.cells):
-        cell["id"] = f"cell-{i:03d}"
+        cell["id"] = f"{name[:9]}-cell-{i:03d}"
 
     failed = False
     try:

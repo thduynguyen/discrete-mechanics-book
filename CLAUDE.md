@@ -2,8 +2,31 @@
 
 This repository holds the book *Discrete Mechanics and Variational
 Integrators*. Before writing or editing any chapter, apply the principles
-below; `tools/WRITING_GUIDE.md` gives the conventions, the chapter skeleton
+below; `tools/WRITING_GUIDE.md` gives the conventions, the chapter skeletons
 and the running examples, and `tools/README.md` explains the tools.
+
+## Order of exposition
+
+The book states a general formulation first and derives everything else from
+it. `chapter00.md` states the discrete variational principle; each part
+states the form the principle takes for its class of systems; known
+integrators, constraint methods and contact models then appear as special
+cases. Every part has four kinds of chapter, in this order:
+
+1. **Theory.** State the general formulation of the part and derive its
+   consequences.
+2. **Special cases.** Recover each known method from the general result by
+   naming the choice that produces it.
+3. **Realization.** Give every mathematical object of the theory a Python
+   protocol with the same name, and every special case a class that
+   satisfies the protocol. The code is written in JAX, which specializes
+   each generic function for the classes it is called with.
+4. **Examples.** Run the code on the running examples of the part; the
+   companion notebook asserts every number that the text quotes.
+
+Never derive a result on an example and generalize afterwards. An example
+may illustrate a general statement in one sentence beside it; a worked
+example belongs in an Examples chapter.
 
 ## Principles
 
@@ -44,12 +67,17 @@ and the running examples, and `tools/README.md` explains the tools.
      explained, and deliver all of it.
    - *Logos* is the argument. Every claim follows from what the reader
      already has, and its grounds follow it: a derivation, a proof in a
-     dropdown, or numbers that the notebook asserts. Nothing is used
-     before it is defined.
-   - *Pathos* is the reader's wish to know. Start from the simulation
-     problem the reader wants to solve ("keep a simulated pendulum from
-     gaining energy over ten thousand steps"), not from an abstract
-     definition.
+     dropdown, or numbers that a notebook asserts. Nothing is used before it
+     is defined.
+   - *Pathos* is the reader's wish to know. Open with the simulation
+     problem that the general statement solves ("advance a grasped object
+     by one time step without letting it creep"), in one paragraph, then
+     state the general formulation. The problem motivates the statement;
+     it is not a worked example.
+   - Never open a chapter or the book with its full general equation. Show
+     the problem first, with a number or a figure, then state the idea in
+     words, then give the simplest form of the equation, and add one term
+     at a time, each with the reason it is needed.
 
 **Write the skeleton first.** Before expanding or editing a chapter, write
 its topic sentences alone, one per paragraph, and read them as a sequence:
@@ -76,6 +104,12 @@ topic sentence obeys four rules:
   the symbols after the formula.
 - **Do not presuppose what the paragraph establishes.** State the result;
   do not refer to the result as already known.
+- **Name what the paragraph lists.** A topic sentence that announces a
+  number of things names them: "forces of two kinds, constraint forces and
+  applied forces", not "forces of two kinds".
+
+**Bold a term where it is defined**, once, in the sentence that defines it.
+Bold nothing else in running text, except **NOT**.
 
 **Prefer a few large paragraphs to many small ones.** Gather all sentences
 that support one claim under one topic sentence, and start a new paragraph
@@ -104,8 +138,22 @@ only for a new claim.
 
 ## Audience
 
-Robotics engineers, physicists, computer graphics practitioners and
-advanced undergraduates who know multivariable calculus, linear algebra and
-basic ordinary differential equations. No prior exposure to differential
-geometry or symplectic mechanics is assumed; geometric ideas are built
-from concrete simulation problems.
+Graduate students and researchers in robotics, computer graphics and
+computational mechanics who want to build a rigid-body simulator and to
+understand why it is correct.
+
+The reader knows multivariable calculus, linear algebra, ordinary
+differential equations, Newtonian mechanics, and numerical optimization at
+the level of Newton's method and nonlinear least squares. The reader also
+knows Lie groups as a factor graph library such as GTSAM uses them:
+$\mathrm{SO}(3)$, $\mathrm{SE}(3)$, tangent spaces, the exponential map and
+retractions. The reader programs in Python with NumPy.
+
+Of Newtonian mechanics, assume only $F = ma$. Review potential energy, the
+gradient as a force, work and virtual displacements where they are first
+used, starting from an everyday case (gravity, a spring, a ball in a bowl).
+
+The reader is **NOT** assumed to know Lagrangian or Hamiltonian mechanics,
+adjoint and coadjoint actions, symplectic geometry, convex analysis or
+nonsmooth mechanics. The book builds each of these where a general
+statement first needs it.

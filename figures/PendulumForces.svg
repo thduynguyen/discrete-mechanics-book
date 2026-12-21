@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 340" width="640" height="340" role="img" aria-labelledby="title desc">
+  <title id="title">Forces on the mass of a pendulum</title>
+  <desc id="desc">A mass hangs on a rod from a pivot. Gravity pulls it straight down and is known. The rod pulls it toward the pivot with a tension that is unknown. A dashed circle marks the positions that the rod allows.</desc>
+  <rect width="640" height="340" fill="#ffffff"/>
+  <polyline points="116.83,155.67 121.86,161.72 127.16,167.52 132.73,173.08 138.55,178.37 144.60,183.38 150.88,188.11 157.37,192.55 164.06,196.68 170.93,200.49 177.98,203.99 185.17,207.15 192.51,209.98 199.96,212.47 207.53,214.61 215.19,216.40 222.92,217.83 230.70,218.90 238.53,219.61 246.39,219.96 254.25,219.95 262.10,219.57 269.93,218.83 277.71,217.73 285.44,216.27 293.09,214.45 300.64,212.28 308.09,209.77 315.42,206.91 322.60,203.72 329.63,200.20 336.49,196.35 343.16,192.20 349.64,187.74 355.90,182.99 361.94,177.95 367.73,172.64 373.28,167.06 378.56,161.24 383.56,155.17 388.28,148.89" fill="none" stroke="#d0d7de" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 5"/>
+  <line x1="205.00" y1="50.00" x2="295.00" y2="50.00" stroke="#24292f" stroke-width="3"/>
+  <line x1="210.00" y1="50.00" x2="217.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="220.00" y1="50.00" x2="227.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="230.00" y1="50.00" x2="237.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="240.00" y1="50.00" x2="247.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="250.00" y1="50.00" x2="257.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="260.00" y1="50.00" x2="267.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="270.00" y1="50.00" x2="277.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="280.00" y1="50.00" x2="287.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="290.00" y1="50.00" x2="297.00" y2="42.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="250.00" y1="50.00" x2="354.66" y2="183.96" stroke="#24292f" stroke-width="3"/>
+  <circle cx="250.00" cy="50.00" r="4.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="354.66" y1="183.96" x2="308.49" y2="124.86" stroke="#cf222e" stroke-width="3.5"/>
+  <polygon points="302.33,116.98 312.03,122.09 304.94,127.63" fill="#cf222e"/>
+  <line x1="354.66" y1="183.96" x2="354.66" y2="258.96" stroke="#1a4fa0" stroke-width="3.5"/>
+  <polygon points="354.66,268.96 350.16,258.96 359.16,258.96" fill="#1a4fa0"/>
+  <circle cx="354.66" cy="183.96" r="13.00" fill="#f6f8fa" stroke="#24292f" stroke-width="2"/>
+  <text x="354.66" y="188.96" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">m</text>
+  <text x="376.66" y="243.96" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="start">gravity  m g</text>
+  <text x="376.66" y="263.96" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">known</text>
+  <text x="366.66" y="113.96" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="start">tension  τ</text>
+  <text x="366.66" y="133.96" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">unknown</text>
+  <text x="280.00" y="130.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="end">rod, length ℓ</text>
+  <text x="120.00" y="255.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">the rod keeps the mass</text>
+  <text x="120.00" y="273.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">on this circle</text>
+</svg>

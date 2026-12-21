@@ -10,16 +10,25 @@ how to run the tools.
 
 ## 1. Reader and style
 
-The reader knows multivariable calculus, linear algebra and basic ODEs, and
-wants to understand and implement physically faithful simulators.
+The reader is a graduate student or researcher who knows numerical
+optimization, Lie groups at the level of GTSAM, and Python with NumPy, and who
+wants to build a rigid-body simulator and understand why it is correct.
+`CLAUDE.md` lists what the reader does and does not know.
 
+- State the general formulation first, then its special cases, then its
+  realization in code, then examples (`CLAUDE.md`, "Order of exposition").
 - Give the answer first, then the derivation. Under each section heading,
   one italic sentence states what the section establishes; the first
   paragraph explains why the reader needs it.
 - Keep topic sentences short (at most 25 words) and single-claim. Check
   with `python3 tools/skeleton.py --flagged chapterNN.md`.
-- Introduce a concept only where it is first used. Hint at generalizations
-  in the **Where this leads** paragraph of the Summary.
+- Introduce a concept in the theory chapter whose general statement needs
+  it. Hint at generalizations in the **Where this leads** paragraph of the
+  Summary.
+- Name a special case by the choice that produces it: "the trapezoidal
+  discrete Lagrangian gives the Störmer-Verlet method".
+- Name a protocol after the mathematical object it stands for, and
+  introduce it only after the mathematics that defines it.
 - Back every mathematical claim with a formula, and assert every quoted
   numerical value in the chapter's companion notebook.
 - Define every symbol before using it and register shared symbols in
@@ -47,27 +56,63 @@ wants to understand and implement physically faithful simulators.
 - Cross-reference chapters as `[Chapter 3](chapter03.md)`.
 - Wrap prose at about 78 columns.
 
-## 2. Chapter skeleton
+## 2. Chapter skeletons
+
+Every chapter opens with a topic paragraph: the question left open by the
+previous chapter, what this chapter establishes, what it assumes, and who
+can skip it. Every chapter ends with a Summary and a References section.
+The sections between them depend on the kind of chapter.
+
+**Theory chapter.**
 
     # Chapter NN: Title
 
-    The topic paragraph: the simulation question left open by the previous
-    chapter, what this chapter establishes, what it assumes, and who can
-    skip it.
+    The topic paragraph, opening with the simulation problem that the
+    general statement solves.
 
-    **Run the examples.** The code of this chapter's examples is in the
-    companion notebook [chapterNN_examples.ipynb](chapterNN_examples.ipynb),
-    which runs online:
-    [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/thduynguyen/discrete-mechanics-book/blob/main/chapterNN_examples.ipynb)
-
-    ## 1. Motivation and physical example
-    ## 2. Variational formulation
-    ## 3. Update map and conserved quantities
-    ## 4. Implementation and numerical verification
-    ## 5. Failure modes and trade-offs
-    ## 6. Summary
+    ## 1. Motivation (titled by its content)
+    ## 2. Statement
+    ## 3. Derivation
+    ## 4. Consequences
+    ## 5. Summary
     (chapterNN-references)=
-    ## 7. References
+    ## 6. References
+
+Section 1 answers "where does the general statement come from?" before the
+statement appears. It starts from what the reader already knows (Newton's
+law, the previous part) and arrives at the form that Section 2 states in
+general. A Theory chapter whose statement follows directly from the
+previous chapter may fold the motivation into the first paragraphs of
+Statement.
+
+**Special cases chapter.**
+
+    ## 1. The general result and its free choices
+    ## 2. to N-2. One section per special case, titled by the method's name
+    ## N-1. Summary
+    ## N. References
+
+Section 1 ends with a table: one row per special case, with the choice
+that produces it and the section that derives it.
+
+**Realization chapter.**
+
+    ## 1. From mathematical objects to protocols
+    ## 2. to N-3. One section per protocol, with the classes that satisfy it
+    ## N-2. Solving a step
+    ## N-1. Summary
+    ## N. References
+
+Section 1 ends with a table: one row per mathematical object, with its
+protocol and the classes that satisfy it.
+
+**Examples chapter.**
+
+    ## 1. Systems and parameters
+    ## 2. to N-3. One section per experiment
+    ## N-2. Failure modes and trade-offs
+    ## N-1. Summary
+    ## N. References
 
 The **Summary** opens with "Three things carry forward from this chapter."
 followed by three bullet points with their key formulas, and ends with a
@@ -78,25 +123,45 @@ Do not write a "Previous / Next" footer or front matter by hand;
 
 ## 3. Running examples
 
-Reuse a small family of concrete physical systems across chapters so that
-methods can be compared directly:
+Each part realizes its theory on the same few systems, so that special
+cases can be compared directly:
 
-1. **Harmonic oscillator** (Chapter 1): unit mass $m = 1$, stiffness
-   $k = 1$, natural frequency $\omega = 1$, initial state
-   $(q_0, p_0) = (1, 0)$, energy $H(q, p) = \frac{1}{2}(p^2 + q^2) = 0.5$.
-2. **Simple nonlinear pendulum** (Chapter 1): $m = 1$, length $\ell = 1$,
-   gravity $g = 9.81$, $L(\theta, \dot{\theta}) = \frac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$.
-3. **Planar double pendulum** (Part I–III): coupled nonlinear inertia matrix
-   $M(q)$, chaotic trajectories, holonomic constraint formulation.
-4. **Free and actuated 3D rigid body** (Part III): rotation matrix
-   $R \in \mathrm{SO}(3)$ and pose $(R, x) \in \mathrm{SE}(3)$.
-5. **Bouncing and sliding block** (Part IV): unilateral floor constraint
-   $\phi(q) \ge 0$, impact restitution, and Coulomb friction.
+1. **Part I, flat coordinates.** Simple pendulum ($m = 1$, $\ell = 1$,
+   $g = 9.81$, $L(\theta, \dot{\theta}) = \frac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$)
+   and planar double pendulum in joint angles, with and without a motor
+   torque and joint damping.
+2. **Part II, Lie groups.** Free rigid body with three distinct moments of
+   inertia on $\mathrm{SO}(3)$; rigid body with gravity and thrust on
+   $\mathrm{SE}(3)$.
+3. **Part III, constraints.** The double pendulum of Part I as two rigid
+   bodies joined by hinges; a serial robot arm.
+4. **Part IV, contact.** Block on a floor: falling, sliding to rest, and
+   rocking on a face; block held between two fingers.
+5. **Part V, batched simulation.** In-hand reorientation of a block.
 
-Every companion notebook defines the system it runs so it executes
-standalone in Colab.
+Every Examples chapter states the parameters of the systems it runs.
 
-## 4. Companion notebooks
+## 4. Companion code and notebooks
+
+The companion code is Python on JAX. A Realization chapter defines
+protocols and classes; an Examples chapter runs them in its notebook.
+
+- Give every mathematical object one `typing.Protocol`, named after the
+  object: `Lagrangian`, `DiscreteLagrangian`, `LieGroup`, `Constraint`,
+  `ContactLaw`. Give every special case one class that satisfies the
+  protocol. Write each algorithm once, against protocols only.
+- Make every class a dataclass that JAX treats as a tree of arrays, so
+  that `jit`, `grad` and `vmap` apply to functions of it.
+- Obtain derivatives with `jax.grad` and `jax.jacfwd`. Derive a derivative
+  by hand in the text only where the derivation teaches the mathematics,
+  and assert that it equals the automatic one.
+- Enable 64-bit floats (`jax.config.update("jax_enable_x64", True)`) in
+  every notebook; the energy and momentum tests need them.
+- Give every array a fixed shape. Represent a set of varying size, such as
+  the active contacts, by a fixed-capacity array with a mask, and bound
+  every iteration by a fixed count.
+- Quote code in the text only to show a protocol or the class of a special
+  case; refer to the source file for the rest.
 
 Write `tools/src/chapterNN_examples.py` in percent format (see `tools/nb.py`)
 and generate the `.ipynb` with:
@@ -105,9 +170,9 @@ and generate the `.ipynb` with:
 
 - First cell: markdown title `# Chapter NN examples: ...` linking to
   `https://thduynguyen.github.io/discrete-mechanics-book/chapterNN`.
-- Second cell: imports (`numpy`, `scipy`, `plotly`).
+- Second cell: imports (`jax`, `numpy`, `plotly`).
 - Prefer Plotly for interactive figures inside notebooks.
-- Fix random seeds (`np.random.default_rng(0)`).
+- Fix random seeds (`jax.random.key(0)`).
 - Pin every numerical value quoted in the chapter text with `assert`
   (`np.isclose` / `np.allclose`).
 

@@ -27,33 +27,35 @@ README = os.path.join(os.path.dirname(HERE), "README.md")
 
 TITLE = "Discrete Mechanics and Variational Integrators"
 DESCRIPTION = (
-    "Physics simulation from discrete variational principles: symplectic "
-    "integrators, Lie groups, constraints, contact, and differentiable "
-    "simulation."
+    "Rigid-body simulation from one discrete variational principle: "
+    "variational integrators, Lie groups, constraints and contact as "
+    "special cases, realized as Python protocols in JAX."
 )
 REPO = "thduynguyen/discrete-mechanics-book"
 GITHUB = f"https://github.com/{REPO}"
 SITE = "https://thduynguyen.github.io/discrete-mechanics-book/"
 
 PARTS = [
-    ("Part I: Foundations of Discrete Mechanics", range(1, 6),
-     "Why standard ODE solvers drift in energy, how Hamilton's principle "
-     "discretizes directly into the discrete Euler-Lagrange equations, and "
-     "why variational integrators preserve symplectic structure and momentum."),
-    ("Part II: Higher-Order and Forced Systems", range(6, 10),
-     "Quadrature-based higher-order schemes, external forces and damping via "
-     "the discrete Lagrange-d'Alembert principle, adaptive steps, and "
-     "multirate splitting for stiff dynamics."),
-    ("Part III: Geometry, Rigid Bodies, and Constraints", range(10, 14),
-     "Holonomic constraints, Lie-group variational integrators on SO(3) and "
-     "SE(3), articulated multibody systems, and nonholonomic constraints."),
-    ("Part IV: Contact, Impact, and Friction", range(14, 18),
-     "Unilateral constraints, variational impact integrators, complementarity "
-     "formulations, Coulomb friction, and assembling a rigid-body contact "
-     "simulator."),
-    ("Part V: Control, Estimation, and Differentiable Simulation", range(18, 21),
-     "Implicit differentiation through variational steps, direct trajectory "
-     "optimization with discrete mechanics, and robotics case studies."),
+    ("Part I: The variational principle in flat coordinates", range(1, 7),
+     "Hamilton's principle and the Lagrange-d'Alembert principle, their "
+     "discrete counterparts, and the classical symplectic integrators as "
+     "special cases."),
+    ("Part II: Symmetry and Lie groups", range(7, 13),
+     "The principle on a Lie group, adjoint and coadjoint actions, "
+     "Euler-Poincaré reduction, and Lie group variational integrators, with "
+     "the rigid body as a special case."),
+    ("Part III: Constraints", range(13, 18),
+     "Holonomic constraints through Lagrange multipliers, with SHAKE, "
+     "RATTLE, joints and minimal coordinates as special cases."),
+    ("Part IV: Contact", range(18, 24),
+     "The one-step contact law of nonsmooth mechanics, with exact Coulomb "
+     "friction, convex relaxations and compliant contact as special cases."),
+    ("Part V: Batched simulation", range(24, 26),
+     "The simulator restructured for parallel rollouts, and its step as the "
+     "dynamics model of sampling-based control and reinforcement learning."),
+    ("Part VI: Extensions", range(26, 29),
+     "Higher-order discrete Lagrangians, nonholonomic constraints and "
+     "variational collision integrators."),
 ]
 APPENDICES = ["appendix_a.md", "appendix_b.md", "appendix_c.md"]
 LICENSE = "LICENSE.md"
@@ -73,56 +75,67 @@ def notice():
 INTRO = 0  # chapter00.md, listed before Part I
 
 SUMMARY = {
-    0: "Why discrete mechanics matters for simulation, how the book is "
-       "organized, the running examples, and how to read and comment.",
-    1: "How explicit and implicit Euler distort energy and phase-space volume "
-       "on the harmonic oscillator and pendulum, and why Störmer-Verlet "
-       "avoids long-term drift.",
-    2: "Configuration manifolds, Lagrangians, Hamilton's principle, and the "
-       "continuous Euler-Lagrange equations.",
-    3: "Discretizing the action integral instead of the ODE, the discrete "
-       "Lagrangian, and the discrete Euler-Lagrange equations.",
-    4: "Symplectic maps, discrete Noether's theorem for momentum "
-       "conservation, and backward error analysis for bounded energy error.",
-    5: "Discrete Legendre transforms, position-momentum updates, and the "
-       "connection to partitioned Runge-Kutta methods.",
-    6: "Constructing high-order variational integrators from quadrature rules "
-       "and polynomial function spaces.",
-    7: "Incorporating actuators, damping, and external forces through the "
-       "discrete Lagrange-d'Alembert principle.",
-    8: "Time-reparameterized actions and variable step sizes that preserve "
-       "symplectic geometry.",
-    9: "Separating fast and slow forces with multirate and splitting "
-       "variational schemes.",
-    10: "Enforcing holonomic constraints with discrete Lagrange multipliers "
-        "and projection-free updates (RATTLE and SHAKE).",
-    11: "Variational integrators directly on rotation and pose manifolds "
-        "SO(3) and SE(3) without coordinate singularities.",
-    12: "Articulated rigid-body chains in maximal and minimal coordinates.",
-    13: "Velocity-level nonholonomic constraints such as rolling wheels and "
-        "skates in discrete mechanics.",
-    14: "Unilateral constraints, impact times, and energy-momentum consistent "
-        "variational collision integrators.",
-    15: "Multi-contact simulation through linear and nonlinear "
-        "complementarity problems.",
-    16: "Friction cones, maximum dissipation, and time-stepping with "
-        "Coulomb friction.",
-    17: "Putting geometry, constraints, contact, and friction together into a "
-        "complete rigid-body simulator.",
-    18: "Computing exact gradients through variational steps via the implicit "
-        "function theorem and discrete adjoints.",
-    19: "Discrete mechanics and optimal control (DMOC): direct trajectory "
-        "optimization with variational defects.",
-    20: "System identification, state estimation, and robotics simulation "
-        "case studies.",
+    0: "The discrete variational principle, the methods it contains as "
+       "special cases, the parts of the book, and the mapping from "
+       "mathematics to code.",
+    1: "The action, its variation, forces, and Noether's theorem from the "
+       "boundary term.",
+    2: "The discrete action, the forced discrete Euler-Lagrange equations, "
+       "discrete momentum, discrete Noether's theorem and symplecticity.",
+    3: "The continuous limit of the discrete principle, and why constraint "
+       "forces drop out of the Euler-Lagrange equations.",
+    4: "Symplectic Euler, Störmer-Verlet, implicit midpoint and Newmark "
+       "methods, each from one choice of discrete Lagrangian.",
+    5: "The protocols Lagrangian, Quadrature, DiscreteLagrangian and "
+       "DiscreteForce, and a time step solved by Newton's method.",
+    6: "Energy and momentum of the simple and double pendulum, compared "
+       "with the Euler and Runge-Kutta methods.",
+    7: "Trivialized velocity and momentum, and the adjoint and coadjoint "
+       "actions.",
+    8: "The Euler-Poincaré equations, with forces and with broken symmetry.",
+    9: "Lie group variational integrators for a general group and a general "
+       "map from the Lie algebra to the group.",
+    10: "Euler's equations, the Moser-Veselov integrator and the heavy top "
+        "as special cases.",
+    11: "The protocols LieGroup, Cotangent and ReducedLagrangian, and the "
+        "classes SO3 and SE3.",
+    12: "A tumbling block on SO(3) and a body with gravity and thrust on "
+        "SE(3).",
+    13: "Lagrange multipliers in the continuous and the discrete principle.",
+    14: "SHAKE and RATTLE, and each joint type as a constraint between two "
+        "poses.",
+    15: "Parametrizations of the constraint set that remove the multipliers.",
+    16: "The protocol Constraint, joint factors, and the factor graph of a "
+        "mechanism.",
+    17: "The double pendulum as two hinged bodies, and a serial robot arm.",
+    18: "Unilateral constraints, impulses as measures, and Coulomb's law as "
+        "a cone inclusion.",
+    19: "The contact problem of one time step in terms of a cone, a "
+        "compliance and a friction correction.",
+    20: "Exact Coulomb friction, convex relaxations, regularized convex "
+        "contact, compliant contact and barrier contact.",
+    21: "Newton's method, operator splitting, projected Gauss-Seidel and "
+        "interior-point methods, each matched to the structure it needs.",
+    22: "The protocols ContactGeometry, Cone and ContactLaw, and their "
+        "refinements.",
+    23: "A block falling, sliding and rocking on a floor, and a block held "
+        "between two fingers.",
+    24: "Flat storage, fixed iteration counts and masks for parallel "
+        "rollouts.",
+    25: "The time step as a dynamics model, and a comparison of integrators "
+        "on a manipulation task.",
+    26: "Discrete Lagrangians of higher order from quadrature rules and "
+        "polynomial paths.",
+    27: "Velocity constraints such as rolling without slipping.",
+    28: "Impact times as variables of the discrete action.",
 }
 APPENDIX_SUMMARY = {
     "appendix_a.md": "Every symbol of the book, its meaning, and where it is "
                      "first introduced.",
-    "appendix_b.md": "Reference formulas for Lie groups SO(3) and SE(3), "
-                     "exponential maps, and Cayley maps.",
-    "appendix_c.md": "Summary table of variational integrators, their "
-                     "discrete Lagrangians, order, and preserved invariants.",
+    "appendix_b.md": "Reference formulas for SO(3) and SE(3): exponential, "
+                     "logarithm, adjoint and their derivatives.",
+    "appendix_c.md": "Every protocol of the companion code, the mathematical "
+                     "object it stands for, and the classes that satisfy it.",
 }
 
 
@@ -228,18 +241,18 @@ def write_index():
     if NOTICE:
         out += notice().strip("\n").split("\n") + [""]
     out += [
-        "This book builds physics simulators from discrete mechanics and "
-        "variational\nintegrators. Instead of discretizing Newton's or "
-        "Lagrange's equations of\nmotion directly, a variational integrator "
-        "discretizes Hamilton's action\nprinciple and derives the time-stepping "
-        "map from stationarity of the discrete\naction.", "",
-        "That shift yields simulators that preserve momentum exactly, keep "
-        "energy\nerror bounded over long horizons, respect Lie-group geometry "
-        "such as\nrotations and rigid-body poses, and handle constraints, "
-        "impacts, and\ndifferentiation cleanly.", "",
-        f"Start with the [introduction]({chapter(INTRO)}): it motivates the "
-        "variational\napproach, maps out the chapters, introduces the running "
-        "examples, and\nexplains how to leave margin comments."
+        "This book derives a rigid-body simulator from one statement, the "
+        "discrete\nvariational principle. A time step is the stationarity "
+        "condition of a\ndiscrete action, with forces, joint impulses and "
+        "contact impulses added\nthrough the discrete Lagrange-d'Alembert "
+        "principle.", "",
+        "Known integrators, constraint methods and contact models appear as "
+        "special\ncases of that statement. Every part of the book gives the "
+        "general theory\nfirst, then the special cases, then Python protocols "
+        "that express the theory\nin code, then examples.", "",
+        f"Start with [Chapter 0]({chapter(INTRO)}): it states the principle, "
+        "lists its special\ncases, maps the parts of the book, and explains "
+        "how to leave margin comments."
         if exists(chapter(INTRO)) else "", "",
     ]
     if exists(chapter(INTRO)):
@@ -267,13 +280,13 @@ def write_index():
                        f"{APPENDIX_SUMMARY[name]}")
         out.append("")
     out += [
-        "## Running the examples", "",
-        "Each chapter has a companion notebook with the code of its examples,\n"
-        "executed, with every number quoted in the chapter checked by an "
-        "assertion.\nThe notebooks open in Google Colab from the badge at the "
-        "top of each\nchapter and require only `numpy`, `scipy`, and `plotly`.",
+        "## Companion code", "",
+        "The companion code is Python on JAX. Each part defines protocols for "
+        "its\nmathematical objects and runs them on physical systems in a "
+        "notebook that\nasserts every number quoted in the text. The notebooks "
+        "open in Google Colab\nfrom the badge at the top of each chapter.",
         "",
-        f"The sources of the chapters, figures, notebooks, and tools are at\n"
+        f"The sources of the chapters, figures, code and tools are at\n"
         f"[`{REPO}`]({GITHUB}).", "",
         "## Author and license", "",
         f"{COPYRIGHT} The text and figures are licensed under CC BY 4.0, and "

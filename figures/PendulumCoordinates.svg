@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 330" width="760" height="330" role="img" aria-labelledby="title desc">
+  <title id="title">Two descriptions of the position of a pendulum</title>
+  <desc id="desc">Left: the position of the mass as two Cartesian coordinates x and y, which must stay on a circle. Right: the same position as one angle from the downward vertical.</desc>
+  <rect width="760" height="330" fill="#ffffff"/>
+  <text x="170.00" y="24.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Cartesian: two numbers and a constraint</text>
+  <line x1="60.00" y1="60.00" x2="322.00" y2="60.00" stroke="#57606a" stroke-width="1.5"/>
+  <polygon points="330.00,60.00 322.00,63.60 322.00,56.40" fill="#57606a"/>
+  <line x1="170.00" y1="275.00" x2="170.00" y2="40.00" stroke="#57606a" stroke-width="1.5"/>
+  <polygon points="170.00,32.00 173.60,40.00 166.40,40.00" fill="#57606a"/>
+  <text x="338.00" y="65.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">x</text>
+  <text x="180.00" y="38.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">y</text>
+  <line x1="125.00" y1="60.00" x2="215.00" y2="60.00" stroke="#24292f" stroke-width="3"/>
+  <line x1="130.00" y1="60.00" x2="137.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="140.00" y1="60.00" x2="147.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="150.00" y1="60.00" x2="157.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="160.00" y1="60.00" x2="167.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="170.00" y1="60.00" x2="177.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="180.00" y1="60.00" x2="187.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="190.00" y1="60.00" x2="197.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="200.00" y1="60.00" x2="207.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="210.00" y1="60.00" x2="217.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="170.00" y1="60.00" x2="274.66" y2="193.96" stroke="#24292f" stroke-width="3"/>
+  <circle cx="170.00" cy="60.00" r="4.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="274.66" y1="193.96" x2="274.66" y2="60.00" stroke="#1a4fa0" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <line x1="274.66" y1="193.96" x2="170.00" y2="193.96" stroke="#1a4fa0" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <circle cx="274.66" cy="193.96" r="11.00" fill="#f6f8fa" stroke="#24292f" stroke-width="2"/>
+  <text x="292.66" y="198.96" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="start">(x, y)</text>
+  <text x="170.00" y="310.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">x² + y² = ℓ²  must hold at all times</text>
+  <line x1="380.00" y1="20.00" x2="380.00" y2="315.00" stroke="#d0d7de" stroke-width="1.2"/>
+  <text x="570.00" y="24.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Angle: one number, no constraint</text>
+  <line x1="570.00" y1="60.00" x2="570.00" y2="260.00" stroke="#57606a" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <line x1="525.00" y1="60.00" x2="615.00" y2="60.00" stroke="#24292f" stroke-width="3"/>
+  <line x1="530.00" y1="60.00" x2="537.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="540.00" y1="60.00" x2="547.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="550.00" y1="60.00" x2="557.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="560.00" y1="60.00" x2="567.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="570.00" y1="60.00" x2="577.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="580.00" y1="60.00" x2="587.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="590.00" y1="60.00" x2="597.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="600.00" y1="60.00" x2="607.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="610.00" y1="60.00" x2="617.00" y2="52.00" stroke="#57606a" stroke-width="1"/>
+  <line x1="570.00" y1="60.00" x2="674.66" y2="193.96" stroke="#24292f" stroke-width="3"/>
+  <circle cx="570.00" cy="60.00" r="4.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polyline points="570.00,130.00 571.16,129.99 572.32,129.96 573.48,129.91 574.64,129.85 575.80,129.76 576.95,129.65 578.11,129.53 579.26,129.39 580.41,129.22 581.55,129.04 582.70,128.84 583.84,128.62 584.97,128.38 586.10,128.12 587.23,127.85 588.35,127.55 589.47,127.24 590.58,126.91 591.69,126.56 592.79,126.19 593.88,125.80 594.97,125.39 596.05,124.97 597.13,124.53 598.19,124.07 599.25,123.60 600.30,123.10 601.34,122.59 602.38,122.06 603.40,121.52 604.42,120.95 605.42,120.38 606.42,119.78 607.40,119.17 608.38,118.54 609.35,117.90 610.30,117.24 611.24,116.56 612.18,115.87 613.10,115.16" fill="none" stroke="#1e7b34" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="674.66" cy="193.96" r="11.00" fill="#f6f8fa" stroke="#24292f" stroke-width="2"/>
+  <text x="596.00" y="152.00" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="bold" text-anchor="middle">θ</text>
+  <text x="570.00" y="310.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">every θ is an allowed position</text>
+</svg>

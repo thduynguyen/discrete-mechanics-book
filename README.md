@@ -1,9 +1,9 @@
 # Discrete Mechanics and Variational Integrators
 
-An open textbook on physics simulation built from discrete mechanics and
-variational integrators: symplectic updates, momentum preservation,
-Lie-group rigid-body dynamics, constraints, contact and friction, and
-differentiable simulation.
+An open textbook that derives a rigid-body simulator from one discrete
+variational principle. Variational integrators, Lie group rigid-body
+dynamics, joint constraints and contact models appear as special cases, and
+each mathematical object is realized as a Python protocol in JAX.
 
 ## Read online
 
@@ -16,11 +16,16 @@ comments on any page with [Hypothesis](https://hypothes.is).
 ## Contents
 
 <!-- chapters:begin -->
-- 0. [Introduction](chapter00.md)
+- 0. [The discrete variational principle](chapter00.md)
 
-**Part I: Foundations of Discrete Mechanics**
+**Part I: The variational principle in flat coordinates**
 
-- 1. [Why ordinary integrators drift](chapter01.md) ([notebook](chapter01_examples.ipynb))
+- 1. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter01.md) ([notebook](chapter01_examples.ipynb))
+- 2. [The discrete variational principle](chapter02.md)
+- 3. [Newton's law and the Euler-Lagrange equations](chapter03.md)
+- 4. [Integrators as choices of discrete Lagrangian](chapter04.md) ([notebook](chapter04_examples.ipynb))
+- 5. [The action as a factor graph](chapter05.md) ([notebook](chapter05_examples.ipynb))
+- 6. [Pendulum and double pendulum](chapter06.md) ([notebook](chapter06_examples.ipynb))
 
 **Appendices**
 

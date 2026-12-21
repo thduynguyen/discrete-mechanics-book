@@ -57,6 +57,8 @@ def skeleton(path, flagged=False):
     text = re.sub(r"^\([\w-]+\)=\n", "", text, flags=re.M)
     text = re.sub(r"\$\$.*?\$\$", "", text, flags=re.S)
     text = re.sub(r"```.*?```", "", text, flags=re.S)
+    # A footnote definition is not a paragraph of the chapter.
+    text = re.sub(r"^\[\^[^\]]+\]:.*(?:\n[ \t]+.*)*", "", text, flags=re.M)
     text = re.sub(r"\n\|[^\n]*", "", text)
     resumes = False  # the previous text ran into a formula, table or list
     for paragraph in re.split(r"\n\s*\n", text):

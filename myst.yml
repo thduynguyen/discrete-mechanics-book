@@ -5,7 +5,7 @@
 version: 1
 project:
   title: "Discrete Mechanics and Variational Integrators"
-  description: "Physics simulation from discrete variational principles: symplectic integrators, Lie groups, constraints, contact, and differentiable simulation."
+  description: "Rigid-body simulation from one discrete variational principle: variational integrators, Lie groups, constraints and contact as special cases, realized as Python protocols in JAX."
   github: https://github.com/thduynguyen/discrete-mechanics-book
   authors:
     - name: Duy Ta
@@ -22,11 +22,22 @@ project:
   toc:
     - file: index.md
     - file: chapter00.md
-    - title: "Part I: Foundations of Discrete Mechanics"
+    - title: "Part I: The variational principle in flat coordinates"
       children:
         - file: chapter01.md
           children:
             - file: chapter01_examples.ipynb
+        - file: chapter02.md
+        - file: chapter03.md
+        - file: chapter04.md
+          children:
+            - file: chapter04_examples.ipynb
+        - file: chapter05.md
+          children:
+            - file: chapter05_examples.ipynb
+        - file: chapter06.md
+          children:
+            - file: chapter06_examples.ipynb
     - title: Appendices
       children:
         - file: appendix_a.md
