@@ -43,12 +43,10 @@ example belongs in an Examples chapter.
    introduced; do not define it.
 2. **Use topic sentences, topic paragraphs and topic chapters everywhere.**
    The first paragraph of a chapter says what question it takes up, why the
-   reader has that question, what it assumes and who can skip it. Under
-   every section heading, one italic sentence states what the section
-   establishes. The first sentence of every paragraph makes the paragraph's
-   claim, and the rest of the paragraph grounds it. A reader who reads only
-   first paragraphs and first sentences must get a correct outline of the
-   book.
+   reader has that question, what it assumes and who can skip it. The first
+   sentence of every paragraph makes the paragraph's claim, and the rest of
+   the paragraph grounds it. A reader who reads only headings, first
+   paragraphs and first sentences must get a correct outline of the book.
 3. **Be direct.** No slogans, no rhetorical contrast, no suspense. State a
    claim once, then show it. Bold **NOT** only where a wrong reading is
    likely. A slogan is a phrase made to be remembered instead of to inform:
@@ -86,18 +84,47 @@ they must tell the story and connect without the bodies. Run
 and `python3 tools/skeleton.py --flagged chapterNN.md` to catch long or
 compound topic sentences.
 
+## Section openings and skimming
+
+Open every section and subsection with a clear problem-goal-promise-deliverable
+structure before giving any derivation:
+
+1. **Problem (connection).** Connect the opening sentence directly to what the
+   preceding section or subsection achieved and what obstacle remains
+   unsolved.
+2. **Goal and promise.** State what the section sets out to achieve and name
+   the steps or ideas it will use to get there.
+3. **Deliverable.** State the target equation or result up front, with a brief
+   explanation of its symbols and a skip cue so readers who already know the
+   derivation can jump ahead.
+4. **Delivery.** Every remaining paragraph and subsection must serve and
+   deliver on that promise: each step states what the previous equation
+   achieved, what obstacle remains, and how the new step removes it, leaving
+   no redundant detours and no central identity buried at the end of a
+   paragraph.
+
+When two ideas solve different problems, name each idea alongside the problem
+it solves, and give each its own subsection if the arguments are substantial.
+
+Read the headings and topic sentences with all paragraph bodies
+hidden. Before each new concept, ask: Why does the reader need it now?
+What would they be unable to do without it? The topic sentences alone
+must supply the motivation and the conclusion. If either appears only in
+a paragraph body or an example, revise the skeleton. Use the bodies to
+justify the claims, not to supply missing steps in the argument.
+
 ## Topic sentences
 
 Assume that the reader reads the topic sentences and skips every body. Each
-topic sentence obeys four rules:
+topic sentence obeys these rules:
 
 - **One idea, in a short sentence.** State one claim in about twenty words.
   Do not join a second claim with ", and", ", but", ", so", a colon or a
   semicolon; put the second claim in the body or in its own paragraph.
 - **Connect to the previous topic sentence, never to its body.** Every term
-  in a topic sentence was introduced by an earlier topic sentence or
-  section thesis, comes from the chapter's named prerequisites, or is
-  introduced by the sentence itself.
+  in a topic sentence was introduced by an earlier topic sentence, comes
+  from the chapter's named prerequisites, or is introduced by the sentence
+  itself.
 - **The formula immediately follows its topic sentence.** When a paragraph
   is about a formula, a table or a figure, the topic sentence says in words
   what it shows and ends with a colon, and the formula comes next. Explain

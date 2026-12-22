@@ -21,9 +21,6 @@ Chapters 1 and 2. A reader who accepts these equations can go to
 
 ## 1. The general result and its free choices
 
-*Each equation of motion in this chapter follows from the forced discrete
-Euler-Lagrange equations by a limit and a choice of Lagrangian.*
-
 The general result is the forced discrete Euler-Lagrange equations:
 
 $$
@@ -48,9 +45,6 @@ The choices of this chapter produce four known equations:
 Lagrangian instead.
 
 ## 2. The limit of a small time step
-
-*The forced discrete Euler-Lagrange equations converge to the forced
-Euler-Lagrange equations as the time step tends to zero.*
 
 A discrete Lagrangian and discrete forces that are consistent with $L$ and
 $f$ are needed to take the limit:
@@ -88,9 +82,6 @@ equations [](#chapter01-eq-el).
 
 ## 3. Newton's second law
 
-*For particles in Cartesian coordinates, the Euler-Lagrange equations are
-Newton's second law.*
-
 A system of particles in Cartesian coordinates has the kinetic energy of
 its particles minus a potential as Lagrangian:
 
@@ -117,9 +108,6 @@ the linear momentum, and the energy [](#chapter01-eq-energy) is the kinetic
 plus the potential energy.
 
 ## 4. The manipulator equation
-
-*In generalized coordinates, the Euler-Lagrange equations contain a
-velocity-dependent term that Newton's law in Cartesian coordinates lacks.*
 
 A robot in joint coordinates has a kinetic energy whose mass matrix depends
 on the configuration:
@@ -156,9 +144,6 @@ built on [](#chapter02-eq-pm) never forms $C$: the derivatives
 $D_1 L_d$ and $D_2 L_d$ of the discrete Lagrangian contain its effect.
 
 ## 5. Constraint forces
-
-*The forces of ideal constraints do not appear in the Euler-Lagrange
-equations in coordinates on the constraint surface.*
 
 A constrained system of particles moves on a surface that generalized
 coordinates parametrize:

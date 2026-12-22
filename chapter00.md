@@ -20,9 +20,6 @@ only the map can read Sections 1 to 4.
 
 ## 1. Energy drift in a simulator
 
-*Standard integrators change the energy of a system at every step, and a
-variational integrator keeps the energy error bounded.*
-
 The explicit Euler method multiplies the energy of a frictionless pendulum
 by 6.58 in 200 steps. The pendulum starts at rest at an angle of 2 radians,
 and the time step is 0.05 seconds. A real pendulum would return to that
@@ -53,9 +50,6 @@ methods approximate the equations term by term, and the structure is lost
 in the approximation.
 
 ## 2. The discrete variational principle
-
-*A variational integrator discretizes the principle behind the equations of
-motion, and forces, joints and contacts each add one term to it.*
 
 Mechanics derives the motion of a system from one scalar function. The
 Lagrangian $L$ of a system is its kinetic energy minus its potential
@@ -133,9 +127,6 @@ point of the action, **NOT** a minimum of a sum of squares.
 
 ## 3. Special cases
 
-*Known integrators, constraint methods and contact models are choices of the
-configuration space, the discrete Lagrangian and the cone.*
-
 Each choice of the configuration space $Q$, of $L_d$ and of $K$ in
 [](#chapter00-eq-step) recovers a known method:
 
@@ -167,9 +158,6 @@ inclusion of nonsmooth mechanics, as presented by Acary and Brogliato
 [\[4\]](#ch00-acary2008).
 
 ## 4. Map of the book
-
-*Five parts widen the principle from one system in flat coordinates to a
-batched contact simulator.*
 
 **Part I: The variational principle in flat coordinates (Chapters 1 to 6).**
 Part I states Hamilton's principle and the Lagrange-d'Alembert principle on
@@ -213,9 +201,6 @@ Every part has the same order of chapters:
 
 ## 5. From mathematics to code
 
-*Every mathematical object of the book has a Python protocol of the same
-name.*
-
 The code states each mathematical object as a protocol and each special case
 as a class that satisfies the protocol:
 
@@ -248,8 +233,6 @@ rollouts.
 
 ## 6. Running examples
 
-*Each part realizes its theory on one or two physical systems.*
-
 The Examples chapter of each part runs the code of that part on these
 systems:
 
@@ -266,9 +249,6 @@ the text quotes.
 
 ## 7. Reading paths
 
-*A reader can stop after any part with a complete simulator for one class
-of systems.*
-
 - **Readers new to Lagrangian mechanics** read Part I in order.
 - **Readers who know Lagrangian mechanics** read Chapter 2 for the discrete
   principle, then start at Part II.
@@ -282,9 +262,6 @@ of systems.*
 All shared symbols are collected in [Appendix A](appendix_a.md).
 
 ## 8. Leaving comments in the margin
-
-*Every page of the online book supports public margin annotations through
-Hypothesis.*
 
 Select any passage on a web page and click **Annotate** in the
 [Hypothesis](https://hypothes.is) popup to leave a comment. Use margin

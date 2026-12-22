@@ -21,9 +21,6 @@ identification step for step.
 
 ## 1. The general result and its free choices
 
-*The position-momentum form of the step leaves the quadrature rule and the
-discretization of the force free.*
-
 The general result is the position-momentum form of the forced discrete
 Euler-Lagrange equations:
 
@@ -85,8 +82,6 @@ define variational integrators whose steps are implicit.
 
 ## 2. Rectangle rules: the symplectic Euler methods
 
-*The left and right rectangle rules give the two symplectic Euler methods.*
-
 The left rectangle rule evaluates the potential at the start of the step:
 
 (chapter04-eq-left)=
@@ -127,8 +122,6 @@ to $10^{-13}$ after one step.
 
 ## 3. The trapezoidal rule: the Störmer-Verlet method
 
-*The trapezoidal rule gives the Störmer-Verlet method.*
-
 The trapezoidal rule evaluates the potential at both ends of the step:
 
 (chapter04-eq-verlet)=
@@ -161,8 +154,6 @@ Verlet used [\[1\]](#ch04-hairer2006).
 
 ## 4. The midpoint rule: the implicit midpoint rule
 
-*The midpoint rule gives the implicit midpoint rule.*
-
 The midpoint rule evaluates the potential at the midpoint $\bar{q} =
 \tfrac{1}{2}(q_k + q_{k+1})$ of the step:
 
@@ -187,9 +178,6 @@ this chapter gives an implicit step and the explicit form of
 midpoint rule evaluates the Lagrangian once per step.
 
 ## 5. Order of accuracy
-
-*A discrete Lagrangian that is symmetric under time reversal gives a method
-of even order.*
 
 A discrete Lagrangian is symmetric when exchanging its arguments and
 reversing the time step changes its sign:

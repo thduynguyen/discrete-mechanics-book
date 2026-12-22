@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Print the topic-sentence skeleton of a chapter.
 
-The skeleton is the chapter title, every section heading with its italic
-thesis line, and the first sentence of every paragraph. Read it alone before
-expanding or editing a chapter: if it does not tell the story by itself, the
-paragraphs are wrong, not the sentences inside them.
+The skeleton is the chapter title, every section heading, and the first
+sentence of every paragraph. Read it alone before expanding or editing a
+chapter: if it does not tell the story by itself, the paragraphs are wrong,
+not the sentences inside them.
 
 A topic sentence states one claim in a short sentence. One that is longer
 than WORDS words, or that joins two claims with ", and", ", but", ", so", a

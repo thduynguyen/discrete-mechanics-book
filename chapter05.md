@@ -21,9 +21,6 @@ the repository of the book, and the companion notebook
 
 ## 1. From mathematical objects to protocols
 
-*Each object of the theory is a protocol, and each special case is a class
-that satisfies it.*
-
 A protocol lists the operations that an algorithm may use on an object.
 Python's `typing.Protocol` checks a class against a protocol by its
 methods; the class does not inherit from the protocol. The step of
@@ -54,9 +51,6 @@ a tree of arrays, so an object is an ordinary argument of a compiled,
 differentiated or batched function.
 
 ## 2. Lagrangian
-
-*A Lagrangian is a callable of a configuration and a velocity that returns
-a scalar.*
 
 The protocol has one method:
 
@@ -141,8 +135,6 @@ apply to every class that satisfies `Lagrangian`.
 
 ## 3. Quadrature and DiscreteLagrangian
 
-*A quadrature rule and a Lagrangian compose into a discrete Lagrangian.*
-
 A discrete Lagrangian is a callable of two configurations and the time
 step:
 
@@ -210,8 +202,6 @@ and `D2` equal the hand-derived expressions of Section 4 of Chapter 4.
 
 ## 4. DiscreteForce
 
-*A discrete force provides the left and right forces of one step.*
-
 The protocol has one method for each of the two forces of
 [](#chapter02-eq-fd):
 
@@ -252,9 +242,6 @@ from both methods and is the default of the step.
 
 ## 5. Solving a step
 
-*The step solves the momentum equation for the next configuration by
-Newton's method with a fixed number of iterations.*
-
 The step function is the position-momentum form [](#chapter02-eq-pm):
 
 ```python
@@ -293,9 +280,6 @@ double pendulum; JAX compiles one version for each. A rollout is a
 a rollout over 1,000 initial angles without a change to the step.
 
 ## 6. The action as a factor graph
-
-*The discrete action is a chain of factors whose stationarity condition is
-the discrete Euler-Lagrange equations.*
 
 The discrete action is a sum of terms that each involve two neighbouring
 configurations:

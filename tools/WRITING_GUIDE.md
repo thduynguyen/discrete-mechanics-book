@@ -17,9 +17,17 @@ wants to build a rigid-body simulator and understand why it is correct.
 
 - State the general formulation first, then its special cases, then its
   realization in code, then examples (`CLAUDE.md`, "Order of exposition").
-- Give the answer first, then the derivation. Under each section heading,
-  one italic sentence states what the section establishes; the first
-  paragraph explains why the reader needs it.
+- Give the answer first, then the derivation. Open each section and
+  subsection by stating the problem it solves (connecting to the
+  preceding section's unresolved obstacle), its goal and promise, and
+  its deliverable equation or result up front with a skip cue; then make
+  every remaining paragraph deliver on that promise (`CLAUDE.md`, "Section
+  openings and skimming"). Do **NOT** add a redundant italic summary
+  sentence under section or subsection headings.
+- Read `python3 tools/skeleton.py chapterNN.md` without the paragraph
+  bodies. The topic sentences alone must explain why each new concept is
+  needed and what it achieves. See `CLAUDE.md`, "Section openings and
+  skimming".
 - Keep topic sentences short (at most 25 words) and single-claim. Check
   with `python3 tools/skeleton.py --flagged chapterNN.md`.
 - Introduce a concept in the theory chapter whose general statement needs

@@ -21,9 +21,6 @@ contact terms, which Parts III and IV add.
 
 ## 1. Statement
 
-*A discrete path makes the discrete action stationary, up to the virtual
-work of the discrete forces.*
-
 A discrete path replaces the path of Chapter 1. It is a sequence of
 configurations $q_0, q_1, \dots, q_N$ in $\mathbb{R}^n$, where $q_k$
 approximates the configuration at time $t_k = kh$. A discrete path has no
@@ -77,9 +74,6 @@ theory that follows from this principle. An integrator derived from it is a
 variational integrator.
 
 ## 2. Derivation
-
-*The principle holds exactly when every interior configuration satisfies
-the forced discrete Euler-Lagrange equations.*
 
 The principle is equivalent to one equation per interior configuration, the
 forced discrete Euler-Lagrange equations:
@@ -135,9 +129,6 @@ continuous problem prescribes. The two-step form [](#chapter02-eq-del)
 needs $q_0$ and $q_1$ instead, and $q_1$ is not given.
 
 ## 3. Consequences
-
-*The step conserves the momenta of symmetries, preserves the symplectic
-form and has the order of accuracy of its discrete Lagrangian.*
 
 A symmetry of the discrete Lagrangian controls the change of one component
 of the discrete momentum over a step:

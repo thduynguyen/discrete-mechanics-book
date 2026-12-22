@@ -1,11 +1,10 @@
 # %% [markdown]
 # # Chapter 1 examples: two discretizations of the pendulum equation
 #
-# This notebook runs the experiment of Section 4 of
+# This notebook runs the numerical experiments of Sections 3 and 4 of
 # [Chapter 1](https://thduynguyen.github.io/discrete-mechanics-book/chapter01):
-# the explicit Euler method and the semi-implicit Euler method, applied to
-# the same pendulum with the same time step. It asserts every number that
-# the section quotes.
+# the explicit and semi-implicit Euler methods on a pendulum, and first-order
+# stationarity of the action. It asserts every number that Chapter 1 quotes.
 
 # %%
 import numpy as np
@@ -103,7 +102,7 @@ figure.update_layout(xaxis_title="time (s)", yaxis_title="angle (rad)",
                      title="The same pendulum under two discretizations")
 figure.show()
 
-# Data of the figure in Section 4, read by tools/src/fig_chapter01.py.
+# Data of the figure in Section 3, read by tools/src/fig_chapter01.py.
 np.savez("tools/src/fig_chapter01.npz", time=time[::4],
          explicit=explicit[0][::4], semi=semi[0][::4])
 
@@ -113,7 +112,7 @@ np.savez("tools/src/fig_chapter01.npz", time=time[::4],
 # The action of a path $\theta(t)$ of the pendulum is the integral of
 # $L = T - V = \tfrac{1}{2}\dot{\theta}^2 + (g/\ell)\cos\theta$ over time
 # (per unit of $m\ell^2$). The true motion is computed here with small
-# Runge-Kutta steps. Varied paths add $\varepsilon \sin(\pi t / T)$ to it,
+# Runge-Kutta steps. Varied paths add $\varepsilon \sin(\pi t / t_1)$ to it,
 # which changes the path between its ends and leaves the ends in place.
 
 # %%

@@ -21,9 +21,6 @@ number that this chapter quotes.
 
 ## 1. Systems and parameters
 
-*The experiments use the two running examples of Part I and two baseline
-integrators.*
-
 The pendulum and the double pendulum are the classes of Chapter 5 with
 default parameters:
 
@@ -47,9 +44,6 @@ For a variational integrator, the velocity in that formula is recovered
 from the state by $\dot{q}_k = M(q_k)^{-1} p_k$.
 
 ## 2. Energy of the pendulum
-
-*The energy error of each variational integrator stays bounded over 20,000
-steps, and the energy error of each baseline grows.*
 
 The pendulum starts at rest at $\theta_0 = 2$ and runs for 20,000 steps of
 $h = 0.05$, about 375 periods. Its energy is $E_0 = 4.0824$. The table
@@ -76,9 +70,6 @@ after 200 steps, the energy is 26.87, or 6.58 times its initial value.
 
 ## 3. Phase-space area
 
-*One step of a variational integrator preserves area in the plane of angle
-and momentum to round-off.*
-
 The Jacobian determinant of one step measures the change of area. The
 notebook differentiates one step of the pendulum at $(\theta, p) = (2,
 0.3)$ with `jax.jacfwd`. For `LeftRectangle`, `Midpoint` and `Trapezoid`,
@@ -92,9 +83,6 @@ shrinks steadily under both methods, which is the geometric form of the
 energy loss of Section 2.
 
 ## 4. Momentum of the double pendulum without gravity
-
-*The variational integrator conserves the angular momentum of the double
-pendulum to the accuracy of the nonlinear solve.*
 
 Without gravity, the Lagrangian of the double pendulum does not depend on
 the first joint angle. A shift of $q^1$ rotates the whole system about the
@@ -119,10 +107,6 @@ Newton solves. The second momentum $p_2$ has no symmetry behind it and
 ranges over $[1.00, 2.12]$ in the same run.
 
 ## 5. Energy of the double pendulum
-
-*On a chaotic trajectory of 100,000 steps, the energy error of the midpoint
-rule stays near 0.21 and the error of the Runge-Kutta method grows
-linearly.*
 
 The double pendulum starts at rest at $q_0 = (2, 1)$ and runs for 100,000
 steps of $h = 0.01$. Its energy is $E_0 = 17.877$. The trajectory is
@@ -154,9 +138,6 @@ the phase-space volume of the trajectory. Both are properties of the motion over
 
 ## 6. Damping and a motor torque
 
-*With forces, the energy of the discrete path changes by the discrete work
-of the forces, up to an error of second order.*
-
 The pendulum with joint damping loses energy monotonically. The force is
 $f = -c\, \dot{\theta}$ with $c = 0.2$, discretized by
 [](#chapter04-eq-force), and the run covers 100 time units with $h = 0.05$
@@ -175,9 +156,6 @@ $\theta = 0.1022$. The balance of torque and gravity, $\sin\theta = u /
 (m g \ell)$, gives $\theta = 0.1021$.
 
 ## 7. Failure modes and trade-offs
-
-*A variational integrator trades accuracy per step and an implicit solve
-for bounded errors over long runs.*
 
 The energy of a variational integrator is not exact. Its error is bounded
 and proportional to $h^2$ for the second-order rules, and the first-order
