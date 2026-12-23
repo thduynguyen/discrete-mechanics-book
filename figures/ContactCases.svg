@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 262" width="780" height="262" role="img" aria-labelledby="title desc">
+  <title id="title">The three states of a contact with friction</title>
+  <desc id="desc">Three blocks near a floor. In the first, the block is above the floor and its velocity w points up. In the second, it rests on the floor, and the red impulse lambda lies inside the friction cone. In the third, it slides to the right, and the impulse lies on the left boundary of the cone.</desc>
+  <rect width="780" height="262" fill="#ffffff"/>
+  <text x="135.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Separation</text>
+  <rect x="27.00" y="196.00" width="216.00" height="9.00" fill="#f0f2f5" stroke="none" stroke-width="1.2"/>
+  <line x1="27.00" y1="196.00" x2="243.00" y2="196.00" stroke="#24292f" stroke-width="1.6"/>
+  <rect x="73.00" y="114.00" width="124.00" height="52.00" fill="none" stroke="#24292f" stroke-width="1.8" rx="2"/>
+  <line x1="135.00" y1="166.00" x2="164.19" y2="112.77" stroke="#1a4fa0" stroke-width="3.0"/>
+  <polygon points="169.00,104.00 168.14,114.93 160.25,110.60" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="175.00" y="106.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">w</text>
+  <text x="135.00" y="226.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">w<tspan font-size="72%" dy="4">n</tspan><tspan dy="-4">&#8203;</tspan> &gt; 0, no impulse</text>
+  <circle cx="135.00" cy="166.00" r="4.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="390.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Sticking</text>
+  <rect x="282.00" y="196.00" width="216.00" height="9.00" fill="#f0f2f5" stroke="none" stroke-width="1.2"/>
+  <line x1="282.00" y1="196.00" x2="498.00" y2="196.00" stroke="#24292f" stroke-width="1.6"/>
+  <polygon points="390.00,196.00 332.40,100.00 447.60,100.00" fill="#fbe4e6" stroke="#cf222e" stroke-width="1.0" stroke-linejoin="round"/>
+  <rect x="328.00" y="144.00" width="124.00" height="52.00" fill="none" stroke="#24292f" stroke-width="1.8" rx="2"/>
+  <line x1="390.00" y1="196.00" x2="413.04" y2="121.55" stroke="#cf222e" stroke-width="3.0"/>
+  <polygon points="416.00,112.00 417.34,122.88 408.74,120.22" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="424.00" y="114.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">λ</text>
+  <text x="390.00" y="226.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">w = 0, λ inside the cone</text>
+  <circle cx="390.00" cy="196.00" r="4.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="645.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Sliding</text>
+  <rect x="537.00" y="196.00" width="216.00" height="9.00" fill="#f0f2f5" stroke="none" stroke-width="1.2"/>
+  <line x1="537.00" y1="196.00" x2="753.00" y2="196.00" stroke="#24292f" stroke-width="1.6"/>
+  <polygon points="645.00,196.00 587.40,100.00 702.60,100.00" fill="#fbe4e6" stroke="#cf222e" stroke-width="1.0" stroke-linejoin="round"/>
+  <rect x="583.00" y="144.00" width="124.00" height="52.00" fill="none" stroke="#24292f" stroke-width="1.8" rx="2"/>
+  <line x1="645.00" y1="196.00" x2="599.74" y2="120.57" stroke="#cf222e" stroke-width="3.0"/>
+  <polygon points="594.60,112.00 603.60,118.26 595.89,122.89" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="586.60" y="112.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="end">λ</text>
+  <line x1="645.00" y1="196.00" x2="723.00" y2="196.00" stroke="#1a4fa0" stroke-width="3.0"/>
+  <polygon points="733.00,196.00 723.00,200.50 723.00,191.50" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="729.00" y="186.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">w</text>
+  <text x="645.00" y="226.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">w<tspan font-size="72%" dy="4">n</tspan><tspan dy="-4">&#8203;</tspan> = 0, λ on the boundary,</text>
+  <text x="645.00" y="244.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">opposite to w<tspan font-size="72%" dy="4">t</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="645.00" cy="196.00" r="4.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+</svg>

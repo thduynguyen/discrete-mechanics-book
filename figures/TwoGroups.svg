@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" width="780" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">Path of the centre of mass of a spinning block on two groups</title>
+  <desc id="desc">Two rows of a block that turns while it moves to the right. In the upper row, for SE(3), the centre of mass follows an arc in every step. In the lower row, for the product of SO(3) and R^3, it moves along a straight line.</desc>
+  <rect width="780" height="300" fill="#ffffff"/>
+  <polyline points="60.00,105.00 63.27,103.08 66.60,101.28 70.00,99.60 73.45,98.05 76.96,96.63 80.52,95.34 84.13,94.18 87.77,93.15 91.45,92.25 95.17,91.50 98.90,90.87 102.66,90.39 106.43,90.04 110.21,89.83 114.00,89.76 117.79,89.83 121.57,90.04 125.34,90.39 129.10,90.87 132.83,91.50 136.55,92.25 140.23,93.15 143.87,94.18 147.48,95.34 151.04,96.63 154.55,98.05 158.00,99.60 161.40,101.28 164.73,103.08 168.00,105.00" fill="none" stroke="#cf222e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="168.00,105.00 171.27,103.08 174.60,101.28 178.00,99.60 181.45,98.05 184.96,96.63 188.52,95.34 192.13,94.18 195.77,93.15 199.45,92.25 203.17,91.50 206.90,90.87 210.66,90.39 214.43,90.04 218.21,89.83 222.00,89.76 225.79,89.83 229.57,90.04 233.34,90.39 237.10,90.87 240.83,91.50 244.55,92.25 248.23,93.15 251.87,94.18 255.48,95.34 259.04,96.63 262.55,98.05 266.00,99.60 269.40,101.28 272.73,103.08 276.00,105.00" fill="none" stroke="#cf222e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="276.00,105.00 279.27,103.08 282.60,101.28 286.00,99.60 289.45,98.05 292.96,96.63 296.52,95.34 300.13,94.18 303.77,93.15 307.45,92.25 311.17,91.50 314.90,90.87 318.66,90.39 322.43,90.04 326.21,89.83 330.00,89.76 333.79,89.83 337.57,90.04 341.34,90.39 345.10,90.87 348.83,91.50 352.55,92.25 356.23,93.15 359.87,94.18 363.48,95.34 367.04,96.63 370.55,98.05 374.00,99.60 377.40,101.28 380.73,103.08 384.00,105.00" fill="none" stroke="#cf222e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="384.00,105.00 387.27,103.08 390.60,101.28 394.00,99.60 397.45,98.05 400.96,96.63 404.52,95.34 408.13,94.18 411.77,93.15 415.45,92.25 419.17,91.50 422.90,90.87 426.66,90.39 430.43,90.04 434.21,89.83 438.00,89.76 441.79,89.83 445.57,90.04 449.34,90.39 453.10,90.87 456.83,91.50 460.55,92.25 464.23,93.15 467.87,94.18 471.48,95.34 475.04,96.63 478.55,98.05 482.00,99.60 485.40,101.28 488.73,103.08 492.00,105.00" fill="none" stroke="#cf222e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <polygon points="38.00,93.00 82.00,93.00 82.00,117.00 38.00,117.00" fill="#eef2f7" stroke="#cf222e" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="60.00" cy="105.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="168.72,79.95 188.67,119.16 167.28,130.05 147.33,90.84" fill="#eef2f7" stroke="#cf222e" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="168.00" cy="105.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="298.65,94.28 272.75,129.85 253.35,115.72 279.25,80.15" fill="#eef2f7" stroke="#cf222e" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="276.00" cy="105.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="403.83,120.32 360.38,113.38 364.17,89.68 407.62,96.62" fill="#eef2f7" stroke="#cf222e" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="384.00" cy="105.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="487.34,129.62 473.82,87.75 496.66,80.38 510.18,122.25" fill="#eef2f7" stroke="#cf222e" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="492.00" cy="105.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="60.00" y1="225.00" x2="168.00" y2="225.00" stroke="#1a4fa0" stroke-width="2.6"/>
+  <line x1="168.00" y1="225.00" x2="276.00" y2="225.00" stroke="#1a4fa0" stroke-width="2.6"/>
+  <line x1="276.00" y1="225.00" x2="384.00" y2="225.00" stroke="#1a4fa0" stroke-width="2.6"/>
+  <line x1="384.00" y1="225.00" x2="492.00" y2="225.00" stroke="#1a4fa0" stroke-width="2.6"/>
+  <polygon points="38.00,213.00 82.00,213.00 82.00,237.00 38.00,237.00" fill="#eef2f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="60.00" cy="225.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="168.72,199.95 188.67,239.16 167.28,250.05 147.33,210.84" fill="#eef2f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="168.00" cy="225.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="298.65,214.28 272.75,249.85 253.35,235.72 279.25,200.15" fill="#eef2f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="276.00" cy="225.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="403.83,240.32 360.38,233.38 364.17,209.68 407.62,216.62" fill="#eef2f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="384.00" cy="225.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="487.34,249.62 473.82,207.75 496.66,200.38 510.18,242.25" fill="#eef2f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="492.00" cy="225.00" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="552.00" y="84.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="start">SE(3)</text>
+  <text x="552.00" y="105.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="start">Each step turns the direction</text>
+  <text x="552.00" y="126.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="start">of travel with the block.</text>
+  <text x="552.00" y="214.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="start">SO(3) × R³</text>
+  <text x="552.00" y="235.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="start">The centre of mass moves</text>
+  <text x="552.00" y="256.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="start">in a straight line.</text>
+</svg>

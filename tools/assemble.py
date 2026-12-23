@@ -90,50 +90,58 @@ SUMMARY = {
        "DiscreteForce, and a time step solved by Newton's method.",
     6: "Energy and momentum of the simple and double pendulum, compared "
        "with the Euler and Runge-Kutta methods.",
-    7: "Trivialized velocity and momentum, and the adjoint and coadjoint "
-       "actions.",
-    8: "The Euler-Poincaré equations, with forces and with broken symmetry.",
-    9: "Lie group variational integrators for a general group and a general "
-       "map from the Lie algebra to the group.",
-    10: "Euler's equations, the Moser-Veselov integrator and the heavy top "
-        "as special cases.",
-    11: "The protocols LieGroup, Cotangent and ReducedLagrangian, and the "
-        "classes SO3 and SE3.",
-    12: "A tumbling block on SO(3) and a body with gravity and thrust on "
-        "SE(3).",
-    13: "Lagrange multipliers in the continuous and the discrete principle.",
-    14: "SHAKE and RATTLE, and each joint type as a constraint between two "
-        "poses.",
-    15: "Parametrizations of the constraint set that remove the multipliers.",
-    16: "The protocol Constraint, joint factors, and the factor graph of a "
-        "mechanism.",
-    17: "The double pendulum as two hinged bodies, and a serial robot arm.",
-    18: "Unilateral constraints, impulses as measures, and Coulomb's law as "
-        "a cone inclusion.",
-    19: "The contact problem of one time step in terms of a cone, a "
-        "compliance and a friction correction.",
-    20: "Exact Coulomb friction, convex relaxations, regularized convex "
-        "contact, compliant contact and barrier contact.",
-    21: "Newton's method, operator splitting, projected Gauss-Seidel and "
-        "interior-point methods, each matched to the structure it needs.",
-    22: "The protocols ContactGeometry, Cone and ContactLaw, and their "
-        "refinements.",
-    23: "A block falling, sliding and rocking on a floor, and a block held "
+    7: "The body velocity and its momentum, and the adjoint and coadjoint "
+       "actions that move them between frames.",
+    8: "The principle on a Lie group, the equations of motion that follow "
+       "from it, and the conservation laws of a rotating body.",
+    9: "One time step for every Lie group and every map from its Lie algebra, "
+       "with its conservation laws and its accuracy.",
+    10: "Euler's equations, the Newton-Euler equations, the heavy top, the "
+        "Cayley map and the Moser-Veselov integrator.",
+    11: "The protocols LieGroup and Retraction, and one step function for "
+        "every group.",
+    12: "Energy and momentum of a tumbling block over 100,000 steps, and a "
+        "body with gravity and thrust.",
+    13: "Lagrange multipliers in the discrete principle, the constrained time "
+        "step, and the linear system of the impulses.",
+    14: "SHAKE, RATTLE and position-based dynamics, joints between bodies, "
+        "motors and soft constraints.",
+    15: "Joint angles as coordinates of the constraint set, and a step "
+        "without multipliers.",
+    16: "The protocols Constraint and Joint, and elimination along the tree "
+        "of a mechanism.",
+    17: "A double pendulum as two hinged bodies, a robot arm with motors, and "
+        "a linkage with redundant hinges.",
+    18: "Impulses, the gap, Coulomb's law of friction, and contact as a cone "
+        "problem.",
+    19: "The contact problem of one time step with its compliance and its "
+        "friction correction.",
+    20: "Exact Coulomb friction, friction pyramids, convex contact, springs "
+        "and dampers, restitution and barriers.",
+    21: "Projected Gauss-Seidel, Newton's method, operator splitting and an "
+        "interior-point method on the same contact problems.",
+    22: "The protocols ContactGeometry, Cone, ContactLaw and ContactSolver, "
+        "and a time step with joints and contacts.",
+    23: "A block that falls, slides and rocks on a floor, and a cube held "
         "between two fingers.",
-    24: "Flat storage, fixed iteration counts and masks for parallel "
-        "rollouts.",
-    25: "The time step as a dynamics model, and a comparison of integrators "
-        "on a manipulation task.",
-    26: "Discrete Lagrangians of higher order from quadrature rules and "
-        "polynomial paths.",
-    27: "Velocity constraints such as rolling without slipping.",
-    28: "Impact times as variables of the discrete action.",
+    24: "Unit quaternions, a step in closed form, and fixed numbers of "
+        "contacts and iterations for hundreds of thousands of steps per "
+        "second.",
+    25: "A controller that plans by simulation turns a cube with four "
+        "fingertips, and a study of the model that it needs.",
+    26: "Discrete Lagrangians of higher order from polynomial paths and "
+        "quadrature rules, and from compositions of steps.",
+    27: "Constraints on velocities: a skate, a rolling ball, and sticking "
+        "contact as a special case.",
+    28: "Impact times as variables of the discrete action, and steps that "
+        "adapt their length.",
 }
 APPENDIX_SUMMARY = {
     "appendix_a.md": "Every symbol of the book, its meaning, and where it is "
                      "first introduced.",
-    "appendix_b.md": "Reference formulas for SO(3) and SE(3): exponential, "
-                     "logarithm, adjoint and their derivatives.",
+    "appendix_b.md": "Reference formulas for rotations and rigid motions: "
+                     "exponential, logarithm, Cayley map, adjoint and their "
+                     "derivatives.",
     "appendix_c.md": "Every protocol of the companion code, the mathematical "
                      "object it stands for, and the classes that satisfy it.",
 }

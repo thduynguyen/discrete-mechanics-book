@@ -47,6 +47,8 @@ INSTALL_DEPS = """try:
     import google.colab
     # Install the companion package of the book and the plotting library.
     %pip install --quiet plotly "git+https://github.com/thduynguyen/discrete-mechanics-book"
+    # Some cells save the data of a figure of the book in this folder.
+    %mkdir -p tools/src
 except ImportError:
     pass  # Not running on Colab, do nothing"""
 
@@ -83,6 +85,19 @@ def parse(source):
     return cells
 
 
+def join_streams(outputs):
+    """Merge consecutive pieces of one output stream."""
+    joined = []
+    for output in outputs:
+        if (joined and output.output_type == "stream"
+                and joined[-1].output_type == "stream"
+                and joined[-1].name == output.name):
+            joined[-1]["text"] += output.text
+        else:
+            joined.append(output)
+    return joined
+
+
 def build(stem):
     source = open(f"{HERE}/src/{stem}.py").read()
     cells = parse(source)
@@ -112,9 +127,12 @@ def build(stem):
     except Exception as error:  # report below, with the outputs so far
         failed = True
         print("EXECUTION FAILED:", str(error)[-1500:])
-    # Drop execution timestamps, so that rebuilding does not change the file.
+    # Drop execution timestamps and join the pieces in which the kernel sends
+    # printed text, so that rebuilding does not change the file.
     for cell in notebook.cells:
         cell.metadata.pop("execution", None)
+        if cell.cell_type == "code":
+            cell["outputs"] = join_streams(cell["outputs"])
     nbformat.write(notebook, DOC + name)
     print("=====", name, len(notebook.cells), "cells")
     for cell in notebook.cells:

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 300" width="780" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">A four-bar linkage and the tree obtained by cutting one joint</title>
+  <desc id="desc">Left: crank, coupler and rocker form a closed loop with the ground. Right: the joint between coupler and rocker is cut. The crank carries the coupler and the rocker stands alone, and a dashed red line marks the gap that the constraint has to close.</desc>
+  <rect width="780" height="300" fill="#ffffff"/>
+  <polygon points="133.17,217.26 76.18,175.77 83.83,165.26 140.83,206.74" fill="#e6eaf0" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="76.95,164.77 243.01,76.63 249.10,88.11 83.05,176.25" fill="#dbe7f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="295.52,214.56 240.07,84.92 252.02,79.81 307.48,209.44" fill="#e6eaf0" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="137.00" cy="212.00" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <circle cx="301.50" cy="212.00" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <circle cx="80.00" cy="170.51" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <circle cx="246.05" cy="82.36" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <line x1="121.00" y1="224.00" x2="153.00" y2="224.00" stroke="#24292f" stroke-width="2.4"/>
+  <line x1="285.50" y1="224.00" x2="317.50" y2="224.00" stroke="#24292f" stroke-width="2.4"/>
+  <text x="94.50" y="203.26" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="end">crank</text>
+  <text x="153.03" y="110.44" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="end">coupler</text>
+  <text x="289.77" y="155.18" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="start">rocker</text>
+  <text x="220.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Closed loop</text>
+  <polygon points="523.17,217.26 466.18,175.77 473.83,165.26 530.83,206.74" fill="#e6eaf0" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="465.56,165.77 602.81,37.29 611.69,46.78 474.44,175.26" fill="#dbe7f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="685.18,213.51 652.46,76.36 665.10,73.34 697.82,210.49" fill="#e6eaf0" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="527.00" cy="212.00" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <circle cx="691.50" cy="212.00" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <circle cx="470.00" cy="170.51" r="4.50" fill="#ffffff" stroke="#24292f" stroke-width="2.0"/>
+  <line x1="607.25" y1="42.03" x2="658.78" y2="74.85" stroke="#cf222e" stroke-width="2.2" stroke-dasharray="4 4"/>
+  <circle cx="607.25" cy="42.03" r="5.00" fill="#cf222e" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="658.78" cy="74.85" r="5.00" fill="#cf222e" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="619.02" y="84.44" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="end">gap φ</text>
+  <line x1="511.00" y1="224.00" x2="543.00" y2="224.00" stroke="#24292f" stroke-width="2.4"/>
+  <line x1="675.50" y1="224.00" x2="707.50" y2="224.00" stroke="#24292f" stroke-width="2.4"/>
+  <text x="484.50" y="203.26" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="end">crank</text>
+  <text x="528.63" y="90.27" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="end">coupler</text>
+  <text x="691.14" y="151.42" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="start">rocker</text>
+  <text x="610.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Tree with a cut joint</text>
+  <text x="220.00" y="268.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">one free motion</text>
+  <text x="610.00" y="268.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">three joint angles, two equations φ = 0</text>
+  <line x1="390.00" y1="16.00" x2="390.00" y2="284.00" stroke="#d0d7de" stroke-width="1.2"/>
+</svg>

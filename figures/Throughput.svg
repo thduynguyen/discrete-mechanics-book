@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 340" width="780" height="340" role="img" aria-labelledby="title desc">
+  <title id="title">Throughput of batches of simulations</title>
+  <desc id="desc">Two curves of time steps per second against the number of simulations, on a logarithmic axis from 1 to 4096. One device rises from about 60 thousand to 90 thousand and stays flat. Eight devices cross the dashed goal of 200 thousand at 64 simulations and reach about 300 thousand at 512.</desc>
+  <rect width="780" height="340" fill="#ffffff"/>
+  <rect x="84.00" y="44.00" width="476.00" height="226.00" fill="#fafbfc" stroke="#d0d7de" stroke-width="1.0"/>
+  <line x1="84.00" y1="270.00" x2="560.00" y2="270.00" stroke="#d0d7de" stroke-width="1.0"/>
+  <text x="76.00" y="274.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="end">0</text>
+  <line x1="84.00" y1="207.22" x2="560.00" y2="207.22" stroke="#d0d7de" stroke-width="1.0"/>
+  <text x="76.00" y="211.22" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="end">100</text>
+  <line x1="84.00" y1="144.44" x2="560.00" y2="144.44" stroke="#d0d7de" stroke-width="1.0"/>
+  <text x="76.00" y="148.44" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="end">200</text>
+  <line x1="84.00" y1="81.67" x2="560.00" y2="81.67" stroke="#d0d7de" stroke-width="1.0"/>
+  <text x="76.00" y="85.67" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="end">300</text>
+  <line x1="96.10" y1="270.00" x2="96.10" y2="275.00" stroke="#57606a" stroke-width="1.0"/>
+  <text x="96.10" y="290.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="middle">1</text>
+  <line x1="208.84" y1="270.00" x2="208.84" y2="275.00" stroke="#57606a" stroke-width="1.0"/>
+  <text x="208.84" y="290.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="middle">8</text>
+  <line x1="321.58" y1="270.00" x2="321.58" y2="275.00" stroke="#57606a" stroke-width="1.0"/>
+  <text x="321.58" y="290.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="middle">64</text>
+  <line x1="434.32" y1="270.00" x2="434.32" y2="275.00" stroke="#57606a" stroke-width="1.0"/>
+  <text x="434.32" y="290.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="middle">512</text>
+  <line x1="547.06" y1="270.00" x2="547.06" y2="275.00" stroke="#57606a" stroke-width="1.0"/>
+  <text x="547.06" y="290.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="12" font-weight="normal" text-anchor="middle">4096</text>
+  <text x="322.00" y="312.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">simulations in the batch</text>
+  <text x="84.00" y="34.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="start">time steps per second (thousands)</text>
+  <line x1="84.00" y1="144.44" x2="560.00" y2="144.44" stroke="#24292f" stroke-width="1.6" stroke-dasharray="6 5"/>
+  <text x="570.00" y="149.44" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="start">goal of the controller</text>
+  <polyline points="96.10,230.91 208.84,226.89 321.58,213.61 434.32,216.95 547.06,210.72" fill="none" stroke="#57606a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="96.10" cy="230.91" r="4.50" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="208.84" cy="226.89" r="4.50" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="321.58" cy="213.61" r="4.50" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="434.32" cy="216.95" r="4.50" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="547.06" cy="210.72" r="4.50" fill="#57606a" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="569.06" y="215.72" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="start">one device</text>
+  <polyline points="208.84,217.73 321.58,137.13 434.32,66.36 547.06,124.30" fill="none" stroke="#1a4fa0" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="208.84" cy="217.73" r="4.50" fill="#1a4fa0" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="321.58" cy="137.13" r="4.50" fill="#1a4fa0" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="434.32" cy="66.36" r="4.50" fill="#1a4fa0" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="547.06" cy="124.30" r="4.50" fill="#1a4fa0" stroke="#ffffff" stroke-width="1.5"/>
+  <text x="569.06" y="129.30" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="start">eight devices</text>
+</svg>

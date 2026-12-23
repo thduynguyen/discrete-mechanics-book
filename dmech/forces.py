@@ -11,10 +11,10 @@ class NoForce:
     """The discrete force of a conservative system."""
 
     def left(self, q0: Array, q1: Array, h: float, u: Array) -> Array:
-        return jnp.zeros_like(q0)
+        return jnp.zeros(())
 
     def right(self, q0: Array, q1: Array, h: float, u: Array) -> Array:
-        return jnp.zeros_like(q0)
+        return jnp.zeros(())
 
 
 @model

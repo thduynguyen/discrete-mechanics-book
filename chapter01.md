@@ -44,7 +44,7 @@ enforcing joints introduces extra algebraic equations and unknown forces
 that a simulator must solve at every step. Switching to independent
 coordinates removes those equations, yet Newton's law still requires
 Cartesian accelerations whose chain-rule derivatives grow rapidly with
-every added link. Our goal in this chapter is a general method that
+every added link. We want a general method that
 produces compact equations of motion directly in independent coordinates
 without solving for constraint forces. Below, we examine both problems
 on a simple pendulum before turning to analytical mechanics.
@@ -212,32 +212,35 @@ skip to Section 3.
 
 ### Eliminating constraint forces by virtual work
 
-We can remove constraint forces because their projections along allowed
-directions of motion sum to zero. For a pendulum, the rod pulls
-perpendicular to the circular arc, so projecting onto the tangent
-cancels the tension. Because a system at rest does not actually move,
-we formalize that projection with a hypothetical allowed displacement.
-Holding time fixed, we imagine a small allowed change in configuration;
-the resulting first-order change in a particle's position is a **virtual
-displacement** $\delta x$. The **virtual work** of a force $F$ along
-$\delta x$ is the scalar $F \cdot \delta x$, which measures the force's
-projection along the allowed direction independently of our choice of
-coordinates. For the pendulum, the same allowed displacement changes the
-angle by $\delta\theta$ and the height by
-$\delta y = \ell\sin\theta\,\delta\theta$, so gravity does the same
+We can remove constraint forces from the equations by noting that their
+projections along allowed directions of motion sum to zero. For a
+pendulum, the rod pulls perpendicular to the circular arc, so projecting
+onto the tangent cancels the tension. Because a system at rest does not
+actually move, we need a way to test those allowed directions without
+advancing time.
+
+To formalize that projection at rest, we define a hypothetical **virtual
+displacement** $\delta x$ and a force's **virtual work**
+$F \cdot \delta x$. Holding time fixed, we imagine a small allowed
+change in configuration; the resulting first-order change in a
+particle's position is $\delta x$. The scalar $F \cdot \delta x$
+measures the force's projection along the allowed direction
+independently of our choice of coordinates. For the pendulum, the same
+allowed displacement changes the angle by $\delta\theta$ and the height
+by $\delta y = \ell\sin\theta\,\delta\theta$, so gravity does the same
 virtual work $-mg\,\delta y = -mg\ell\sin\theta\,\delta\theta$ in either
 description.
 
-Only **ideal** constraints do zero total virtual work for every allowed
-displacement. Dotting the static balance $F_i + N_i = 0$ with each
-particle's virtual displacement $\delta x_i$ and summing over all
-particles gives
-$\sum_i F_i \cdot \delta x_i + \sum_i N_i \cdot \delta x_i = 0$.
-Because all displacements come from one allowed change of configuration,
-constraint forces can cancel across particles: a rigid rod exerts equal
-and opposite axial forces on its two ends, which share the same
-displacement component along the rod, and a smooth surface pushes
-perpendicular to every tangent displacement.
+We call a constraint **ideal** when its constraint forces do zero total
+virtual work, $\sum_i N_i \cdot \delta x_i = 0$, for every allowed
+virtual displacement. Frictionless hinges, rigid rods and smooth
+surfaces are ideal. A smooth surface pushes perpendicular to every
+tangent displacement, so its virtual work is zero. A rigid rod exerts
+equal and opposite axial forces on its two ends, which share the same
+displacement component along the rod, so their virtual work cancels. By
+contrast, rough surfaces with sliding friction and rusty hinges are
+non-ideal, because their tangential friction forces oppose allowed
+motion and do nonzero virtual work.
 
 For ideal constraints, Johann Bernoulli's **principle of virtual work**
 removes every constraint force from the equilibrium condition
@@ -249,9 +252,14 @@ $$
 \qquad \text{for every allowed displacement of the system.}
 $$
 
-Dropping the zero constraint sum leaves [](#chapter01-eq-virtual-work),
-achieving our first goal for systems at rest with ideal constraints.
-For a ball in a smooth bowl, the normal push is perpendicular to every
+Taking the dot product of the static force balance $F_i + N_i = 0$ with
+each particle's virtual displacement $\delta x_i$ and summing over all
+particles gives
+$\sum_i F_i \cdot \delta x_i + \sum_i N_i \cdot \delta x_i = 0$. Because
+ideal constraints satisfy $\sum_i N_i \cdot \delta x_i = 0$, the
+constraint sum drops out and leaves [](#chapter01-eq-virtual-work),
+achieving our first goal for systems at rest with ideal constraints. For
+a ball in a smooth bowl, the normal push is perpendicular to every
 tangent displacement, leaving only gravity to test. On the slope, a
 downhill displacement gives positive virtual work and rules out
 equilibrium; at the bottom, gravity does zero virtual work in every
@@ -358,7 +366,7 @@ pendulum acceleration in Section 1. Moreover, real robots also
 experience applied forces that have no potential energy, including joint
 torques from motors and viscous damping.
 
-Our goal in this section is a constraint-free law of motion in
+In this section, we derive a constraint-free law of motion in
 independent coordinates $q$, built from one scalar **Lagrangian**
 $L = T - V$:
 
@@ -601,8 +609,8 @@ Drawing on Fermat's stationary-time principle in optics, Hamilton
 published such a trajectory-level principle in 1834 for systems with
 conservative forces only [\[1\]](#ch01-lanczos1970).
 
-Our goal in this section is a trajectory-level stationary principle built
-from one scalar integral, the **action** $S[q]$:
+To capture an entire trajectory in one scalar, we define the **action**
+$S[q]$ as the time integral of the Lagrangian:
 
 (chapter01-eq-action)=
 $$
@@ -693,7 +701,7 @@ is flat at the true trajectory.
 
 ### From the action to an integrator
 
-Our goal here is to derive the semi-implicit Euler update
+We now derive the semi-implicit Euler update
 [](#chapter01-eq-semi-implicit-euler) directly from
 [](#chapter01-eq-hamilton) without guessing from the ODE. Instead of
 replacing derivatives in Lagrange's equations by finite differences, a
@@ -754,8 +762,8 @@ they cannot enter the Lagrangian $L = T - V$. A robotics simulator
 therefore needs a variational principle that handles both conservative
 and non-conservative forces in arbitrary coordinates $q$.
 
-Our goal in this section is the **Lagrange-d'Alembert principle**, which
-adds the virtual work of generalized non-conservative forces $f$ to
+We restore non-conservative forces through the **Lagrange-d'Alembert
+principle**, adding the virtual work of generalized forces $f$ to
 $\delta S$:
 
 (chapter01-eq-principle)=
@@ -871,9 +879,8 @@ prevent both errors in arbitrary coordinates, we must derive both
 conservation laws directly from [](#chapter01-eq-variation) and its
 boundary term.
 
-Our goal in this section is to derive both conservation laws a physical
-simulator must respect from [](#chapter01-eq-variation) and its boundary
-term:
+A physical simulator must respect two conservation laws, both of which
+follow from [](#chapter01-eq-variation) and its boundary term:
 
 | Quantity | Changes by | Conserved when |
 |---|---|---|
@@ -893,7 +900,7 @@ Allowing endpoints to move turns the boundary term of
 [](#chapter01-eq-variation) into a velocity-free momentum definition that
 [Chapter 2](chapter02.md) reuses. A discrete simulator stores only
 configurations $q_k$ and no continuous velocities $\dot{q}_k$, so it
-cannot evaluate $m\dot{x}$ directly. Our goal here is to identify
+cannot evaluate $m\dot{x}$ directly. Next, we identify
 $\frac{\partial L}{\partial \dot{q}}$ as the conjugate momentum $p$ and
 show that it equals the endpoint derivatives $\partial S / \partial q_1$
 and $-\partial S / \partial q_0$ of the action.
@@ -978,8 +985,8 @@ $q = \varphi(r)$, the chain rule gives $\tilde{p} = \frac{\partial
 The preceding subsection defined conjugate momentum $p$, yet individual
 components $p_j$ are not conserved when forces couple coordinates or
 coordinates curve. To identify which momentum combinations stay conserved
-in arbitrary coordinates—and how non-conservative forces change them—our
-goal here is Noether's theorem, which links every continuous symmetry of
+in arbitrary coordinates—and how non-conservative forces change them—we
+turn to Noether's theorem, which links every continuous symmetry of
 $L$ to a momentum balance through the boundary term of
 [](#chapter01-eq-variation).
 
@@ -1069,8 +1076,8 @@ Lagrangian $L(q, \dot{q})$. For a natural system $L = T - V$ whose
 kinetic energy $T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$ is
 quadratic in $\dot{q}$, the conjugate momentum is $p = M(q)\, \dot{q}$,
 so $p \cdot \dot{q} = \dot{q}^\top M(q)\, \dot{q} = 2 T$ and
-$p \cdot \dot{q} - L = 2T - (T - V) = T + V$. Our goal here is to use
-$E = p \cdot \dot{q} - L$ to extend energy balance to any
+$p \cdot \dot{q} - L = 2T - (T - V) = T + V$. Using
+$E = p \cdot \dot{q} - L$, we extend energy balance to any
 time-independent Lagrangian in arbitrary coordinates and show that $E$
 changes only by the power of non-conservative forces.
 

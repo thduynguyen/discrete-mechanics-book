@@ -8,11 +8,11 @@ repository root. They are not part of the published pages listed in
 |---|---|
 | `WRITING_GUIDE.md` | Style rules, chapter skeleton, running examples and formatting conventions. |
 | `src/chapterNN_examples.py` | Source of the companion notebook of chapter NN, in percent format. |
-| `src/fig_chapterNN.py` | Script that generates the SVG figures of chapter NN in `figures/`. |
+| `src/fig_chapterNN.py`, `src/fig_partN.py` | Scripts that generate the SVG figures of chapter NN, or of a whole part from Part II on, in `figures/`. |
 | `bookfig.py` | Small SVG figure helper and optional PNG preview generator. |
 | `nb.py` | Builds a `.ipynb` from `tools/src/chapterNN_examples.py`, adds the Colab preamble, executes it and checks outputs. |
 | `skeleton.py` | Prints the topic-sentence skeleton of a chapter and flags long or compound topic sentences. |
-| `lint.py` | Checks a chapter without building the site: KaTeX maths, dropdowns, links, figures, labels and numbered citations. |
+| `lint.py` | Checks a chapter without building the site: title line, KaTeX maths, dropdowns, links, figures, labels and numbered citations. |
 | `assemble.py` | Regenerates `myst.yml`, `index.md`, `footer.md`, page numbering front matter, work-in-progress notices, Previous/Next footers and the `README.md` chapter list. |
 | `check_site.py` | Checks every HTML page under `_build/html` for KaTeX errors and raw TeX leftovers. |
 | `comments.py` | Lists public Hypothesis margin comments on the published book, page by page. |
@@ -23,16 +23,20 @@ All commands below are run from the repository root.
 
 ```bash
 python3 tools/src/fig_chapter01.py
+python3 tools/src/fig_part4.py                # every figure of Part IV
+python3 tools/src/fig_part4.py finger_grasp   # one figure, by function name
 ```
 
 writes SVGs into `figures/` and, if `rsvg-convert` is available, writes PNG
-previews into `tools/png/` (ignored by git).
+previews into `tools/png/` (ignored by git). Figures that show simulation
+results read `tools/src/fig_chapterNN.npz`, which the notebook of the chapter
+writes and git ignores, so build that notebook first.
 
 ## Notebooks
 
 Notebooks are generated: edit `tools/src/chapterNN_examples.py`, never the
 `.ipynb` directly. With a Python environment containing `nbformat`,
-`nbclient`, `ipykernel`, `numpy`, `scipy` and `plotly`:
+`nbclient`, `ipykernel`, `jax`, `numpy`, `scipy` and `plotly`:
 
 ```bash
 python3 tools/nb.py chapter01_examples

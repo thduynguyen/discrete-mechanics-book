@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 292" width="780" height="292" role="img" aria-labelledby="title desc">
+  <title id="title">The contact law as a projection onto the friction cone</title>
+  <desc id="desc">Three drawings of a friction cone K that opens upward and of the cone minus K star that opens downward. For separation, the impulse is the tip and the arrow minus rho w hat points into the lower cone, whose points are all nearest to the tip. For sticking, the impulse lies inside the friction cone and does not move. For sliding, the impulse lies on the edge and the arrow leaves it at a right angle, so the nearest point is the impulse itself.</desc>
+  <rect width="780" height="292" fill="#ffffff"/>
+  <text x="135.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Separation</text>
+  <polygon points="135.00,184.00 31.67,246.00 238.33,246.00" fill="#e2eaf6" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="135.00,184.00 58.20,56.00 211.80,56.00" fill="#fbe4e6" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+  <line x1="135.00" y1="184.00" x2="58.20" y2="56.00" stroke="#cf222e" stroke-width="1.8"/>
+  <line x1="135.00" y1="184.00" x2="31.67" y2="246.00" stroke="#1a4fa0" stroke-width="1.2"/>
+  <line x1="135.00" y1="184.00" x2="211.80" y2="56.00" stroke="#cf222e" stroke-width="1.8"/>
+  <line x1="135.00" y1="184.00" x2="238.33" y2="246.00" stroke="#1a4fa0" stroke-width="1.2"/>
+  <text x="95.00" y="78.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">K</text>
+  <text x="73.00" y="238.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">−K*</text>
+  <line x1="135.00" y1="184.00" x2="147.95" y2="224.48" stroke="#1a4fa0" stroke-width="2.6"/>
+  <polygon points="151.00,234.00 143.67,225.85 152.24,223.10" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="159.00" y="231.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="start">−ρŵ</text>
+  <text x="149.00" y="182.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="start">λ = 0</text>
+  <circle cx="135.00" cy="184.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="135.00" y="276.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">the tip is the nearest point</text>
+  <text x="390.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Sticking</text>
+  <polygon points="390.00,184.00 286.67,246.00 493.33,246.00" fill="#e2eaf6" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="390.00,184.00 313.20,56.00 466.80,56.00" fill="#fbe4e6" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+  <line x1="390.00" y1="184.00" x2="313.20" y2="56.00" stroke="#cf222e" stroke-width="1.8"/>
+  <line x1="390.00" y1="184.00" x2="286.67" y2="246.00" stroke="#1a4fa0" stroke-width="1.2"/>
+  <line x1="390.00" y1="184.00" x2="466.80" y2="56.00" stroke="#cf222e" stroke-width="1.8"/>
+  <line x1="390.00" y1="184.00" x2="493.33" y2="246.00" stroke="#1a4fa0" stroke-width="1.2"/>
+  <text x="350.00" y="78.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">K</text>
+  <text x="328.00" y="238.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">−K*</text>
+  <text x="411.00" y="115.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">λ</text>
+  <circle cx="400.00" cy="110.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="390.00" y="276.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">ŵ = 0, nothing moves</text>
+  <text x="645.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Sliding</text>
+  <polygon points="645.00,184.00 541.67,246.00 748.33,246.00" fill="#e2eaf6" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+  <polygon points="645.00,184.00 568.20,56.00 721.80,56.00" fill="#fbe4e6" stroke="none" stroke-width="1.5" stroke-linejoin="round"/>
+  <line x1="645.00" y1="184.00" x2="568.20" y2="56.00" stroke="#cf222e" stroke-width="1.8"/>
+  <line x1="645.00" y1="184.00" x2="541.67" y2="246.00" stroke="#1a4fa0" stroke-width="1.2"/>
+  <line x1="645.00" y1="184.00" x2="721.80" y2="56.00" stroke="#cf222e" stroke-width="1.8"/>
+  <line x1="645.00" y1="184.00" x2="748.33" y2="246.00" stroke="#1a4fa0" stroke-width="1.2"/>
+  <text x="605.00" y="78.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">K</text>
+  <text x="583.00" y="238.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">−K*</text>
+  <line x1="691.80" y1="106.00" x2="734.67" y2="131.72" stroke="#1a4fa0" stroke-width="2.6"/>
+  <polygon points="743.25,136.87 732.36,135.58 736.99,127.87" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="737.25" y="157.87" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="start">−ρŵ</text>
+  <polyline points="699.52,110.63 704.15,102.91 696.43,98.28" fill="none" stroke="#57606a" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="671.80" y="108.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">λ</text>
+  <circle cx="691.80" cy="106.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="645.00" y="276.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">ŵ is perpendicular to the edge</text>
+</svg>

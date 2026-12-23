@@ -7,7 +7,9 @@ Needs KaTeX next to this script, installed once with
 (or with pixi: pixi exec --spec nodejs -- npm install --prefix tools katex).
 
 Checks, for each Markdown file at the book root:
+  - the title is the first line after the front matter;
   - every formula ($...$ and $$...$$) typesets in KaTeX without an error;
+  - no line inside $...$ starts with a list marker such as "+";
   - dropdowns (:::{dropdown} ... :::) and code fences are closed;
   - no raw HTML (<details>, <br>, <div>), which MyST does not typeset;
   - every figure and every linked chapter or notebook exists, and every
@@ -181,6 +183,24 @@ def figures(lines, problems):
     return defined
 
 
+def split_formulas(lines):
+    """Lines inside an inline formula that Markdown would read as a list."""
+    problems, dollars, block = [], 0, False
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if stripped.startswith(("```", "$$")):
+            block, dollars = not block, 0
+        elif block or not stripped:
+            dollars = 0
+        else:
+            if dollars % 2 and re.match(r"([-+*]|\d+[.)])\s", stripped):
+                problems.append((number, "a formula continues with a list "
+                                 "marker: move the sign to the line before"))
+            dollars += len(re.findall(r"(?<!\\)\$",
+                                      re.sub(r"`[^`]*`", "", line)))
+    return problems
+
+
 def node_command(script, items):
     node = shutil.which("node")
     if node:
@@ -194,7 +214,11 @@ def check(name, known=None):
     lines = open(path).read().split("\n")
     known = labels() if known is None else known
     problems, pending = citations(lines), set()
+    first = lines.index("---", 1) + 1 if lines[0] == "---" else 0
+    if not lines[first].startswith("# "):
+        problems.append((first + 1, "the page must start with its title"))
     figures(lines, problems)
+    problems += split_formulas(lines)
     maths, stray = formulas(lines)
     for number in stray:
         problems.append((number, "unpaired $"))

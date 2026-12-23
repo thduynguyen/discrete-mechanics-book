@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 400" width="700" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">Flight of a block with a thruster</title>
+  <desc id="desc">A block drawn at five times along a curved path that rises and bends to the right. A red arrow along the short axis of the block shows the thrust and turns with the block.</desc>
+  <rect width="700" height="400" fill="#ffffff"/>
+  <line x1="110.00" y1="352.00" x2="391.80" y2="352.00" stroke="#57606a" stroke-width="1.4"/>
+  <polygon points="399.80,352.00 391.80,355.60 391.80,348.40" fill="#57606a" stroke="#57606a" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="110.00" y1="352.00" x2="110.00" y2="21.90" stroke="#57606a" stroke-width="1.4"/>
+  <polygon points="110.00,13.90 113.60,21.90 106.40,21.90" fill="#57606a" stroke="#57606a" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="407.80" y="357.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">x</text>
+  <text x="96.00" y="24.80" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">z</text>
+  <polyline points="110.00,352.00 110.00,351.86 110.00,351.46 110.00,350.78 110.01,349.83 110.02,348.62 110.03,347.13 110.06,345.37 110.11,343.34 110.18,341.04 110.27,338.46 110.39,335.62 110.56,332.51 110.77,329.13 111.03,325.48 111.36,321.56 111.77,317.38 112.25,312.93 112.83,308.21 113.52,303.23 114.32,297.99 115.25,292.48 116.32,286.72 117.55,280.70 118.95,274.43 120.54,267.91 122.32,261.15 124.33,254.14 126.56,246.90 129.05,239.43 131.81,231.73 134.85,223.81 138.19,215.68 141.86,207.35 145.88,198.82 150.25,190.11 155.01,181.22 160.17,172.17 165.75,162.96 171.78,153.62 178.27,144.15 185.24,134.58 192.72,124.90 200.73,115.15 209.29,105.35 218.41,95.50 228.12,85.64 238.44,75.77 249.39,65.94 260.99,56.15 273.25,46.44" fill="none" stroke="#24292f" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+  <line x1="110.00" y1="352.00" x2="110.00" y2="318.00" stroke="#cf222e" stroke-width="2.8"/>
+  <polygon points="110.00,308.00 114.50,318.00 105.50,318.00" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <polygon points="84.00,343.00 136.00,343.00 136.00,361.00 84.00,361.00" fill="#eef2f7" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="110.00" cy="352.00" r="3.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="114.32" y1="297.99" x2="119.73" y2="264.42" stroke="#cf222e" stroke-width="2.8"/>
+  <polygon points="121.33,254.55 124.18,265.14 115.29,263.70" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <polygon points="90.08,284.96 141.42,293.24 138.55,311.01 87.22,302.73" fill="#eef2f7" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="114.32" cy="297.99" r="3.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="131.81" y1="231.73" x2="143.78" y2="199.91" stroke="#cf222e" stroke-width="2.8"/>
+  <polygon points="147.31,190.55 148.00,201.49 139.57,198.32" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <polygon points="110.64,214.15 159.31,232.46 152.97,249.31 104.30,230.99" fill="#eef2f7" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="131.81" cy="231.73" r="3.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="178.27" y1="144.15" x2="198.57" y2="116.88" stroke="#cf222e" stroke-width="2.8"/>
+  <polygon points="204.54,108.86 202.18,119.57 194.96,114.20" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <polygon points="162.79,121.41 204.50,152.46 193.75,166.90 152.04,135.85" fill="#eef2f7" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="178.27" cy="144.15" r="3.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <line x1="273.25" y1="46.44" x2="301.86" y2="28.07" stroke="#cf222e" stroke-width="2.8"/>
+  <polygon points="310.27,22.67 304.29,31.86 299.43,24.29" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <polygon points="266.77,19.70 294.87,63.46 279.72,73.18 251.63,29.43" fill="#eef2f7" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="273.25" cy="46.44" r="3.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="430.00" y="120.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">The thrust (red) is constant in the</text>
+  <text x="430.00" y="142.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">axes of the block. A small torque</text>
+  <text x="430.00" y="164.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">turns the block by 1 rad in 1 s,</text>
+  <text x="430.00" y="186.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">and the thrust turns with it.</text>
+  <text x="430.00" y="236.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="start">drawn at 0, 0.4, 0.6, 0.8 and 1 s</text>
+</svg>

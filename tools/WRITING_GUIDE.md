@@ -146,6 +146,10 @@ cases can be compared directly:
 4. **Part IV, contact.** Block on a floor: falling, sliding to rest, and
    rocking on a face; block held between two fingers.
 5. **Part V, batched simulation.** In-hand reorientation of a block.
+6. **Part VI, extensions.** The pendulum and the free rigid body for higher
+   order; a skate on a slope and a ball on a turntable for velocity
+   constraints; a pendulum that hits a wall and the rocking block for impact
+   times.
 
 Every Examples chapter states the parameters of the systems it runs.
 
@@ -186,18 +190,20 @@ and generate the `.ipynb` with:
 
 ## 5. Figures
 
-Write `tools/src/fig_chapterNN.py` using `tools/bookfig.py` to generate
-clean SVGs in `figures/`. Embed every figure using a MyST `{figure}`
+Write `tools/src/fig_chapterNN.py`, or one script for a whole part such as
+`tools/src/fig_part4.py`, using `tools/bookfig.py` to generate clean SVGs in
+`figures/`. A notebook that computes data for a figure writes them to
+`tools/src/fig_chapterNN.npz`. Embed every figure using a MyST `{figure}`
 directive with `:label:`, `:alt:`, and a one-sentence caption:
 
     :::{figure} figures/Name.svg
-    :label: chapterNN-fig-name
+    :label: fig-name
     :alt: Concise description for readers who cannot see the figure.
 
     One-sentence caption.
     :::
 
-Refer to every figure at least once in the text as `[](#chapterNN-fig-name)`.
+Refer to every figure at least once in the text as `[](#fig-name)`.
 
 ## 6. Checking
 

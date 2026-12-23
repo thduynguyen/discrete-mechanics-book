@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 236" width="780" height="236" role="img" aria-labelledby="title desc">
+  <title id="title">A contact receives an impulse only if the free step closes its gap</title>
+  <desc id="desc">Two drawings of a point above a floor. On the left, the step ends above the floor and there is no impulse. On the right, the dashed free step ends below the floor, and a red impulse along the normal moves the end of the step onto the floor.</desc>
+  <rect width="780" height="236" fill="#ffffff"/>
+  <rect x="40.00" y="168.00" width="330.00" height="9.00" fill="#f0f2f5" stroke="none" stroke-width="1.2"/>
+  <line x1="40.00" y1="168.00" x2="370.00" y2="168.00" stroke="#24292f" stroke-width="1.6"/>
+  <line x1="90.00" y1="64.00" x2="270.44" y2="119.08" stroke="#1a4fa0" stroke-width="3.0"/>
+  <polygon points="280.00,122.00 269.12,123.38 271.75,114.78" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="90.00" y1="64.00" x2="90.00" y2="168.00" stroke="#1e7b34" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <text x="81.00" y="121.00" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="end">φ<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="280.00" cy="122.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="292.00" y="128.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">q<tspan font-size="72%" dy="4">k+1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="90.00" cy="64.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="100.00" y="56.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">q<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="205.00" y="24.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">The free step keeps the gap open: λ = 0</text>
+  <rect x="425.00" y="168.00" width="330.00" height="9.00" fill="#f0f2f5" stroke="none" stroke-width="1.2"/>
+  <line x1="425.00" y1="168.00" x2="755.00" y2="168.00" stroke="#24292f" stroke-width="1.6"/>
+  <line x1="475.00" y1="64.00" x2="656.99" y2="200.01" stroke="#57606a" stroke-width="2.2" stroke-dasharray="7 5"/>
+  <polygon points="665.00,206.00 654.30,203.62 659.68,196.41" fill="#57606a" stroke="#57606a" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="475.00" y1="64.00" x2="475.00" y2="168.00" stroke="#1e7b34" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <text x="466.00" y="121.00" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="end">φ<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="665.00" y1="206.00" x2="665.00" y2="181.00" stroke="#cf222e" stroke-width="3.0"/>
+  <polygon points="665.00,171.00 669.50,181.00 660.50,181.00" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="475.00" y1="64.00" x2="656.23" y2="163.20" stroke="#1a4fa0" stroke-width="3.0"/>
+  <polygon points="665.00,168.00 654.07,167.15 658.39,159.25" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="665.00" cy="206.00" r="5.00" fill="#ffffff" stroke="#57606a" stroke-width="1.5"/>
+  <circle cx="665.00" cy="168.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="677.00" y="212.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">free step</text>
+  <text x="677.00" y="159.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">q<tspan font-size="72%" dy="4">k+1</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <circle cx="475.00" cy="64.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="485.00" y="56.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">q<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="590.00" y="24.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">The free step closes the gap: λ<tspan font-size="72%" dy="4">n</tspan><tspan dy="-4">&#8203;</tspan> &gt; 0</text>
+</svg>

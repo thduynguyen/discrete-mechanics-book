@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 250" width="780" height="250" role="img" aria-labelledby="title desc">
+  <title id="title">The contact between a sphere and a box</title>
+  <desc id="desc">Three drawings of a circle and a rectangle. In the first, the centre of the circle is above a face, and the nearest point lies straight below it. In the second, the nearest point is a corner, and the normal points from the corner to the centre. In the third, the centre lies inside the rectangle, and the normal points out through the closest face. The gap is the distance from the rectangle to the circle, and it is negative in the third drawing.</desc>
+  <rect width="780" height="250" fill="#ffffff"/>
+  <text x="140.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Face</text>
+  <rect x="65.00" y="150.00" width="150.00" height="72.00" fill="#f0f2f5" stroke="#24292f" stroke-width="1.8"/>
+  <circle cx="154.00" cy="88.00" r="34.00" fill="none" stroke="#24292f" stroke-width="1.8"/>
+  <line x1="154.00" y1="88.00" x2="154.00" y2="122.00" stroke="#57606a" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <line x1="154.00" y1="150.00" x2="154.00" y2="122.00" stroke="#1e7b34" stroke-width="3.4"/>
+  <text x="143.00" y="141.00" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="end">φ</text>
+  <line x1="106.00" y1="150.00" x2="106.00" y2="112.00" stroke="#cf222e" stroke-width="2.6"/>
+  <polygon points="106.00,102.00 110.50,112.00 101.50,112.00" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="95.00" y="110.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="end">n</text>
+  <circle cx="154.00" cy="88.00" r="3.20" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <circle cx="154.00" cy="150.00" r="4.60" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+  <text x="390.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Edge or corner</text>
+  <rect x="315.00" y="150.00" width="150.00" height="72.00" fill="#f0f2f5" stroke="#24292f" stroke-width="1.8"/>
+  <circle cx="499.00" cy="102.00" r="34.00" fill="none" stroke="#24292f" stroke-width="1.8"/>
+  <line x1="499.00" y1="102.00" x2="479.35" y2="129.74" stroke="#57606a" stroke-width="1.2" stroke-dasharray="3 3"/>
+  <line x1="465.00" y1="150.00" x2="479.35" y2="129.74" stroke="#1e7b34" stroke-width="3.4"/>
+  <text x="454.00" y="141.00" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="end">φ</text>
+  <line x1="404.00" y1="142.00" x2="425.96" y2="110.99" stroke="#cf222e" stroke-width="2.6"/>
+  <polygon points="431.74,102.83 429.64,113.59 422.29,108.39" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="420.74" y="110.83" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="end">n</text>
+  <circle cx="499.00" cy="102.00" r="3.20" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <circle cx="465.00" cy="150.00" r="4.60" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+  <text x="640.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Centre inside</text>
+  <rect x="565.00" y="150.00" width="150.00" height="72.00" fill="#f0f2f5" stroke="#24292f" stroke-width="1.8"/>
+  <circle cx="622.00" cy="162.00" r="34.00" fill="none" stroke="#24292f" stroke-width="1.8"/>
+  <line x1="666.00" y1="150.00" x2="666.00" y2="196.00" stroke="#1e7b34" stroke-width="3.4"/>
+  <line x1="622.00" y1="196.00" x2="672.00" y2="196.00" stroke="#1e7b34" stroke-width="1.0" stroke-dasharray="3 3"/>
+  <text x="674.00" y="178.00" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">−φ</text>
+  <line x1="622.00" y1="150.00" x2="622.00" y2="112.00" stroke="#cf222e" stroke-width="2.6"/>
+  <polygon points="622.00,102.00 626.50,112.00 617.50,112.00" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="611.00" y="110.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="end">n</text>
+  <circle cx="622.00" cy="162.00" r="3.20" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <circle cx="622.00" cy="150.00" r="4.60" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 330" width="780" height="330" role="img" aria-labelledby="title desc">
+  <title id="title">A turning body and a varied body at a constant offset</title>
+  <desc id="desc">A block moves along an arc and turns with it. A second block stays at a fixed offset in the axes of the first and moves along a longer arc.</desc>
+  <rect width="780" height="330" fill="#ffffff"/>
+  <polyline points="167.69,224.75 171.53,221.49 175.50,218.38 179.57,215.41 183.75,212.59 188.02,209.92 192.39,207.41 196.85,205.05 201.38,202.86 206.00,200.83 210.68,198.97 215.43,197.28 220.24,195.77 225.09,194.42 229.99,193.25 234.94,192.26 239.91,191.45 244.91,190.82 249.93,190.36 254.96,190.09 260.00,190.00 265.04,190.09 270.07,190.36 275.09,190.82 280.09,191.45 285.06,192.26 290.01,193.25 294.91,194.42 299.76,195.77 304.57,197.28 309.32,198.97 314.00,200.83 318.62,202.86 323.15,205.05 327.61,207.41 331.98,209.92 336.25,212.59 340.43,215.41 344.50,218.38 348.47,221.49 352.31,224.75" fill="none" stroke="#24292f" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+  <polyline points="98.45,145.81 105.18,140.11 112.12,134.66 119.25,129.47 126.55,124.53 134.04,119.86 141.68,115.46 149.48,111.34 157.42,107.51 165.50,103.96 173.69,100.71 182.00,97.75 190.41,95.09 198.91,92.74 207.49,90.69 216.14,88.96 224.84,87.54 233.59,86.43 242.38,85.63 251.18,85.16 260.00,85.00 268.82,85.16 277.62,85.63 286.41,86.43 295.16,87.54 303.86,88.96 312.51,90.69 321.09,92.74 329.59,95.09 338.00,97.75 346.31,100.71 354.50,103.96 362.58,107.51 370.52,111.34 378.32,115.46 385.96,119.86 393.45,124.53 400.75,129.47 407.88,134.66 414.82,140.11 421.55,145.81" fill="none" stroke="#cf222e" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 5"/>
+  <polygon points="133.17,232.41 179.78,191.53 202.20,217.09 155.59,257.97" fill="#eef2f7" stroke="#24292f" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="63.94,153.47 110.55,112.59 132.97,138.15 86.35,179.03" fill="#ffffff" stroke="#cf222e" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="167.69" y1="224.75" x2="105.04" y2="153.33" stroke="#1e7b34" stroke-width="2.8"/>
+  <polygon points="98.45,145.81 108.43,150.36 101.66,156.29" fill="#1e7b34" stroke="#1e7b34" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="167.69" cy="224.75" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="119.07" y="199.28" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="middle">η</text>
+  <polygon points="340.22,191.53 386.83,232.41 364.41,257.97 317.80,217.09" fill="#eef2f7" stroke="#24292f" stroke-width="1.8" stroke-linejoin="round"/>
+  <polygon points="409.45,112.59 456.06,153.47 433.65,179.03 387.03,138.15" fill="#ffffff" stroke="#cf222e" stroke-width="1.8" stroke-linejoin="round"/>
+  <line x1="352.31" y1="224.75" x2="414.96" y2="153.33" stroke="#1e7b34" stroke-width="2.8"/>
+  <polygon points="421.55,145.81 418.34,156.29 411.57,150.36" fill="#1e7b34" stroke="#1e7b34" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="352.31" cy="224.75" r="3.50" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="400.93" y="199.28" fill="#1e7b34" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="middle">η</text>
+  <text x="260.00" y="240.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">path of the body</text>
+  <text x="260.00" y="72.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">path of the varied body</text>
+  <text x="148.00" y="300.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">time t</text>
+  <text x="372.00" y="300.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">time t + dt</text>
+  <text x="520.00" y="118.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">The offset η is constant in</text>
+  <text x="520.00" y="141.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">the axes of the body, but the</text>
+  <text x="520.00" y="164.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">axes turn. The varied body</text>
+  <text x="520.00" y="187.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">travels a longer path, so its</text>
+  <text x="520.00" y="210.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="start">velocity differs by ω × η.</text>
+</svg>

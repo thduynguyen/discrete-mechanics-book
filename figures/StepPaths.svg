@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 330" width="780" height="330" role="img" aria-labelledby="title desc">
+  <title id="title">The path of one link during a time step in two discretizations</title>
+  <desc id="desc">Two drawings of a link that turns about a pivot during one step. Left: the centre of mass moves along an arc and the upper end of the link stays at the pivot. Right: the centre of mass moves along the straight chord, and the upper end of the link leaves the pivot between the two ends of the step.</desc>
+  <rect width="780" height="330" fill="#ffffff"/>
+  <text x="195.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Restrict, then discretize</text>
+  <polygon points="201.08,80.29 136.97,250.62 124.80,246.04 188.92,75.71" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="201.50,78.00 201.50,260.00 188.50,260.00 188.50,78.00" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="201.08,75.71 265.20,246.04 253.03,250.62 188.92,80.29" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.2" stroke-linejoin="round"/>
+  <polygon points="199.89,82.29 79.88,219.11 70.11,210.54 190.11,73.71" fill="#dbe7f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="199.89,73.71 319.89,210.54 310.12,219.11 190.11,82.29" fill="#dbe7f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <polyline points="135.00,146.41 137.56,148.58 140.21,150.65 142.93,152.63 145.72,154.50 148.57,156.27 151.50,157.93 154.48,159.48 157.51,160.92 160.60,162.25 163.73,163.46 166.91,164.55 170.12,165.53 173.37,166.39 176.65,167.13 179.95,167.75 183.27,168.24 186.61,168.61 189.96,168.86 193.32,168.98 196.68,168.98 200.04,168.86 203.39,168.61 206.73,168.24 210.05,167.75 213.35,167.13 216.63,166.39 219.88,165.53 223.09,164.55 226.27,163.46 229.40,162.25 232.49,160.92 235.52,159.48 238.50,157.93 241.43,156.27 244.28,154.50 247.07,152.63 249.79,150.65 252.44,148.58 255.00,146.41" fill="none" stroke="#cf222e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="135.00" cy="146.41" r="4.50" fill="#cf222e" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="255.00" cy="146.41" r="4.50" fill="#cf222e" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="195.00" cy="78.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="195.00" y="292.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">The joint angle moves uniformly,</text>
+  <text x="195.00" y="310.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">and the hinge stays closed</text>
+  <text x="585.00" y="26.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Discretize, then restrict</text>
+  <polygon points="593.14,63.54 529.02,233.87 516.86,229.29 580.97,58.96" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="587.05" cy="61.25" r="3.00" fill="#cf222e" stroke="#cf222e" stroke-width="1.5"/>
+  <polygon points="591.50,55.41 591.50,237.41 578.50,237.41 578.50,55.41" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="585.00" cy="55.41" r="3.00" fill="#cf222e" stroke="#cf222e" stroke-width="1.5"/>
+  <polygon points="589.03,58.96 653.14,229.29 640.98,233.87 576.86,63.54" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.2" stroke-linejoin="round"/>
+  <circle cx="582.95" cy="61.25" r="3.00" fill="#cf222e" stroke="#cf222e" stroke-width="1.5"/>
+  <polygon points="589.89,82.29 469.88,219.11 460.11,210.54 580.11,73.71" fill="#dbe7f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <polygon points="589.89,73.71 709.89,210.54 700.12,219.11 580.11,82.29" fill="#dbe7f7" stroke="#1a4fa0" stroke-width="1.6" stroke-linejoin="round"/>
+  <polyline points="525.00,146.41 645.00,146.41" fill="none" stroke="#cf222e" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="525.00" cy="146.41" r="4.50" fill="#cf222e" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="645.00" cy="146.41" r="4.50" fill="#cf222e" stroke="#ffffff" stroke-width="1.5"/>
+  <circle cx="585.00" cy="78.00" r="5.00" fill="#24292f" stroke="#24292f" stroke-width="1.5"/>
+  <text x="585.00" y="292.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">The body moves uniformly, and the</text>
+  <text x="585.00" y="310.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">hinge opens between the ends of the step</text>
+  <line x1="390.00" y1="16.00" x2="390.00" y2="316.00" stroke="#d0d7de" stroke-width="1.2"/>
+</svg>

@@ -9,26 +9,34 @@ numbering:
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A simulator that is rewritten for every robot and every integrator cannot
-be checked against the theory. This chapter gives each mathematical object
-of Chapters 1 to 4 a Python protocol with the same name, and writes the
-time step once, against the protocols. The discrete action becomes a chain
-of factors, and the forced discrete Euler-Lagrange equations become the
-stationarity condition of that chain. The chapter assumes Chapters 2 and 4,
-Python with NumPy, and Newton's method. The code is the package `dmech` in
-the repository of the book, and the companion notebook
+A simulator rewritten from scratch for every robot and every integrator
+cannot be verified cleanly against the general theory. Hand-deriving mass
+matrices, Coriolis terms, and integrator updates for each mechanism also
+duplicates work that automatic differentiation can perform once.
+
+This chapter maps each mathematical object of Chapters 1 to 4 to a Python
+protocol and implements the time step once. It then interprets the
+discrete action as a chain of factors whose stationarity condition is the
+forced discrete Euler-Lagrange equation. The chapter assumes Chapters 2
+and 4, Python with NumPy, and Newton's method. The code lives in the
+`dmech` package of this repository, and the companion notebook
 [chapter05_examples.ipynb](chapter05_examples.ipynb) runs every listing.
 
 ## 1. From mathematical objects to protocols
 
-A protocol lists the operations that an algorithm may use on an object.
-Python's `typing.Protocol` checks a class against a protocol by its
-methods; the class does not inherit from the protocol. The step of
-[](#chapter02-eq-pm) uses one operation of a discrete Lagrangian, its
-evaluation at two configurations. Any object that provides the operation is
-a valid argument of the step.
+Naive simulator code mixes the system model, quadrature rule and
+time-stepping solver together even though Chapters 1 to 4 separate them.
+This section maps each mathematical object to a Python **protocol** and
+explains how JAX compiles generic protocol-based functions with zero
+runtime overhead.
 
-Part I has five protocols:
+A protocol specifies the operations that an algorithm may call on an
+object without requiring inheritance. Python's `typing.Protocol` checks a
+class structurally by its methods. Because the step [](#chapter02-eq-pm)
+needs only to evaluate $L_d$ at two configurations, any class providing
+that operation works as an argument to the step.
+
+Part I defines five protocols that mirror the objects of Chapters 1 to 4:
 
 | Mathematical object | Protocol | Operation | Classes |
 |---|---|---|---|
@@ -38,21 +46,25 @@ Part I has five protocols:
 | Force $f(q, \dot{q}, u)$ | `Force` | `f(q, v, u)` | `JointDamping`, `JointTorque`, `SumOfForces` |
 | Discrete forces $f_d^-, f_d^+$ | `DiscreteForce` | `left`, `right` | `NoForce`, `MidpointForce` |
 
-The classes are the special cases of [Chapter 4](chapter04.md) and the
-running examples of Part I.
+The concrete classes implement the quadrature rules of
+[Chapter 4](chapter04.md) and the running examples of Part I.
 
-JAX compiles one version of a generic function for each combination of
-classes. A function such as the step is written once in terms of the
-protocols. When `jax.jit` first sees it with a `Pendulum` and a `Midpoint`,
-it traces the Python code with those classes and compiles the result; the
-protocols and the method calls leave no cost in the compiled code. The
-decorator `dmech.model` makes a class a frozen dataclass that JAX treats as
-a tree of arrays, so an object is an ordinary argument of a compiled,
-differentiated or batched function.
+JAX compiles a specialized version of each generic function for every
+combination of concrete classes. When `jax.jit` first traces `step` with a
+`Pendulum` and a `Midpoint`, it inlines the method calls and compiles raw
+array operations, leaving no Python dispatch overhead. The decorator
+`dmech.model` turns a class into a frozen dataclass registered as a JAX
+pytree, so model objects pass directly into compiled, differentiated, or
+batched functions.
 
 ## 2. Lagrangian
 
-The protocol has one method:
+Every mechanical system enters the theory of Chapter 1 through one scalar
+function $L(q, \dot{q})$. Here we define the `Lagrangian` protocol,
+implement `Pendulum` and `DoublePendulum`, and derive conjugate momentum
+and energy generically via automatic differentiation.
+
+The `Lagrangian` protocol requires a single call method:
 
 ```python
 @runtime_checkable
@@ -62,10 +74,11 @@ class Lagrangian(Protocol):
     def __call__(self, q: Array, v: Array) -> Array: ...
 ```
 
-The configuration `q` and the velocity `v` are arrays of shape `(n,)`, and
-the result is a scalar array.
+Both `q` and `v` are one-dimensional arrays of shape `(n,)`, and the return
+value is a scalar array.
 
-The pendulum is a class whose fields are its parameters:
+The `Pendulum` class stores its physical parameters as fields and
+evaluates its Lagrangian directly:
 
 ```python
 @model
@@ -80,11 +93,11 @@ class Pendulum:
         return kinetic + self.m * self.g * self.l * jnp.sum(jnp.cos(q))
 ```
 
-The method is the formula $L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g
-\ell \cos\theta$ of [Chapter 1](chapter01.md).
+This method implements $L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g
+\ell \cos\theta$ from [Chapter 1](chapter01.md).
 
-The double pendulum states its kinematics and leaves the mass matrix to
-automatic differentiation:
+The `DoublePendulum` class specifies only forward kinematics and delegates
+the mass matrix to automatic differentiation:
 
 ```python
 @model
@@ -110,14 +123,14 @@ class DoublePendulum:
         return kinetic - potential
 ```
 
-The method `positions` is the map $\varphi$ of
-[](#chapter03-eq-embedding), and `jax.jvp` returns $\varphi(q)$ together
-with $D\varphi(q)\, \dot{q}$. The class evaluates the restricted Lagrangian
-of [](#chapter03-eq-reduced). No rod force, mass matrix or Coriolis term is
-written by hand.
+Here `positions` is the constraint-surface map $\varphi$ of
+[](#chapter03-eq-embedding), and `jax.jvp` computes $\varphi(q)$ together
+with $D\varphi(q)\, \dot{q}$. The method evaluates the restricted
+Lagrangian [](#chapter03-eq-reduced) without hand-coding any rod force,
+mass matrix, or Coriolis term.
 
-The quantities that Chapter 1 derives from a Lagrangian are generic
-functions of the protocol:
+Conjugate momentum and energy are generic functions written against the
+`Lagrangian` protocol:
 
 ```python
 def momentum(lagrangian: Lagrangian, q: Array, v: Array) -> Array:
@@ -130,13 +143,18 @@ def energy(lagrangian: Lagrangian, q: Array, v: Array) -> Array:
     return jnp.dot(momentum(lagrangian, q, v), v) - lagrangian(q, v)
 ```
 
-These are [](#chapter01-eq-momentum) and [](#chapter01-eq-energy). They
-apply to every class that satisfies `Lagrangian`.
+These functions implement [](#chapter01-eq-momentum) and
+[](#chapter01-eq-energy) for every class satisfying `Lagrangian`.
 
 ## 3. Quadrature and DiscreteLagrangian
 
-A discrete Lagrangian is a callable of two configurations and the time
-step:
+The position-momentum update of Chapter 2 operates on a discrete
+Lagrangian $L_d(q_k, q_{k+1})$ rather than directly on $L(q, \dot{q})$.
+This section defines `DiscreteLagrangian` and `Quadrature`, composes them
+through `Discretized`, and obtains $D_1 L_d$ and $D_2 L_d$ automatically.
+
+A `DiscreteLagrangian` maps two consecutive configurations and a time step
+to a scalar:
 
 ```python
 @runtime_checkable
@@ -146,11 +164,12 @@ class DiscreteLagrangian(Protocol):
     def __call__(self, q0: Array, q1: Array, h: float) -> Array: ...
 ```
 
-The step depends on this protocol alone. A discrete Lagrangian that is not
-built by quadrature, such as the Lie group discrete Lagrangians of Part II,
-satisfies it as well.
+Because the time step depends only on this protocol, discrete Lagrangians
+that do not arise from flat quadrature—such as the Lie group discrete
+Lagrangians of Part II—plug into the same solver.
 
-A quadrature rule is a callable that evaluates a Lagrangian on one step:
+A `Quadrature` rule turns any `Lagrangian` into a discrete action over one
+step:
 
 ```python
 @model
@@ -162,10 +181,12 @@ class Midpoint:
         return h * lagrangian(0.5 * (q0 + q1), (q1 - q0) / h)
 ```
 
-This is $L_d^{1/2}$ of [](#chapter04-eq-alpha). The classes
-`LeftRectangle`, `RightRectangle` and `Trapezoid` differ in one line each.
+This implements $L_d^{1/2}$ from [](#chapter04-eq-alpha). The companion
+classes `LeftRectangle`, `RightRectangle`, and `Trapezoid` differ by one
+line each.
 
-The class `Discretized` composes a Lagrangian and a quadrature rule:
+The `Discretized` wrapper binds a `Lagrangian` and a `Quadrature` into a
+`DiscreteLagrangian`:
 
 ```python
 @model
@@ -178,13 +199,13 @@ class Discretized:
         return self.quadrature(self.lagrangian, q0, q1, h)
 ```
 
-The expression `Discretized(Pendulum(), Trapezoid())` is the discrete
-Lagrangian of the Störmer-Verlet method for the pendulum. The three
-Lagrangians and four rules of Part I give twelve integrators from seven
-classes and `Discretized`.
+For example, `Discretized(Pendulum(), Trapezoid())` builds the
+Störmer-Verlet discrete Lagrangian for the pendulum. Together, the three
+Lagrangians and four quadrature rules of Part I yield twelve integrators
+from seven small classes and `Discretized`.
 
-The derivatives $D_1 L_d$ and $D_2 L_d$ come from automatic
-differentiation:
+Automatic differentiation supplies the endpoint derivatives $D_1 L_d$ and
+$D_2 L_d$:
 
 ```python
 def D1(Ld: DiscreteLagrangian, q0: Array, q1: Array, h: float) -> Array:
@@ -197,13 +218,19 @@ def D2(Ld: DiscreteLagrangian, q0: Array, q1: Array, h: float) -> Array:
     return jax.grad(Ld, argnums=1)(q0, q1, h)
 ```
 
-For the pendulum under the midpoint rule, the notebook asserts that `D1`
-and `D2` equal the hand-derived expressions of Section 4 of Chapter 4.
+For the pendulum under the midpoint rule, the companion notebook asserts
+that `D1` and `D2` match the hand-derived formulas of Section 4 of
+Chapter 4.
 
 ## 4. DiscreteForce
 
-The protocol has one method for each of the two forces of
-[](#chapter02-eq-fd):
+Non-conservative forces such as motor torques and joint damping enter the
+variational principle through the left and right discrete forces of
+[](#chapter02-eq-fd). To keep force models interchangeable, we define the
+`DiscreteForce` protocol and discretize continuous forces with
+`MidpointForce`.
+
+The `DiscreteForce` protocol provides one method for each endpoint impulse:
 
 ```python
 @runtime_checkable
@@ -215,10 +242,10 @@ class DiscreteForce(Protocol):
     def right(self, q0: Array, q1: Array, h: float, u: Array) -> Array: ...
 ```
 
-The argument `u` is the control input of the step.
+The argument `u` passes the control input held constant over the step.
 
-The class `MidpointForce` discretizes a continuous force by
-[](#chapter04-eq-force):
+The `MidpointForce` class applies the midpoint rule
+[](#chapter04-eq-force) to any continuous `Force`:
 
 ```python
 @model
@@ -236,13 +263,20 @@ class MidpointForce:
         return self._half(q0, q1, h, u)
 ```
 
-A `Force` is a callable `f(q, v, u)`; `JointDamping(c)` returns $-c\,
-\dot{q}$ and `JointTorque()` returns $u$. The class `NoForce` returns zero
-from both methods and is the default of the step.
+A `Force` is a callable `f(q, v, u)`: `JointDamping(c)` returns
+$-c\, \dot{q}$, and `JointTorque()` returns $u$. The default `NoForce`
+class returns zero from both methods for conservative systems.
 
 ## 5. Solving a step
 
-The step function is the position-momentum form [](#chapter02-eq-pm):
+With `DiscreteLagrangian` and `DiscreteForce` defined, we can implement
+the position-momentum update [](#chapter02-eq-pm) once for every system
+and quadrature rule in Part I. This section writes the generic `step`
+function using a fixed-iteration Newton solver and explains how fixed
+iterations keep **rollouts** compilable and batchable.
+
+The `step` function solves the first line of [](#chapter02-eq-pm) for
+`q1` and evaluates the second line for `p1`:
 
 ```python
 def step(Ld: DiscreteLagrangian, q0: Array, p0: Array, h: float,
@@ -260,28 +294,35 @@ def step(Ld: DiscreteLagrangian, q0: Array, p0: Array, h: float,
     return q1, p1
 ```
 
-The function `residual` is the first line of [](#chapter02-eq-pm), moved to
-one side. Newton's method starts from `q1 = q0`, and `jax.jacfwd` supplies
-the Jacobian, which is $D_2 D_1 L_d$ plus the derivative of the left force.
-The last two lines evaluate the second line of [](#chapter02-eq-pm).
+Here `residual` moves all terms of the first line of [](#chapter02-eq-pm)
+to one side. Newton's method initializes at `q1 = q0` and calls
+`jax.jacfwd` for the exact Jacobian $D_2 D_1 L_d + D_2 f_d^-$. Once `q1`
+is found, the final line evaluates $p_1$ directly.
 
-The iteration count is fixed so that every step has the same sequence of
-operations. A compiled JAX function cannot stop a loop early for some
-elements of a batch and not for others, and a fixed count of 12 keeps the
-function batchable with `jax.vmap`. For the double pendulum with $h =
-0.01$, the notebook asserts a residual below $10^{-11}$ after the step.
-Section 7 of [Chapter 6](chapter06.md) discusses the steps for which a
-fixed count fails.
+Fixing the Newton iteration count keeps the compiled loop uniform across
+batched trajectories. A compiled JAX function cannot exit a loop early for
+some batch elements while continuing others, so a fixed count of 12
+iterations preserves full compatibility with `jax.vmap`. For the double
+pendulum at $h = 0.01$, the notebook asserts a residual below $10^{-11}$
+after one step. Section 7 of [Chapter 6](chapter06.md) examines regimes
+where a fixed count fails.
 
-The same step function advances every system of Part I. The notebook
-compiles `jax.jit(dmech.step)` and calls it with a pendulum and with a
-double pendulum; JAX compiles one version for each. A rollout is a
-`jax.lax.scan` of the step over a sequence of controls, and `jax.vmap` maps
-a rollout over 1,000 initial angles without a change to the step.
+One `step` function advances every system of Part I and composes directly
+into batched trajectories. The notebook compiles `jax.jit(dmech.step)` and
+runs it on both `Pendulum` and `DoublePendulum`, with JAX specializing one
+kernel for each. Chaining `step` with `jax.lax.scan` over a control
+sequence produces a rollout, and `jax.vmap` maps that rollout across 1,000
+initial angles without modifying `step`.
 
 ## 6. The action as a factor graph
 
-The discrete action is a sum of terms that each involve two neighbouring
+Advancing one configuration at a time hides the global structure that
+connects every configuration along a trajectory. Viewing the discrete
+action as a **factor graph** exposes why forward stepping works on a
+chain, why trajectories are saddle points rather than minima, and how
+Parts III and IV add joints and contacts to the same graph.
+
+The discrete action sums factors that each couple two consecutive
 configurations:
 
 (chapter05-eq-chain)=
@@ -289,14 +330,14 @@ $$
 S_d(q_0, \dots, q_N) = L_d(q_0, q_1) + L_d(q_1, q_2) + \dots + L_d(q_{N-1}, q_N) .
 $$
 
-In a factor graph [\[1\]](#ch05-dellaert2017), the configurations are the
-variables and each term is a factor that connects two of them. The graph is
-a chain, the same graph as that of a smoothing problem in state estimation.
-The code is one line, a `jax.vmap` of the discrete Lagrangian over
-consecutive pairs followed by a sum.
+In factor-graph terminology [\[1\]](#ch05-dellaert2017), the configurations
+$q_k$ are variables and each term $L_d(q_k, q_{k+1})$ is a binary factor
+linking adjacent variables. The resulting graph is a chain identical to a
+smoothing graph in state estimation, and evaluating $S_d$ in JAX takes one
+`jax.vmap` over consecutive pairs followed by a sum.
 
-The gradient of the action at an interior variable is the left-hand side of
-the discrete Euler-Lagrange equations:
+Differentiating the discrete action at any interior variable recovers the
+discrete Euler-Lagrange residual:
 
 (chapter05-eq-gradient)=
 $$
@@ -304,30 +345,30 @@ $$
  = D_2 L_d(q_{k-1}, q_k) + D_1 L_d(q_k, q_{k+1}) .
 $$
 
-Only the two factors that touch $q_k$ contribute. A discrete path is a
-trajectory of the simulator exactly when this gradient vanishes at every
-interior variable. At the two ends, the gradient is $-p_0$ and $p_N$, by
-[](#chapter02-eq-pm). The notebook simulates 200 steps of the double
-pendulum and differentiates the action of the result with `jax.grad`: the
-largest interior component is $1.1 \times 10^{-13}$, and the end components
-equal $-p_0$ and $p_N$.
+Only the two factors incident to $q_k$ contribute to this derivative. A
+discrete path is a conservative trajectory if and only if
+[](#chapter05-eq-gradient) vanishes at every interior node; at the two
+endpoints, the gradient equals $-p_0$ and $p_N$ by [](#chapter02-eq-pm).
+The notebook simulates 200 steps of the double pendulum and applies
+`jax.grad` to $S_d$: the largest interior gradient component is $1.1
+\times 10^{-13}$, and the boundary gradients match $-p_0$ and $p_N$.
 
-The factor graph of mechanics differs from the factor graph of estimation
-in two ways. First, a trajectory is a stationary point of the action and
-**NOT** a minimum. The Hessian of the action of the 200-step trajectory has
-2 negative and 396 positive eigenvalues, so a solver that assumes a
-positive definite Hessian, such as Gauss-Newton, does not apply. Second, a
-force is not the gradient of a factor. The discrete forces add to the
-gradient [](#chapter05-eq-gradient) directly, which gives
+The factor graph of mechanics differs from an estimation factor graph in
+two critical respects. First, a physical trajectory is a stationary point
+of $S_d$ and **NOT** a minimum: the Hessian of the 200-step double
+pendulum action has 2 negative and 396 positive eigenvalues, so solvers
+that assume positive definiteness, such as Gauss-Newton, do not apply.
+Second, non-conservative forces do not come from the gradient of a scalar
+factor; they add directly to [](#chapter05-eq-gradient) to produce
 [](#chapter02-eq-del).
 
-A forward simulation solves the stationarity conditions one variable at a
-time. The condition at $q_k$ involves $q_{k-1}$, $q_k$ and $q_{k+1}$. With
-the first two known, it determines $q_{k+1}$, and the step of Section 5
-performs this solve. The chain structure is what makes the forward solve
-possible: each condition introduces one new unknown. Parts III and IV add
-factors for joints and contacts between the bodies of one time step, and
-the solve of one step then becomes a sparse linear algebra problem.
+Forward simulation exploits the chain structure to solve stationarity one
+variable at a time. Each interior condition links $(q_{k-1}, q_k,
+q_{k+1})$, introducing a single new unknown $q_{k+1}$ once the previous
+two are known; the `step` function of Section 5 performs that local solve.
+Parts III and IV attach joint and contact factors between multiple bodies
+at the same time step, turning each step into a sparse linear-algebra
+problem on that single-step graph.
 
 ## 7. Summary
 
@@ -344,8 +385,8 @@ Three things carry forward from this chapter.
 
 **Where this leads.** [Chapter 6](chapter06.md) runs the code on the
 pendulum and the double pendulum and measures energy, momentum and
-phase-space area. Chapter 11 adds the `LieGroup` protocol, with which the
-same step advances a rigid body.
+phase-space area. [Chapter 11](chapter11.md) adds the `LieGroup` protocol,
+with which the same step advances a rigid body.
 
 (chapter05-references)=
 ## 8. References

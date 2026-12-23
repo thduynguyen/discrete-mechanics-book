@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 274" width="780" height="274" role="img" aria-labelledby="title desc">
+  <title id="title">The data of one time step with contact</title>
+  <desc id="desc">A flow chart. The state q k, p k enters a free step, which gives the velocity v star, and the contact geometry, which gives the gaps, the Jacobian and the friction coefficients. The contact law turns these into the compliance, the offset, the switch and the cone. The contact problem combines both, the solver returns the impulses, and a final step with these impulses gives the new state. Geometry, law and solver are the parts that a user chooses.</desc>
+  <rect width="780" height="274" fill="#ffffff"/>
+  <text x="34.00" y="94.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">q<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan> , p<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <rect x="102.00" y="26.00" width="100.00" height="44.00" fill="#f0f2f5" stroke="#57606a" stroke-width="1.6" rx="6"/>
+  <text x="152.00" y="53.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">free step</text>
+  <rect x="102.00" y="108.00" width="100.00" height="44.00" fill="#e2eaf6" stroke="#1a4fa0" stroke-width="1.6" rx="6"/>
+  <text x="152.00" y="126.50" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Contact-</text>
+  <text x="152.00" y="143.50" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Geometry</text>
+  <rect x="284.00" y="108.00" width="96.00" height="44.00" fill="#e2eaf6" stroke="#1a4fa0" stroke-width="1.6" rx="6"/>
+  <text x="332.00" y="126.50" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Contact-</text>
+  <text x="332.00" y="143.50" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Law</text>
+  <rect x="452.00" y="67.00" width="104.00" height="44.00" fill="#f0f2f5" stroke="#57606a" stroke-width="1.6" rx="6"/>
+  <text x="504.00" y="85.50" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Contact-</text>
+  <text x="504.00" y="102.50" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Problem</text>
+  <rect x="612.00" y="67.00" width="100.00" height="44.00" fill="#e2eaf6" stroke="#1a4fa0" stroke-width="1.6" rx="6"/>
+  <text x="662.00" y="85.50" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Contact-</text>
+  <text x="662.00" y="102.50" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">Solver</text>
+  <rect x="612.00" y="196.00" width="100.00" height="44.00" fill="#f0f2f5" stroke="#57606a" stroke-width="1.6" rx="6"/>
+  <text x="662.00" y="223.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="bold" text-anchor="middle">final step</text>
+  <polyline points="62.00,89.00 80.00,89.00 80.00,48.00" fill="none" stroke="#24292f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="80.00" y1="48.00" x2="92.00" y2="48.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="100.00,48.00 92.00,51.60 92.00,44.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <polyline points="80.00,89.00 80.00,130.00" fill="none" stroke="#24292f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="80.00" y1="130.00" x2="92.00" y2="130.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="100.00,130.00 92.00,133.60 92.00,126.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <polyline points="202.00,48.00 430.00,48.00 430.00,79.00" fill="none" stroke="#24292f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="430.00" y1="79.00" x2="442.00" y2="79.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="450.00,79.00 442.00,82.60 442.00,75.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="316.00" y="39.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">v*</text>
+  <line x1="202.00" y1="130.00" x2="274.00" y2="130.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="282.00,130.00 274.00,133.60 274.00,126.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="242.00" y="121.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">φ, J, μ</text>
+  <polyline points="380.00,130.00 430.00,130.00 430.00,99.00" fill="none" stroke="#24292f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="430.00" y1="99.00" x2="442.00" y2="99.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="450.00,99.00 442.00,102.60 442.00,95.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="420.00" y="151.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">Γ, b, β, K</text>
+  <line x1="556.00" y1="89.00" x2="602.00" y2="89.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="610.00,89.00 602.00,92.60 602.00,85.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="662.00" y1="111.00" x2="662.00" y2="186.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="662.00,194.00 658.40,186.00 665.60,186.00" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="680.00" y="158.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">λ<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <polyline points="34.00,103.00 34.00,218.00" fill="none" stroke="#24292f" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="34.00" y1="218.00" x2="602.00" y2="218.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="610.00,218.00 602.00,221.60 602.00,214.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="330.00" y="209.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="normal" text-anchor="middle">q<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan> , p<tspan font-size="72%" dy="4">k</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="712.00" y1="218.00" x2="734.00" y2="218.00" stroke="#24292f" stroke-width="1.5"/>
+  <polygon points="742.00,218.00 734.00,221.60 734.00,214.40" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="712.00" y="254.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">q<tspan font-size="72%" dy="4">k+1</tspan><tspan dy="-4">&#8203;</tspan> , p<tspan font-size="72%" dy="4">k+1</tspan><tspan dy="-4">&#8203;</tspan></text>
+</svg>
