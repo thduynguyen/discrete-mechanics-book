@@ -2,488 +2,475 @@
 numbering:
   enumerator: 19.%s
 ---
-# Chapter 19: The contact problem of one time step
+# Chapter 19: Contact, impulses and Coulomb friction
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A block falls flat on a floor and touches it with four corners at once. An
-impulse that stops one corner also turns the block, so the opposite corner
-moves toward the floor at 1.66 times the speed of the impact. A simulator that
-stops the four corners one after the other ends the pass with two corners that
-still move into the floor, at 0.46 and 0.68 of the speed of the impact. The
-impulses of all contacts must be found together, within one time step, and
-before anyone knows which corners will stay on the floor.
+A ball that falls from 1 m and returns 0.8 of its speed at every impact comes
+to rest after 4.06 s. On the way, it hits the floor infinitely often. A
+simulator that stops at each impact, reverses the velocity and continues
+handles 62 impacts until two of them are less than a microsecond apart, and it
+never gets past 4.06 s. A contact force does not help. At the first
+impact, the velocity jumps from $-4.43$ m/s to 3.54 m/s in an instant, which
+no finite force achieves. Every object that a robot drops, pushes or grasps
+poses this problem.
 
-In this chapter, we derive the problem that determines these impulses. We
-first add the contact law of Chapter 18 to the constrained step of Chapter 13.
-We then reduce the step to a small problem for the impulses alone, add a
-compliance and a switch for the friction correction, and prove that the
-problem has a solution. At the end, we separate the properties of the step
-that are exact from those that hold up to a small error. We assume
-[Chapter 13](chapter13.md) and [Chapter 18](chapter18.md). Readers who know
-time stepping for contact can proceed to [Chapter 20](chapter20.md), which
-lists the contact models that the problem contains.
+In this chapter, we state the laws of contact and friction in a form that a
+time step can use. We first replace the force of a contact by its impulse over
+an interval, which stays finite through impacts. We then derive the law of the
+normal impulse from the condition that bodies push and never pull, add
+restitution and Coulomb friction, and combine them into one statement about
+two cones. This statement distinguishes no cases, and it contains the joints
+of Part III. We assume [Chapter 14](chapter14.md). Readers who know
+complementarity conditions and the cone form of Coulomb's law can proceed to
+[Chapter 20](chapter20.md), where the law becomes a time step.
 
-## 1. The time step with contacts
+## 1. Contact events and the balance of momentum
 
-Chapter 18 states the law of a contact for the velocity at one instant,
-whereas a time step relates two configurations. We want to insert the law into
-the constrained step so that the momentum stays balanced and the bodies do not
-overlap at the end of the step.
+A joint of Part III holds at every instant, whereas a contact begins, slides,
+sticks and ends during the motion. A simulator that follows these events must
+find the time of each one and restart after it. We want an equation of motion
+that stays valid across the events, so that a step does not need to know when
+they happen.
 
-The step solves the balance of momentum together with the law of every
-contact:
+Over any interval, the momentum changes by the integral of the known terms and
+by the impulses of the contacts:
 
-(chapter19-eq-step)=
+(chapter20-eq-balance)=
 $$
-\begin{aligned}
-p_k + J(q_k)^\top \lambda_k
- &= -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \\
-\lambda_k &\in K_\mu, \qquad \hat{w}_k \in K_\mu^*, \qquad
- \lambda_k \cdot \hat{w}_k = 0, \\
-p_{k+1} &= D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
-\end{aligned}
-$$
-
-The first and the third line are those of [](#chapter13-eq-step), and the law
-[](#chapter18-eq-law) replaces the equation $\phi(q_{k+1}) = 0$. For $m$
-contacts, $\lambda_k \in \mathbb{R}^{3m}$ collects their impulses, $J$ stacks
-their Jacobians, and the second line holds for each contact. Joints keep their
-own equations, which we do not repeat. Below, we define the velocity
-$\hat{w}_k$ of the step. Readers who know the method of Stewart and Trinkle
-[\[1\]](#ch19-stewart1996) can skip to Section 2.
-
-The gap at the end of the step depends on the velocity of the step:
-
-(chapter19-eq-gap)=
-$$
-\phi(q_{k+1}) = \phi(q_k) + h\, J_n(q_k)\, v_k + O(h^2), \qquad
-v_k = \frac{1}{h}\, \psi^{-1}\big( q_k^{-1} q_{k+1} \big) .
+p(t_2) - p(t_1)
+ = \int_{t_1}^{t_2} \Big( \mathrm{ad}_v^\top\, p
+   + \frac{\partial L}{\partial q} + f \Big)\, dt
+ + \int_{[t_1, t_2]} J(q)^\top\, d\Lambda .
 $$
 
-The row $J_n$ is the normal part of $J$, and $v_k$ is the discrete velocity
-[](#chapter09-eq-velocity) of the step from $q_k$ to $q_{k+1}$. The bodies do
-not overlap at the end of the step if this expression is not negative.
-Dividing it by $h$ turns the condition into one for a velocity, which the
-contact law requires.
+The first integral contains the terms of [](#chapter15-eq-motion) without the
+constraint force. The matrix $J$ maps the body velocities to the relative
+velocity of two bodies at their contact point. The symbol $d\Lambda$ assigns
+an impulse to every interval of time: $\lambda(t)\, dt$ while a force
+$\lambda(t)$ acts, and a finite impulse at the instant of an impact. Such an
+assignment is a **measure**. Below, we examine the two events that a force
+cannot describe, impacts and the end of sliding. Readers who know impulses as
+measures can skip to Section 2.
 
-The contact velocity of the step contains the gap as an offset:
+An impact changes the velocity in an instant. A finite force that acts for no
+time transfers no momentum, so the force of an ideal impact would have to be
+infinite. In a real impact, the bodies deform for a short time, and a force
+law for this deformation needs steps that are much shorter than the contact.
+A step of 10 ms, which suffices for the flight of the ball, passes over the
+whole impact.
 
-(chapter19-eq-offset)=
+The impacts of a bouncing ball accumulate at a finite time:
+
+(chapter20-eq-accumulation)=
 $$
-w_k = J(q_k)\, v_k + b_k, \qquad b_k = \frac{\phi(q_k)}{h}\, e_n .
+t_n = t_0 + 2\, t_0 \sum_{i=1}^{n} e^i
+\quad \longrightarrow \quad
+t_\infty = t_0\, \frac{1 + e}{1 - e}, \qquad
+t_0 = \sqrt{\frac{2 z_0}{g}} .
 $$
 
-Its normal component is the predicted gap divided by $h$. The condition
-$w_n \geq 0$ therefore lets an open contact close at a speed up to
-$\phi(q_k) / h$, and it receives an impulse only if it would close faster
-([](#fig-contact-step)). With $h = 0.01$ s, a block that falls at 1 m/s from
-12 mm above the floor ends the step 1.5 mm above it, without an impulse. From
-8 mm, it receives 0.25 N s and ends the step on the floor.
+Here $z_0$ is the height from which the ball falls, $t_0$ is the time of the
+first impact, and $e$ is the ratio of the rebound speed to the speed before
+the impact. Each flight takes $e$ times as long as the one before it. For
+$z_0 = 1$ m and $e = 0.8$, the first impact happens at 0.45 s and the last one
+at 4.06 s. The ball hits the floor 19 times in the first 4 s and infinitely
+often in the next 64 ms ([](#fig-bouncing-ball)). A simulator that advances
+from event to event, called event-driven [\[1\]](#ch19-acary2008), cannot pass
+this time.
 
-:::{figure} figures/ContactStep.svg
-:label: fig-contact-step
-:alt: Two drawings of a point above a floor. On the left, the step ends above the floor and there is no impulse. On the right, the dashed free step ends below the floor, and a red impulse along the normal moves the end of the step onto the floor.
+Friction also changes its direction in an instant. While a block slides with
+velocity $v$, the friction force has the size $\mu m g$ and the direction
+$-\mathrm{sign}(v)$. Once the block rests, the force takes any value between
+$-\mu m g$ and $\mu m g$, namely the one that keeps the block at rest. A step
+that evaluates $-\mu m g\, \mathrm{sign}(v)$ never reaches this state. With
+$\mu = 0.5$ and $h = 0.01$ s, the velocity of a block that slides at 1 m/s
+decreases for 0.2 s and then jumps between 0.019 m/s and $-0.030$ m/s forever.
 
-A contact receives an impulse only if its gap would close within the step
-otherwise, given the impulses of the other contacts.
+:::{figure} figures/BouncingBall.svg
+:label: fig-bouncing-ball
+:alt: Left: the height of a ball against time, with bounces that become shorter and lower and red ticks at the impacts, which accumulate at 4.06 seconds. Right: the velocity of a sliding block falls from 1 metre per second to zero in 0.2 seconds; a red curve then jumps around zero, whereas a blue curve stays at zero.
+
+The impacts of a ball accumulate at 4.06 s, and a friction force computed from
+the sign of the velocity never lets a block rest.
 :::
 
-No contact has to be switched on or off. A contact that is far from closing
-has a large offset, so $w_n > 0$ and $\lambda = 0$ satisfy its law. The
-simulator can therefore pass every pair of surfaces that may touch, in a fixed
-number $m$, and the law itself selects the active ones. Part V relies on this
-fixed number to run thousands of simulations at once.
+The impulse of a contact over an interval stays finite through all of these
+events. The impulses of all impacts of the ball, for a mass of 1 kg, add up to
+39.87 N s, its weight times 4.06 s. A time step can therefore treat the
+impulse of a contact as one unknown vector, whatever number of events the step
+contains. This idea is due to Moreau [\[2\]](#ch19-moreau1988). With steps of
+2 ms, it carries the ball past the accumulation point, and with steps of
+10 ms, it brings the sliding block to rest and keeps it there.
 
-The impulse acts at $q_k$, the start of the step, as the impulses of joints
-do. The discrete principle [](#chapter13-eq-discrete-principle) places it
-there. An impact that happens within the interval is therefore moved to its
-start, which shifts it in time by less than $h$.
+The balance now holds across every event. It does not yet determine the
+impulse. The next two sections derive the laws that do, first along the
+normal and then along the tangent.
 
-The step couples a nonlinear balance in its first line with inequalities in
-its second. A solver would have to treat both at once. Section 2 separates
-them.
+## 2. The normal impulse and the gap
 
-## 2. The contact problem
+The balance [](#chapter20-eq-balance) contains one unknown impulse for each
+contact and no equation for it. A joint supplied the equation $\phi(q) = 0$.
+Two bodies in contact are free to separate, so an equation would glue them
+together. We want conditions that prevent penetration and allow separation.
 
-The step [](#chapter19-eq-step) has the new configuration and all impulses as
-unknowns, 6 and 24 numbers for a block with eight corners. The configuration
-enters through a nonlinear balance, and only the impulses are subject to
-inequalities. We want to eliminate the configuration, so that a solver for the
-inequalities faces one matrix and one vector.
+Three conditions link the distance between two bodies and the normal impulse:
 
-The impulses of one step solve the **contact problem**:
-
-(chapter19-eq-problem)=
+(chapter20-eq-signorini)=
 $$
-\begin{aligned}
-w &= (W + \Gamma)\, \lambda + J v^* + b, \\
-\lambda &\in K, \qquad \hat{w} \in K^*, \qquad \lambda \cdot \hat{w} = 0,
-\qquad \hat{w} = w + \beta\, \mu\, \lVert w_t \rVert\, e_n .
-\end{aligned}
+\phi(q) \geq 0, \qquad \lambda_n \geq 0, \qquad \phi(q)\, \lambda_n = 0 .
 $$
 
-Here $W = J M^{-1} J^\top$ is the Delassus operator
-[](#chapter13-eq-delassus), $v^*$ is the velocity of the step without contact
-impulses, and the index $k$ is omitted. For rigid bodies with Coulomb
-friction, the compliance $\Gamma$ is zero and the switch $\beta$ is one, and
-Section 3 gives other values a meaning. Below, we compute $v^*$, eliminate the
-velocity, and look at how $W$ couples the contacts. Readers who know this
-reduction can skip to Section 3.
+The **gap function** $\phi$ gives the distance between the two bodies and is
+negative when they overlap. The **contact normal** is the unit vector from the
+first body to the second. The impulse $\lambda$ acts on the second body and
+$-\lambda$ on the first, and $\lambda_n$ is its component along the normal.
+Two nonnegative numbers whose product is zero satisfy a **complementarity
+condition**, and this one is named after Signorini. Below, we justify the
+three conditions, write them for the velocity, and add a law for impacts.
+Readers who know complementarity can skip to Section 3.
 
-The free step contains everything except the contacts. It is the constrained
-step [](#chapter13-eq-step) with gravity, joints and motors, and it ends at a
-configuration $q^*$. The **free velocity** is
-$v^* = \psi^{-1}(q_k^{-1} q^*) / h$.
+Each condition excludes one behaviour that rigid bodies do not have. A
+negative gap means that the bodies overlap. A negative impulse pulls, as glue
+would. The product excludes an impulse between bodies that do not touch. For a
+sphere of radius $r$ above a floor, $\phi = z - r$, and for two spheres,
+$\phi = \lVert x_2 - x_1 \rVert - r_1 - r_2$. The gap function has the same
+symbol as the joint function of Part III, because both are functions of the
+configuration that restrict it.
 
-A contact impulse changes the free velocity in proportion to its size:
+At a closed contact, the three conditions apply to the velocity:
 
-(chapter19-eq-response)=
+(chapter20-eq-velocity)=
 $$
-v_k = v^* + M^{-1} J^\top \lambda_k + O(h) .
-$$
-
-The matrix $M$ is the mass matrix of the bodies. The exact response of the
-step differs from $M^{-1}$ by a term of order $h$, because the step of Chapter
-9 turns the momentum along with the body. For blocks that turn at about 5
-rad/s, the difference is 2 percent at $h = 0.01$ s. If the system has joints
-with the Jacobian $J_c$, the response is
-$M^{-1} - M^{-1} J_c^\top (J_c M^{-1} J_c^\top)^{-1} J_c M^{-1}$, and an
-impulse at the fingertip moves the whole arm.
-
-Substituting this velocity into [](#chapter19-eq-offset) gives the contact
-problem with $\Gamma = 0$ and $\beta = 1$. The configuration has disappeared.
-The data of the problem are the matrix $W$, the vector $J v^* + b$ and the
-friction coefficients.
-
-The matrix $W$ couples the contacts, here the normal components of the four
-lower corners of the block:
-
-(chapter19-eq-corners)=
-$$
-W_n =
-\begin{bmatrix}
-5.8 & 1 & 1 & -3.8 \\
-1 & 5.8 & -3.8 & 1 \\
-1 & -3.8 & 5.8 & 1 \\
--3.8 & 1 & 1 & 5.8
-\end{bmatrix} \text{kg}^{-1} .
+\phi(q) = 0: \qquad
+w_n \geq 0, \qquad \lambda_n \geq 0, \qquad w_n\, \lambda_n = 0, \qquad
+w = J(q)\, v .
 $$
 
-The block has a mass of 1 kg and sides of 0.2 m, 0.2 m and 0.1 m. Entry
-$(i, j)$ is the change of the normal velocity at corner $i$ per unit impulse
-at corner $j$. The impulse $v / 5.8$ stops the first corner. It slows the
-neighbours to $1 - 1 / 5.8 = 0.83$ of the speed of the impact and accelerates
-the opposite corner to $1 + 3.8 / 5.8 = 1.66$ ([](#fig-corner-impact)). The
-solution of the contact problem stops all four corners at once. For an impact
-at 1 m/s and $h = 0.01$ s, its impulses add up to 1.049 N s, the momentum of
-the block and half of the impulse of gravity in the step.
+The vector $w \in \mathbb{R}^3$ is the velocity of the second body relative to
+the first at the contact point. Its normal component is the rate of the gap,
+$w_n = \dot{\phi}$. If it were negative, the bodies would overlap an instant
+later. If it is positive, the contact opens and its impulse ends. The matrix
+$J$ is the Jacobian [](#chapter16-eq-joint-jacobian) of a ball joint at the
+contact point, with its rows rotated so that the first one points along the
+normal. A time step uses this form of the law, because its unknown is a
+velocity.
 
-:::{figure} figures/CornerImpact.svg
-:label: fig-corner-impact
-:alt: Two drawings of a flat block that hits a floor with speed v. On the left, one corner receives an impulse and stops, the two neighbouring corners move down at 0.83 v and the opposite corner at 1.66 v. On the right, all four corners receive impulses and stop.
+An impact needs one more parameter, since the conditions do not say how fast
+two bodies rebound:
 
-The impulses at the corners of a landing block depend on each other.
+(chapter20-eq-restitution)=
+$$
+w_n^+ + e\, w_n^- \geq 0, \qquad \lambda_n \geq 0, \qquad
+\big( w_n^+ + e\, w_n^- \big)\, \lambda_n = 0 .
+$$
+
+The superscripts denote the velocities before ($-$) and after ($+$) the
+impact, and $e \in [0, 1]$ is the **coefficient of restitution**. A positive
+impulse requires $w_n^+ = -e\, w_n^-$, which is Newton's impact law. With
+$e = 0$, the bodies stay together, and with $e = 1$, they rebound at full
+speed. The law is a model, and it has limits: in some impacts with friction,
+it adds energy [\[3\]](#ch19-brogliato2016). Objects that a robot grasps or
+stacks are simulated with $e = 0$, which is the default of the chapters that
+follow.
+
+These conditions determine the normal impulse. They say nothing about its
+tangential part, and an object that is held between two fingers would slip
+out.
+
+## 3. Coulomb's law of friction
+
+A contact that only pushes along its normal cannot hold an object against
+gravity. A block that slides on such a contact never stops. We want to extend
+the friction force of Section 1, which had one direction, to every direction
+in the tangent plane, at rest and in motion.
+
+Coulomb's law bounds the tangential impulse and fixes its direction during
+sliding:
+
+(chapter20-eq-coulomb)=
+$$
+\lVert \lambda_t \rVert \leq \mu\, \lambda_n, \qquad
+\lambda_t = -\mu\, \lambda_n\, \frac{w_t}{\lVert w_t \rVert}
+\quad \text{if } w_t \neq 0 .
+$$
+
+The vectors $\lambda_t, w_t \in \mathbb{R}^2$ are the tangential components of
+the impulse and of the relative velocity, and the **friction coefficient**
+$\mu \geq 0$ is a property of the two surfaces. A closed contact is
+**sticking** if $w_t = 0$ and **sliding** otherwise ([](#fig-contact-cases)).
+Below, we describe the admissible impulses as a cone and derive the sliding
+direction from the dissipated energy. Readers who know the friction cone can
+skip to Section 4.
+
+:::{figure} figures/ContactCases.svg
+:label: fig-contact-cases
+:alt: Three blocks near a floor. In the first, the block is above the floor and its velocity points up. In the second, it rests, and the impulse lies inside the friction cone. In the third, it slides to the right, and the impulse lies on the left boundary of the cone.
+
+A contact separates, sticks or slides, and each state restricts the impulse in
+a different way.
 :::
 
-Once the impulses are known, the step is solved a second time. The first line
-of [](#chapter19-eq-step) then contains $\lambda_k$ as a known vector, and
-Newton's method finds $q_{k+1}$ as in Part III. A time step with contact thus
-consists of a free step, a contact problem and a final step.
+The impulses that push and satisfy the bound form a cone:
 
-The contact problem is now a system for the impulses with constant data.
-Before we solve it, we must know that it has a solution, and rigid contact
-makes this question delicate.
-
-## 3. Compliance and the friction correction
-
-Two properties of rigid contact with Coulomb friction trouble a solver. The
-matrix $W$ is singular when a body has more contact impulses than degrees of
-freedom, as the block with 12 impulses on four corners and 6 degrees of
-freedom. The correction $\mu \lVert w_t \rVert$ also depends on the unknown
-velocity. We want to include the usual remedies in the contact problem, so
-that the results of this chapter and the solvers of [Chapter 21](chapter21.md)
-hold for all of them.
-
-Two parameters of the contact problem represent the remedies, the compliance
-and the switch:
-
-(chapter19-eq-parameters)=
+(chapter20-eq-cone)=
 $$
-\Gamma = \mathrm{diag}(\gamma_n, \gamma_t, \gamma_t) \geq 0
-\quad \text{for each contact}, \qquad
-\beta \in \{0, 1\} .
+K_\mu = \big\{\, (\lambda_n, \lambda_t) \in \mathbb{R}^3 :
+ \lambda_n \geq 0, \; \lVert \lambda_t \rVert \leq \mu\, \lambda_n \,\big\} .
 $$
 
-Rigid contact has $\Gamma = 0$, and Coulomb's law has $\beta = 1$. Below, we
-give both parameters a physical and a mathematical meaning. Readers who know
-compliant contact and convex contact can skip to Section 4.
+This set is the **friction cone**. A **cone** contains every nonnegative
+multiple of each of its elements. The friction cone is also convex, so it
+contains the sum of any two of its elements. Its axis is the contact normal,
+and its half angle is $\arctan \mu$, which is 26.6 degrees for $\mu = 0.5$. A
+block rests on a slope that is less steep than this angle, because the
+impulse that balances its weight then lies inside the cone. The condition
+$\lambda_n \geq 0$ is the second one of [](#chapter20-eq-signorini). For
+$\mu > 0$, the bound implies it.
 
-The compliance lets a contact yield in proportion to its impulse. In a contact
-that neither slides nor separates, $w_n = 0$ and [](#chapter19-eq-gap) give
-$\phi(q_{k+1}) = -h\, \gamma_n \lambda_n$. The force $\lambda_n / h$ is then
-that of a spring with the stiffness $k = 1 / (h^2 \gamma_n)$, which is the
-compliance [](#chapter13-eq-compliance) of a joint divided by $h$. A block of
-1 kg on four such corners with $k = 10^5$ N/m sinks by $m g / (4 k)$, or
-0.025 mm.
+A sliding contact dissipates as much energy as the cone allows:
 
-With $\beta = 0$, the contact problem is the optimality condition of a convex
-minimization:
-
-(chapter19-eq-convex)=
+(chapter20-eq-dissipation)=
 $$
-\min_{\lambda \in K} \;
- \tfrac{1}{2}\, \lambda \cdot (W + \Gamma)\, \lambda
- + \lambda \cdot (J v^* + b) .
+\lambda_t = \underset{\lVert x \rVert \leq \mu \lambda_n}{\arg\min}\;
+ x \cdot w_t .
 $$
 
-The gradient of this function is $w$. At a minimum over a convex cone, no
-direction within the cone decreases the function, which means that the
-gradient lies in the dual cone and is perpendicular to $\lambda$. These are
-the conditions of [](#chapter19-eq-problem) with $\hat{w} = w$. Convex
-minimization has reliable solvers, and this is why many simulators accept the
-lift that Section 4 of Chapter 18 describes.
+The product $x \cdot w_t$ is the work of the friction impulse $x$. Its
+smallest value is $-\mu\, \lambda_n \lVert w_t \rVert$, and $x$ reaches it by
+pointing against $w_t$. This is the **principle of maximum dissipation**. For
+$w_t = 0$, every admissible $x$ is a minimizer, and the balance of momentum
+selects the one that keeps the contact at rest.
 
-The same problem can be stated for the velocity, here for $\Gamma = 0$:
+The minimization takes the normal impulse as given, although it is unknown as
+well. Friction is therefore **NOT** the minimizer of one function of all
+impulses. An impulse with a larger $\lambda_n$ could dissipate more, but the
+law does not let the contact choose it. This coupling makes exact friction
+harder to compute than contact without friction, and [Chapter
+19](chapter20.md) shows where it enters.
 
-(chapter19-eq-gauss)=
+Each contact now has a complete law with three cases. Section 4 turns the
+three cases into one statement.
+
+## 4. Contact as a cone problem
+
+A solver does not know in advance which contacts separate, stick or slide. A
+block with eight corners has $3^8 = 6{,}561$ combinations, and testing them
+one after the other takes too long. We want one statement that holds in all
+three cases and that a solver can treat as a system of equations.
+
+One statement about two cones replaces the conditions of a closed contact:
+
+(chapter20-eq-law)=
 $$
-\min_{v} \; \tfrac{1}{2}\, (v - v^*) \cdot M\, (v - v^*)
-\qquad \text{subject to} \qquad J v + b \in K^* .
-$$
-
-The contacts change the free velocity as little as possible, measured by the
-kinetic energy of the change. This is Gauss's principle of least constraint
-for one step with friction. The impulses are the multipliers of the condition
-$J v + b \in K^*$. The minimum exists for every step size, because the
-function grows in every direction and the block at rest satisfies the
-condition when no gap is negative.
-
-With $\beta = 1$, the contact problem is **NOT** the optimality condition of
-one minimization. The bound $\mu \lambda_n$ on friction depends on the normal
-impulse, which the minimization would increase in order to dissipate more. The
-correction removes this freedom. If the sliding speeds
-$s_i = \lVert w_{t, i} \rVert$ were known, the correction would be a known
-offset $\mu\, s_i\, e_n$, and the problem would be convex again. This remark
-yields a proof that a solution exists, and [Chapter 21](chapter21.md) turns it
-into an algorithm.
-
-## 4. Existence and uniqueness of the impulses
-
-A simulator solves a contact problem at every step and needs an answer each
-time. For contact forces and accelerations, the answer can be missing:
-Painlevé described a sliding rod for which no force satisfies Coulomb's law
-[\[2\]](#ch19-stewart2000). We want to know whether the contact problem of a
-time step can fail in the same way.
-
-With a positive compliance, the contact problem has a solution for every free
-velocity and both values of $\beta$. Every solution satisfies a bound:
-
-(chapter19-eq-bound)=
-$$
-\lVert \lambda \rVert \leq \frac{2}{a}\, \lVert J v^* + b \rVert, \qquad
-a = \text{the smallest eigenvalue of } W + \Gamma .
+\lambda \in K_\mu, \qquad \hat{w} \in K_\mu^*, \qquad
+\lambda \cdot \hat{w} = 0, \qquad
+\hat{w} = w + \mu\, \lVert w_t \rVert\, e_n .
 $$
 
-For $\beta = 0$, the solution is unique. Below, we explain the argument, and
-the proof is in the dropdown. We then show what is lost without compliance and
-with $\beta = 1$. Readers who trust the solver can skip to Section 5.
+The vector $e_n = (1, 0, 0)$ is the normal direction of the contact frame,
+$K_\mu^*$ is the dual cone of $K_\mu$, and $\hat{w}$ is a corrected velocity.
+De Saxcé and Feng found this form of the law [\[4\]](#ch19-desaxce1998).
+Below, we define the dual cone, explain the correction, and show that joints
+satisfy the same statement. Readers who know dual cones can continue with
+Section 5.
 
-For $\beta = 0$, both statements follow from convexity. The function in
-[](#chapter19-eq-convex) grows without bound in every direction if
-$W + \Gamma$ is positive definite, so it has exactly one minimizer in the
-closed cone $K$.
+The dual cone collects the velocities at which no admissible impulse does
+negative work:
 
-For $\beta = 1$, a solution is a fixed point of a map between sliding speeds.
-Given speeds $s$, the convex problem with the offset $b + \mu\, s\, e_n$ has
-one solution $\lambda(s)$, and this solution has sliding speeds of its own. If
-they agree with $s$, then $\lambda(s)$ solves the contact problem. The map is
-continuous, and the bound keeps its values in a bounded set, so Brouwer's
-theorem provides a fixed point. Acary and coauthors introduced this argument
-[\[3\]](#ch19-acary2011).
-
-:::{dropdown} Proof that the contact problem has a solution
-Let $A = W + \Gamma$ be positive definite and $r = J v^* + b$. For speeds
-$s \in \mathbb{R}^m$ with $s_i \geq 0$, let $\mu s$ denote the vector with the
-entries $\mu_i s_i e_n$, and let
-
+(chapter20-eq-dual)=
 $$
-\lambda(s) = \underset{\lambda \in K}{\arg\min} \;
- \tfrac{1}{2}\, \lambda \cdot A \lambda + \lambda \cdot (r + \beta\, \mu s) .
+K^* = \{\, w : \lambda \cdot w \geq 0 \text{ for all } \lambda \in K \,\},
+\qquad
+K_\mu^* = \{\, (w_n, w_t) : w_n \geq \mu\, \lVert w_t \rVert \,\} .
 $$
 
-The minimizer is unique, because the function is strictly convex, and it
-depends continuously on $s$. Its optimality conditions are $\lambda \in K$,
-$A \lambda + r + \beta\, \mu s \in K^*$ and
-$\lambda \cdot (A \lambda + r + \beta\, \mu s) = 0$. With $w = A \lambda + r$,
-they are the contact problem if $s_i = \lVert w_{t, i} \rVert$ for every
-contact. We therefore look for a fixed point of the map
-$T(s)_i = \lVert w_{t, i}(s) \rVert$.
+This is the **dual cone** of $K$. The second formula follows from
+[](#chapter20-eq-dissipation): among the impulses with $\lambda_n = 1$, the
+smallest work is $w_n - \mu \lVert w_t \rVert$. A large friction coefficient
+makes the friction cone wide and its dual narrow.
 
-The value of the function at the minimizer is at most its value 0 at
-$\lambda = 0$. The normal impulses, the speeds and the friction coefficients
-are not negative, so $\lambda \cdot \mu s \geq 0$ and
+Without the correction, the statement would lift every sliding contact.
+Suppose that $w$ itself had to lie in $K_\mu^*$. A sliding contact has
+$w_t \neq 0$, so its normal velocity would be at least
+$\mu \lVert w_t \rVert$. A block that slides at 1 m/s with $\mu = 0.5$ would
+rise at 0.5 m/s. This is the law of a different contact. Many simulators use
+it because it makes contact a convex problem, and [Chapter 21](chapter21.md)
+examines the price.
 
-$$
-\tfrac{1}{2}\, a \lVert \lambda \rVert^2
- \leq \tfrac{1}{2}\, \lambda \cdot A \lambda
- \leq -\lambda \cdot r - \beta\, \lambda \cdot \mu s
- \leq \lVert \lambda \rVert \lVert r \rVert .
-$$
+The correction adds the missing normal velocity to $w$ before the test. The
+velocity of a sliding contact lies in the tangent plane, outside of the dual
+cone. The term $\mu \lVert w_t \rVert\, e_n$ moves it onto the boundary of the
+dual cone, where it is perpendicular to the impulse of Coulomb's law
+([](#fig-dual-cones)). The motion of the bodies does not change, since
+$\hat{w}$ appears in the test and nowhere else.
 
-This is the bound [](#chapter19-eq-bound), and it does not depend on $s$.
-Hence $\lVert w \rVert \leq \lVert A \rVert \lVert \lambda \rVert + \lVert r
-\rVert \leq
-R$ for a number $R$ that does not depend on $s$ either. The map $T$ is continuous and maps the cube $[0,
-R]^m$ into itself. By Brouwer's theorem, it has a fixed point.
+:::{figure} figures/DualCones.svg
+:label: fig-dual-cones
+:alt: A narrow red cone K and a wide blue cone K star share their tip. The impulse lambda lies on the left boundary of K. The velocity w points along the surface to the right, outside of K star. A green arrow along the normal lifts it onto the boundary of K star, where it is perpendicular to lambda.
+
+The correction moves the velocity of a sliding contact onto the boundary of
+the dual cone.
 :::
 
-Without compliance, the impulses are no longer unique. A block of 1 kg that
-rests on four corners can load every corner with 2.45 N, or two opposite
-corners with 4.91 N each and the other two with none. Both sets of impulses
-satisfy the contact problem and lead to the same motion. The matrix $W$ of
-these 12 impulses has rank 6. For $\beta = 0$, the velocity remains unique,
-since [](#chapter19-eq-gauss) is strictly convex in $v$. A simulation that
-needs only the motion can ignore the ambiguity. A controller that reads the
-force at a fingertip cannot, and a small compliance resolves it.
+The statement is equivalent to the conditions of Signorini and Coulomb. The
+proof in the dropdown writes $\lambda \cdot \hat{w}$ as a sum of two
+nonnegative terms, so that both must vanish. One of them is the
+complementarity of the normal components, and the other one is Coulomb's law.
+The companion notebook [chapter19_examples.ipynb](chapter19_examples.ipynb)
+confirms the equivalence on 2,000 random contacts.
 
-With $\beta = 1$, two solutions can also have different velocities. Consider
-one contact whose bodies move apart at 0.1 m/s while they slide at 1 m/s, with
-$W_{nn} = W_{tt} = 1$/kg, $W_{nt} = 0.8$/kg and $\mu = 1.5$. No impulse is a
-solution, because the bodies already separate. An impulse of 1.94 N s along
-the normal and $-2.56$ N s along the tangent is also a solution, and it stops
-the motion. The second solution is a jam. The contact problem admits both, and
-the algorithm determines which one the simulator returns. Such cases need a
-large friction coefficient and a strong coupling between the normal and the
-tangent. A small compliance does not exclude them: with $\Gamma = 0.01$/kg,
-both solutions remain.
+:::{dropdown} Proof that the cone form is Coulomb's law
+Let $\lambda \in K_\mu$. By the definition of $\hat{w}$,
 
-The contact problem now has a guaranteed solution whenever $\Gamma > 0$. It
-remains to ask what a solution of this simplified problem is worth in the
-original step.
-
-## 5. Exact balances and errors of the step
-
-The derivation of the contact problem replaced the gap by a linear function
-and the response of the step by $M^{-1}$. Section 5 of Chapter 18 asked for
-three properties: an exact balance of momentum, separated bodies with
-admissible impulses, and no energy from contacts. We want to know which of
-them survive the replacements.
-
-Each property is exact or has an error of known order:
-
-| Property | Error |
-|---|---|
-| Balance of momentum | none, for any $\lambda_k$ |
-| Impulses in the friction cone | none, if the solver projects them |
-| Gap of a closed contact at the end of the step | second order in $h$ |
-| Energy added by contacts whose gap is not negative | none in the contact problem; order $h$ times the impulse in the step |
-| Time of an impact | less than $h$ |
-| Position of a contact that sticks on a turning body | first order in $h$ |
-
-Below, we justify the first, the third, the fourth and the last row. Readers
-who want to use the step without these details can skip to the summary.
-
-The momentum balance is exact even if the impulses are wrong. The final step
-solves the first line of [](#chapter19-eq-step) for $q_{k+1}$ with whatever
-impulses it receives. In the notebook, a solver that stops after one pass over
-the corners of a tilted block violates the contact law by 0.60 m/s, and the
-balance of momentum still holds to $10^{-15}$ N s. An inaccurate solver makes
-bodies overlap or slide. It does not create momentum.
-
-The gap misses zero by a term of second order. In 200 landings of a block with
-random orientation and spin, the corner with the largest error ends the step
-0.69 mm away from the floor at $h = 0.02$ s, 0.19 mm at $h = 0.01$ s and
-0.05 mm at $h = 0.005$ s, as a root mean square over the landings. The error
-does not accumulate. The next step starts from the actual gap, and its offset
-$\phi(q_k) / h$ corrects what the previous step missed.
-
-In the contact problem, contacts remove kinetic energy unless a gap is
-negative:
-
-(chapter19-eq-energy)=
 $$
-T(v_k) - T(v^*) = -\sum_{\text{contacts}} \Big(
- \beta\, \mu\, \lambda_n \lVert w_t \rVert
- + \lambda \cdot \Gamma \lambda
- + \lambda_n \frac{\phi(q_k)}{h} \Big)
- - \tfrac{1}{2}\, \lambda \cdot W \lambda .
+\lambda \cdot \hat{w}
+ = \lambda_n\, w_n
+ + \big( \mu\, \lambda_n \lVert w_t \rVert + \lambda_t \cdot w_t \big) .
 $$
 
-The kinetic energies belong to the velocity of the step with and without
-contact impulses, as [](#chapter19-eq-response) relates them. The formula
-follows from [](#chapter18-eq-energy) and $\lambda \cdot \hat{w} = 0$. The
-first term is the friction loss, the second the loss in the compliance, and
-the last the loss of an impact without rebound. All terms are nonpositive if
-$\phi(q_k) \geq 0$. A contact with a negative gap can add energy, because the
-step pushes the bodies apart within the time $h$. Initial configurations with
-overlapping bodies therefore start with a burst, and [Chapter
-20](chapter20.md) limits it. The step itself responds to an impulse with the
-additional term $O(h)$ of [](#chapter19-eq-response). Its energy therefore
-differs from the formula by a term of order $h$ times the impulse.
+The condition $\hat{w} \in K_\mu^*$ reads
+$w_n + \mu \lVert w_t \rVert \geq \mu \lVert w_t \rVert$, that is,
+$w_n \geq 0$. The first term is therefore nonnegative. The second term is
+nonnegative as well, because $\lambda_t \cdot w_t \geq -\lVert \lambda_t
+\rVert \lVert w_t \rVert \geq -\mu\, \lambda_n \lVert w_t \rVert$. Their sum
+vanishes exactly when both vanish.
 
-Between contacts, the step is the variational integrator of the previous
-parts. If all gaps stay open, every impulse is zero and [](#chapter19-eq-step)
-is the step of Chapter 9, with its exact momentum and its bounded energy
-error.
+The first term vanishes when $\lambda_n w_n = 0$. Together with
+$\lambda_n \geq 0$ and $w_n \geq 0$, this is [](#chapter20-eq-velocity). The
+second term vanishes when both inequalities for $\lambda_t \cdot w_t$ are
+equalities. This holds if $w_t = 0$, or if $\lambda_t$ points against $w_t$
+and has the length $\mu \lambda_n$, which is [](#chapter20-eq-coulomb). Every
+step is an equivalence, so the converse holds too.
+:::
 
-A contact that sticks fixes the velocity of the contact point and **NOT** its
-position. A joint fixes the position, so its errors do not add up. A body that
-swings about a sticking contact slips a little in every step and loses energy
-at a rate proportional to $h$. Section 6 of [Chapter 23](chapter23.md)
-measures this error for a cube between two fingers, and [Chapter
-27](chapter27.md) removes it.
+Joints and contacts differ only in their cones:
+
+| Connection | Cone $K$ | Dual cone $K^*$ | Behaviour |
+|---|---|---|---|
+| Joint | $\mathbb{R}^m$ | $\{0\}$ | any impulse, no relative velocity |
+| Joint limit, or contact without friction | $\lambda_n \geq 0,\; \lambda_t = 0$ | $w_n \geq 0$ | pushes, never pulls |
+| Contact with friction | $\lambda_n \geq 0,\; \lVert \lambda_t \rVert \leq \mu \lambda_n$ | $w_n \geq \mu \lVert w_t \rVert$ | pushes, and holds up to a bound |
+
+If every impulse is admissible, a velocity with $\lambda \cdot w \geq 0$ for
+all of them must be zero. The first row is therefore the joint condition
+$J v = 0$ of [](#chapter15-eq-hidden). Only the last row needs the correction.
+A mechanism with several joints and contacts has one cone for each of them,
+and its law is the list of their statements.
+
+The law now has one form for every connection between two bodies. Section 5
+examines what it implies for the momentum and the energy of a simulation.
+
+## 5. Momentum and energy of a contact
+
+The impulses of joints conserve the total momentum and do no work, which
+Section 5 of Chapter 14 used to judge the constrained step. A contact in
+general removes energy. We want to know which balances remain, because a time
+step with contact has to reproduce them.
+
+A contact impulse changes the kinetic energy by its product with the mean
+relative velocity:
+
+(chapter20-eq-energy)=
+$$
+T^+ - T^- = \lambda \cdot \tfrac{1}{2} \big( w^- + w^+ \big) .
+$$
+
+Here $T = \frac{1}{2}\, v \cdot M v$, and the superscripts denote the values
+before and after the impulse. The formula follows from the balance
+$M (v^+ - v^-) = J^\top \lambda$ after a multiplication with
+$\frac{1}{2} (v^- + v^+)$. Below, we apply it to impacts and to sliding.
+Readers who need only the law can skip to the summary.
+
+A contact between two bodies conserves their total momentum. The bodies
+receive opposite impulses at the same point. If both bodies move with the
+world by $\xi$, their relative velocity $J \xi$ is zero, and hence
+$J^\top \lambda \cdot \xi = 0$, as for the joints in
+[](#chapter15-eq-noether). A contact with the fixed floor adds $\lambda$ to
+the momentum of the body.
+
+An impact with $e < 1$ removes energy, here for a contact without friction:
+
+(chapter20-eq-loss)=
+$$
+T^+ - T^- = - \frac{1 - e^2}{2\, W_{nn}}\, \big( w_n^- \big)^2 .
+$$
+
+The number $W_{nn}$ is the normal entry of the Delassus operator
+[](#chapter15-eq-delassus), and $1 / W_{nn}$ is the mass that the contact has
+to stop. The impulse $\lambda_n = -(1 + e)\, w_n^- / W_{nn}$ and
+$w_n^+ = -e\, w_n^-$ give the formula. The ball of the introduction loses
+$1 - 0.8^2 = 36$ percent of its kinetic energy at each impact.
+
+A sliding contact dissipates the power $\mu\, \lambda_n \lVert w_t \rVert$,
+where $\lambda$ now denotes the contact force. The law gives
+$\lambda \cdot \hat{w} = 0$, hence
+$\lambda \cdot w = -\mu\, \lambda_n \lVert w_t \rVert$. A block of 1 kg that
+slides at 1 m/s with $\mu = 0.5$ stops after $v^2 / (2 \mu g) = 0.102$ m, over
+which friction removes its 0.5 J. A sticking contact does no work.
+
+A time step with contact should therefore satisfy three requirements. It
+balances the momentum exactly, it keeps the bodies apart while the impulses
+stay in their cones, and its contacts never add energy. Between contacts, it
+should remain the variational integrator of the previous parts.
+[Chapter 20](chapter20.md) derives a step with these properties.
 
 ## 6. Summary
 
 Three things carry forward from this chapter.
 
-- A time step with contact consists of a free step, a contact problem and a
-  final step. The offset $b = \phi(q_k)\, e_n / h$ lets open contacts close,
-  so no contact has to be detected or switched.
-- The contact problem [](#chapter19-eq-problem) has the data
-  $W = J M^{-1} J^\top$, $J v^* + b$ and $\mu$, and three choices: the cone
-  $K$, the compliance $\Gamma$ and the switch $\beta$. For $\beta = 0$, it is
-  the convex problem [](#chapter19-eq-convex).
-- The balance of momentum is exact for any impulses. For $\Gamma > 0$, the
-  contact problem always has a solution, in which contacts add no energy if
-  their gaps are not negative. The gap error of a step is of second order.
+- A contact enters the motion through its impulse over an interval, as in
+  [](#chapter20-eq-balance). The impulse stays finite when velocities jump and
+  when infinitely many impacts happen in one step.
+- One statement contains separation, sticking and sliding:
+  $\lambda \in K_\mu$, $\hat{w} \in K_\mu^*$ and $\lambda \cdot \hat{w} = 0$,
+  with the corrected velocity $\hat{w} = w + \mu \lVert w_t \rVert\, e_n$. A
+  joint satisfies it with $K = \mathbb{R}^m$.
+- Contacts between bodies conserve the total momentum. They remove energy at
+  impacts with $e < 1$ and, during sliding, at the rate
+  $\mu\, \lambda_n \lVert w_t \rVert$.
 
-**Where this leads.** In [Chapter 20](chapter20.md), choices of $K$, $\Gamma$,
-$b$ and $\beta$ produce the contact models of current simulators. They range
-from exact Coulomb friction to springs and barriers. In [Chapter
-21](chapter21.md), four algorithms solve the contact problem, each for the
-choices that suit it. In [Chapter 22](chapter22.md), the problem and its
-ingredients become code.
+**Where this leads.** In [Chapter 20](chapter20.md), the law joins the
+constrained step of Chapter 14 and becomes a problem for the impulses of all
+contacts together. In [Chapter 21](chapter21.md), changes to the cone, to the
+correction and to the stiffness of the contact produce the contact models of
+current physics engines. In [Chapter 22](chapter22.md), we solve the problem
+numerically. In [Chapter 29](chapter29.md), the time of an impact becomes a
+variable of the discrete action.
 
-(chapter19-references)=
+(chapter20-references)=
 ## 7. References
 
-(ch19-stewart1996)=
-\[1\] D. E. Stewart and J. C. Trinkle,
-[An implicit time-stepping scheme for rigid body dynamics with inelastic
-collisions and Coulomb
-friction](https://doi.org/10.1002/(SICI)1097-0207(19960815)39:15%3C2673::AID-NME972%3E3.0.CO;2-I),
-*International Journal for Numerical Methods in Engineering*,
-39(15):2673-2691, 1996. The first time-stepping method that imposes contact
-and friction at the end of the step.
+(ch19-acary2008)=
+\[1\] V. Acary and B. Brogliato, [*Numerical Methods for Nonsmooth Dynamical
+Systems*](https://doi.org/10.1007/978-3-540-75392-6), Springer, 2008. Compares
+event-driven simulation with time stepping, and derives the time-stepping
+methods for contact and friction.
 
-(ch19-stewart2000)=
-\[2\] D. E. Stewart,
-[Rigid-body dynamics with friction and impact](https://doi.org/10.1137/S0036144599360110),
-*SIAM Review*, 42(1):3-39, 2000. A survey that explains Painlevé's paradox
-and how impulses resolve it.
+(ch19-moreau1988)=
+\[2\] J. J. Moreau, [Unilateral contact and dry friction in finite freedom
+dynamics](https://doi.org/10.1007/978-3-7091-2624-0_1), in *Nonsmooth
+Mechanics and Applications*, 1-82, Springer, 1988. Writes the motion with
+contacts as a balance of measures.
 
-(ch19-acary2011)=
-\[3\] V. Acary, F. Cadoux, C. Lemaréchal, and J. Malick,
-[A formulation of the linear discrete Coulomb friction problem via convex optimization](https://doi.org/10.1002/zamm.201000073),
-*ZAMM*, 91(2):155-175, 2011. Writes the contact problem as a family of convex
-problems with a fixed-point equation and derives an existence criterion.
+(ch19-brogliato2016)=
+\[3\] B. Brogliato, [*Nonsmooth Mechanics: Models, Dynamics and
+Control*](https://doi.org/10.1007/978-3-319-28664-8), 3rd ed., Springer, 2016.
+Covers impact laws, including the energy that Newton's law can add when
+friction acts during an impact.
+
+(ch19-desaxce1998)=
+\[4\] G. de Saxcé and Z.-Q. Feng,
+[The bipotential method: a constructive approach to design the complete
+contact law with friction and improved numerical
+algorithms](https://doi.org/10.1016/S0895-7177(98)00119-8), *Mathematical and
+Computer Modelling*, 28(4-8):225-245, 1998. Introduces the corrected velocity
+and the cone form of Coulomb's law.
 
 ---
 
-Previous: [Chapter 18: Contact, impulses and Coulomb friction](chapter18.md).
-Next: [Chapter 20: Contact models as special cases](chapter20.md).
+Previous: [Chapter 18: A double pendulum with hinges, a robot arm and a linkage](chapter18.md).
+Next: [Chapter 20: The contact problem of one time step](chapter20.md).

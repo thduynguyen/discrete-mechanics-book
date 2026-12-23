@@ -2,292 +2,343 @@
 numbering:
   enumerator: 3.%s
 ---
-# Chapter 3: Newton's law and the Euler-Lagrange equations
+# Chapter 3: The discrete variational principle
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-Chapter 2 derived a discrete time-stepping law from an abstract discrete
-Lagrangian without yet connecting it to continuous mechanics. Every
-familiar formulation of classical mechanics and robotics must emerge from
-that discrete equation when the time step shrinks to zero.
+A simulator must advance a mechanical system over millions of time steps
+without creating energy or momentum. Standard numerical methods replace
+the time derivatives in the Euler-Lagrange equations with finite
+differences, which breaks the variational structure that guarantees those
+conservation laws.
 
-This chapter recovers four continuous equations from the forced discrete
-Euler-Lagrange equations of [Chapter 2](chapter02.md). It derives the
-forced Euler-Lagrange equations as $h \to 0$, Newton's second law in
-Cartesian coordinates, the manipulator equation in joint coordinates, and
-the reduced equations on an ideal constraint surface without constraint
-forces. The chapter assumes Chapters 1 and 2. Readers who already accept
-these identifications can go straight to [Chapter 4](chapter04.md).
+This chapter discretizes the Lagrange-d'Alembert principle of
+[Chapter 1](chapter01.md) instead of its equations of motion. It defines
+the discrete action and discrete forces, derives the forced discrete
+Euler-Lagrange equations and their position-momentum update, and
+establishes the discrete Noether theorem, symplecticity, bounded long-time
+energy error, and order of accuracy. The chapter assumes Chapter 1. Its
+result is [](#chapter00-eq-step) without the constraint and contact terms
+that Parts III and IV add.
 
-## 1. The general result and its free choices
+## 1. The discrete Lagrange-d'Alembert principle
 
-The discrete variational principle of Chapter 2 leaves three modeling
-choices open before it yields a specific equation of motion. This section
-recalls the forced discrete Euler-Lagrange equations and tabulates the
-four continuous special cases that Sections 2 to 5 recover.
+Chapter 1 selected physical motion through a continuous action integral
+over smooth paths, which a digital computer cannot evaluate directly. In
+this section, we replace smooth paths with finite sequences of
+configurations, approximate one step of action and virtual work, and state
+the discrete variational principle that governs a time-stepping simulator.
 
-The starting point is the forced discrete Euler-Lagrange equation
-[](#chapter02-eq-del):
+The **discrete Lagrange-d'Alembert principle** selects the discrete paths
+that a simulator computes:
 
+(chapter04-eq-principle)=
+$$
+\delta \sum_{k=0}^{N-1} L_d(q_k, q_{k+1})
+ + \sum_{k=0}^{N-1} \Big( f_d^-(q_k, q_{k+1}) \cdot \delta q_k
+ + f_d^+(q_k, q_{k+1}) \cdot \delta q_{k+1} \Big) = 0 .
+$$
+
+Here $q_0, \dots, q_N$ are configurations at times $t_k = kh$, $L_d$
+approximates the action over one step, and $f_d^-, f_d^+$ approximate the
+virtual work of applied forces over one step. The equation must hold for
+all variations $\delta q_1, \dots, \delta q_{N-1}$ of the interior
+configurations with fixed endpoints $\delta q_0 = \delta q_N = 0$. Any
+method derived from [](#chapter04-eq-principle) is a **variational
+integrator** [\[1\]](#ch03-marsden2001). Readers who already know how each
+term approximates its continuous counterpart can jump to Section 2.
+
+A **discrete path** replaces the continuous path of Chapter 1 with a
+finite sequence of configurations $q_0, q_1, \dots, q_N$ in
+$\mathbb{R}^n$. Each entry $q_k$ approximates the configuration at time
+$t_k = kh$ for a fixed time step $h$. A discrete path carries no
+velocities: two consecutive configurations $(q_k, q_{k+1})$ encode the
+same information that a position and a velocity carry in the continuous
+theory.
+
+A **discrete Lagrangian** approximates the action integral over a single
+time step:
+
+(chapter04-eq-ld)=
+$$
+L_d(q_k, q_{k+1}) \approx \int_{t_k}^{t_{k+1}} L\big(q(t), \dot{q}(t)\big)\, dt .
+$$
+
+The scalar function $L_d$ takes two consecutive configurations and depends
+implicitly on the time step $h$. Its gradients with respect to the first
+and second arguments are $D_1 L_d$ and $D_2 L_d$. Summing $L_d$ over all
+steps gives the **discrete action** $S_d = \sum_{k=0}^{N-1} L_d(q_k,
+q_{k+1})$. [Chapter 5](chapter05.md) constructs concrete discrete
+Lagrangians from quadrature rules; this chapter requires only that $L_d$
+be smooth.
+
+Two **discrete forces** approximate the virtual work of applied forces
+over one time step:
+
+(chapter04-eq-fd)=
+$$
+f_d^-(q_k, q_{k+1}) \cdot \delta q_k + f_d^+(q_k, q_{k+1}) \cdot \delta q_{k+1}
+\approx \int_{t_k}^{t_{k+1}} f \cdot \delta q\, dt .
+$$
+
+The left discrete force $f_d^-$ multiplies the variation at the start of
+the step, and the right discrete force $f_d^+$ multiplies the variation at
+the end. Both carry units of force times time (impulse) and may depend on
+a control input $u_k$ held constant over the step.
+
+## 2. Discrete Euler-Lagrange equations and discrete momentum
+
+The discrete principle [](#chapter04-eq-principle) constrains an entire
+path at once rather than advancing one step at a time. This section
+collects the variation at each interior configuration to derive a two-step
+update, then introduces discrete momentum to rewrite that update as a
+one-step map on states.
+
+Requiring [](#chapter04-eq-principle) to hold for every interior variation
+yields the **forced discrete Euler-Lagrange equations**:
+
+(chapter04-eq-del)=
 $$
 D_2 L_d(q_{k-1}, q_k) + D_1 L_d(q_k, q_{k+1})
- + f_d^+(q_{k-1}, q_k) + f_d^-(q_k, q_{k+1}) = 0 .
+ + f_d^+(q_{k-1}, q_k) + f_d^-(q_k, q_{k+1}) = 0, \qquad k = 1, \dots, N-1 .
 $$
 
-Three choices remain free: the time step $h$, the continuous Lagrangian
-$L$ that $L_d$ approximates, and the coordinate representation $q$.
+The sum $f_d^+(q_{k-1}, q_k) + f_d^-(q_k, q_{k+1})$ is the discrete force
+$f_k$ of [](#chapter00-eq-step). Readers who accept this stationarity
+condition and its position-momentum form [](#chapter04-eq-pm) can proceed
+to Section 3.
 
-Taking $h \to 0$ with four choices of $L$ and $q$ produces four classical
-equations:
+Rearranging a finite sum replaces the integration by parts of Chapter 1.
+Each interior configuration $q_k$ appears in two terms of the discrete
+action, $L_d(q_{k-1}, q_k)$ and $L_d(q_k, q_{k+1})$, and in the two
+matching virtual-work terms. Expanding the variation in
+[](#chapter04-eq-principle) and grouping all terms that multiply
+$\delta q_k$ produces the left-hand side of [](#chapter04-eq-del). Because
+the interior variations $\delta q_1, \dots, \delta q_{N-1}$ are arbitrary
+and independent, each coefficient must vanish separately.
 
-| Choice | Result | Section |
-|---|---|---|
-| $h \to 0$ | Forced Euler-Lagrange equations | 2 |
-| $h \to 0$, particles in Cartesian coordinates | Newton's second law | 3 |
-| $h \to 0$, $L = \tfrac{1}{2} \dot{q}^\top M(q)\, \dot{q} - V(q)$ | Manipulator equation | 4 |
-| $h \to 0$, coordinates on a constraint surface | Equations without constraint forces | 5 |
+Equation [](#chapter04-eq-del) defines a two-step update when the discrete
+Lagrangian is regular. Given $q_{k-1}$ and $q_k$, it forms a system of $n$
+nonlinear equations for the $n$ unknowns $q_{k+1}$. By the implicit
+function theorem, a unique local solution exists near $q_k$ whenever the
+mixed second-derivative matrix $D_1 D_2 L_d(q_k, q_{k+1})$ is invertible.
+A discrete Lagrangian with an invertible $D_1 D_2 L_d$ is **regular**; the
+quadrature-based discrete Lagrangians of [Chapter 5](chapter05.md) are
+regular for small $h$ whenever the mass matrix is invertible.
 
-[Chapter 4](chapter04.md) keeps $h$ finite instead and varies the discrete
-Lagrangian to recover known numerical integrators.
+A two-step update cannot start directly from continuous initial
+conditions, because a physical problem specifies $(q_0, \dot{q}_0)$ rather
+than $(q_0, q_1)$. Defining the **discrete momentum** $p_k$ splits
+[](#chapter04-eq-del) into two single-step equations called the
+**position-momentum form**:
 
-## 2. The limit of a small time step
-
-Equation [](#chapter02-eq-del) couples three discrete configurations at a
-finite time step, whereas continuous mechanics describes smooth motion by
-differential equations. To bridge the two, we pick a consistent discrete
-Lagrangian and discrete force, divide [](#chapter02-eq-del) by $h$, and
-take the limit $h \to 0$.
-
-Dividing [](#chapter02-eq-del) by $h$ produces a finite-difference
-approximation of the forced Euler-Lagrange equations:
-
-(chapter03-eq-difference)=
+(chapter04-eq-pm)=
 $$
--\frac{1}{h} \left[ \frac{\partial L}{\partial \dot{q}}(q_k, v_{k+1/2})
- - \frac{\partial L}{\partial \dot{q}}(q_{k-1}, v_{k-1/2}) \right]
- + \frac{\partial L}{\partial q}(q_k, v_{k+1/2}) + f = 0 .
-$$
-
-Here $v_{k+1/2} = (q_{k+1} - q_k)/h$ is the finite-difference velocity on
-step $k$. As $h \to 0$ along a smooth path $q_k = q(t_k)$, this difference
-equation converges to the forced Euler-Lagrange equations
-[](#chapter01-eq-el). Readers who accept this continuum limit can skip to
-Section 3.
-
-Taking the limit requires a concrete discrete Lagrangian and discrete
-force that are consistent with $L$ and $f$:
-
-(chapter03-eq-consistent)=
-$$
-L_d(q_k, q_{k+1}) = h\, L\!\left(q_k, \frac{q_{k+1} - q_k}{h}\right), \qquad
-f_d^-(q_k, q_{k+1}) = f_d^+(q_k, q_{k+1}) = \frac{h}{2}\, f .
+\begin{aligned}
+p_k &= -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \\
+p_{k+1} &= D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
+\end{aligned}
 $$
 
-This discrete Lagrangian applies the rectangle rule to the action integral
-[](#chapter02-eq-ld) using the difference quotient $v_{k+1/2}$ for the
-velocity, and evaluates $f$ at $q_k$. Applying the chain rule to
-[](#chapter03-eq-consistent) yields $D_2 L_d(q_{k-1}, q_k) =
-\frac{\partial L}{\partial \dot{q}}(q_{k-1}, v_{k-1/2})$ and
-$D_1 L_d(q_k, q_{k+1}) = h \frac{\partial L}{\partial q}(q_k, v_{k+1/2}) -
-\frac{\partial L}{\partial \dot{q}}(q_k, v_{k+1/2})$. Substituting both
-derivatives and $f_d^\pm$ into [](#chapter02-eq-del) and dividing by $h$
-gives [](#chapter03-eq-difference). Along a smooth path, the bracketed
-difference quotient converges to $\frac{d}{dt}\frac{\partial L}{\partial
-\dot{q}}$ as $h \to 0$, and any other consistent quadrature rule gives the
-same limit.
+The two lines match the momentum arriving at $q_k$ with the momentum
+leaving it. Shifting the second line back by one step defines $p_k$ from
+the step ending at $q_k$, while the first line defines $p_k$ from the step
+starting at $q_k$. Equation [](#chapter04-eq-del) states that those two
+definitions agree. Without forces, [](#chapter04-eq-pm) is the discrete
+counterpart of the endpoint momentum formula [](#chapter02-eq-endpoints).
 
-## 3. Newton's second law
+The position-momentum form advances a state $(q_k, p_k)$ to
+$(q_{k+1}, p_{k+1})$ in two stages. First, the simulator solves the first
+line of [](#chapter04-eq-pm) for $q_{k+1}$ using Newton's method. Second,
+it evaluates the second line explicitly to obtain $p_{k+1}$. A simulation
+begins from $q_0$ and the initial conjugate momentum $p_0 =
+\frac{\partial L}{\partial \dot{q}}(q_0, \dot{q}_0)$ prescribed by the
+continuous problem.
 
-The forced Euler-Lagrange equations [](#chapter01-eq-el) hold for any
-Lagrangian and must reproduce Newton's second law for unconstrained
-particles. Evaluating the derivatives of the Cartesian particle Lagrangian
-recovers $F = ma$ directly.
+## 3. Conservation laws, symplecticity, and accuracy
 
-For $N$ particles in Cartesian coordinates, the Euler-Lagrange equations
-reduce to Newton's second law:
+The position-momentum update [](#chapter04-eq-pm) advances a state, yet we
+must still verify that it prevents momentum and energy drift. The rest of
+this chapter establishes four structural properties of every variational
+integrator: exact discrete momentum conservation under symmetries,
+preservation of the symplectic form, bounded long-time energy error, and
+an accuracy order controlled solely by $L_d$.
 
-(chapter03-eq-newton)=
+### 3.1 Discrete Noether's theorem
+
+A simulator must preserve the conserved momenta that continuous symmetries
+produce in Chapter 1 without numerical drift. Here we show that any
+symmetry of the discrete Lagrangian controls the change of the
+corresponding discrete momentum over every single time step.
+
+A symmetry of $L_d$ yields the **discrete Noether theorem** with forces:
+
+(chapter04-eq-noether)=
 $$
-m_i \ddot{x}_i = -\frac{\partial V}{\partial x_i} + f_i .
-$$
-
-Here $x_i \in \mathbb{R}^3$ and $m_i$ are the position and mass of
-particle $i$, $V(x)$ is the potential energy, and $f_i$ is the
-non-conservative applied force on particle $i$.
-
-The Cartesian particle Lagrangian subtracts the potential energy from the
-sum of particle kinetic energies:
-
-(chapter03-eq-particles)=
-$$
-L(x, \dot{x}) = \sum_{i=1}^{N} \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2 - V(x) .
-$$
-
-Differentiating [](#chapter03-eq-particles) gives the conjugate momentum
-$\frac{\partial L}{\partial \dot{x}_i} = m_i \dot{x}_i$ and the potential
-force $\frac{\partial L}{\partial x_i} = -\frac{\partial V}{\partial x_i}$.
-Substituting both into [](#chapter01-eq-el) yields [](#chapter03-eq-newton).
-In these coordinates, conjugate momentum equals linear momentum, and the
-energy [](#chapter01-eq-energy) equals kinetic plus potential energy.
-
-## 4. The manipulator equation
-
-Articulated robots move in joint angles whose kinetic energy has a
-configuration-dependent mass matrix rather than constant particle masses.
-Here we evaluate the Euler-Lagrange equations for a varying mass matrix
-$M(q)$ to obtain the standard equation of motion in robotics.
-
-For a mechanical system with configuration-dependent mass matrix $M(q)$,
-the Euler-Lagrange equations take the form of the **manipulator equation**:
-
-(chapter03-eq-manipulator)=
-$$
-M(q)\, \ddot{q} + C(q, \dot{q})\, \dot{q} + \nabla V(q) = f, \qquad
-C_{ij} = \sum_{k=1}^{n} \tfrac{1}{2} \left(
- \frac{\partial M_{ij}}{\partial q^k} + \frac{\partial M_{ik}}{\partial q^j}
- - \frac{\partial M_{jk}}{\partial q^i} \right) \dot{q}^k .
+p_{k+1} \cdot \xi(q_{k+1}) - p_k \cdot \xi(q_k)
+ = f_d^-(q_k, q_{k+1}) \cdot \xi(q_k) + f_d^+(q_k, q_{k+1}) \cdot \xi(q_{k+1}) .
 $$
 
-The term $C(q, \dot{q})\, \dot{q}$ collects the **Coriolis and centrifugal
-forces**, and $f$ is the vector of generalized applied forces such as
-motor torques and damping [\[1\]](#ch03-murray1994). Readers familiar with
-this standard robotics equation can skip to Section 5.
+Here $\Phi_s$ is a smooth family of maps satisfying
+$L_d\big(\Phi_s(q_k), \Phi_s(q_{k+1})\big) = L_d(q_k, q_{k+1})$, and
+$\xi(q) = \left.\frac{d}{ds}\right|_{s=0} \Phi_s(q)$ is its generator, as
+in [](#chapter02-eq-noether). Without forces, $p_k \cdot \xi(q_k)$ stays
+constant at every step to the accuracy of the nonlinear solve. The
+conservation is exact for every time step $h$; it is **NOT** an
+approximation of order $h$. A discrete Lagrangian inherits a symmetry of
+$L$ whenever its quadrature rule commutes with $\Phi_s$, which holds for
+all affine symmetries under the rules of [Chapter 5](chapter05.md).
 
-A robot in joint coordinates has a quadratic kinetic energy whose mass
-matrix varies with configuration:
+:::{dropdown} Proof of the discrete Noether theorem with forces
+Differentiate the symmetry condition with respect to $s$ at $s = 0$:
 
-(chapter03-eq-mechanical)=
 $$
-L(q, \dot{q}) = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q} - V(q) .
-$$
-
-The mass matrix $M(q)$ is symmetric and positive definite, and it depends
-on $q$ because the effective inertia felt by a joint changes with the pose
-of the links beyond it. Differentiating [](#chapter03-eq-mechanical) gives
-momentum $p = M(q)\, \dot{q}$, time derivative $\dot{p} = M\ddot{q} +
-\dot{M}\dot{q}$, and $\frac{\partial L}{\partial q^i} = \tfrac{1}{2}\,
-\dot{q}^\top \frac{\partial M}{\partial q^i}\, \dot{q} - \frac{\partial
-V}{\partial q^i}$. Collecting the velocity-quadratic terms into a matrix
-$C$ linear in $\dot{q}$ yields [](#chapter03-eq-manipulator). A simulator
-built on the discrete position-momentum form [](#chapter02-eq-pm) never
-assembles $C$ explicitly: the derivatives $D_1 L_d$ and $D_2 L_d$ already
-include its full effect.
-
-## 5. Constraint forces
-
-Both Newton's law and the manipulator equation assume unconstrained
-coordinates, yet mechanical joints restrict particles to lower-dimensional
-surfaces and introduce unknown reaction forces. Building on the
-ideal-constraint condition from Chapter 1, this section restricts the
-variational principle to an embedded constraint surface $x = \varphi(q)$
-and eliminates constraint forces from the equations of motion.
-
-Generalized coordinates on an ideal constraint surface satisfy the
-Euler-Lagrange equations of the **restricted Lagrangian** with no
-constraint force appearing:
-
-(chapter03-eq-reduced)=
-$$
-\frac{d}{dt} \frac{\partial \tilde{L}}{\partial \dot{q}}
- - \frac{\partial \tilde{L}}{\partial q} = D\varphi(q)^\top f^a, \qquad
-\tilde{L}(q, \dot{q}) = L\big(\varphi(q), D\varphi(q)\, \dot{q}\big) .
+D_1 L_d(q_k, q_{k+1}) \cdot \xi(q_k)
+ + D_2 L_d(q_k, q_{k+1}) \cdot \xi(q_{k+1}) = 0 .
 $$
 
-Here $\varphi$ maps $n$ generalized coordinates $q$ to the $3N$ Cartesian
-particle positions $x$, and $f^a$ collects the applied forces. Readers who
-accept this reduction can proceed to Section 6.
+Substitute $D_1 L_d = -p_k - f_d^-$ and $D_2 L_d = p_{k+1} - f_d^+$ from
+[](#chapter04-eq-pm) and rearrange to obtain [](#chapter04-eq-noether).
+:::
 
-A constrained system of particles moves on a surface parametrized by
-generalized coordinates:
+### 3.2 Symplecticity and bounded energy
 
-(chapter03-eq-embedding)=
+Discrete Noether's theorem does not conserve energy directly because a
+fixed time step breaks continuous time-translation symmetry. To explain
+why variational integrators still avoid secular energy drift, this
+subsection shows that every unforced variational step preserves the
+symplectic form in phase space.
+
+Without forces, the step [](#chapter04-eq-pm) preserves the **symplectic
+form**:
+
+(chapter04-eq-symplectic)=
 $$
-x = \varphi(q), \qquad \dot{x} = D\varphi(q)\, \dot{q} .
-$$
-
-Every configuration $x = \varphi(q)$ satisfies the geometric constraints
-automatically. For a planar pendulum of length $\ell$, the map
-$\varphi(\theta) = \ell\, (\sin\theta, -\cos\theta)$ keeps the bob at
-distance $\ell$ from the pivot for every angle $\theta$.
-
-In Cartesian coordinates, Newton's second law includes an unknown
-constraint force $f^c$ alongside the applied force $f^a$:
-
-(chapter03-eq-constrained)=
-$$
-M_x\, \ddot{x} = -\nabla V(x) + f^a + f^c .
+A^\top \Omega A = \Omega, \qquad
+\Omega = \begin{pmatrix} 0 & I \\ -I & 0 \end{pmatrix} .
 $$
 
-Here $M_x$ is the diagonal matrix of particle masses, and $f^c$ represents
-the reaction forces—such as rod tension or hinge reactions—that hold the
-particles on the surface.
+Here $A$ is the $2n \times 2n$ Jacobian of the step map $(q_k, p_k)
+\mapsto (q_{k+1}, p_{k+1})$, and $I$ is the $n \times n$ identity matrix.
+A map satisfying [](#chapter04-eq-symplectic) is **symplectic**. The
+matrix $\Omega$ defines the bilinear pairing $\omega(a, b) = a^\top
+\Omega\, b$ of two state perturbations $a$ and $b$. For $n = 1$,
+$\omega(a, b)$ is the oriented area of the parallelogram spanned by $a$
+and $b$, so [](#chapter04-eq-symplectic) reduces to $\det A = 1$: the step
+preserves area in the $(q, p)$ plane. For any $n$, $\det A = 1$, so the
+step preserves phase-space volume. Both the exact flow of the unforced
+Euler-Lagrange equations and the discrete step are symplectic because each
+is generated by a scalar function: the action for the continuous flow, and
+$L_d$ for the discrete step.
 
-An ideal constraint force does zero virtual work on every variation that
-stays tangent to the constraint surface:
+:::{dropdown} Proof that the step is symplectic
+Let $a = D_1 D_1 L_d$, $b = D_1 D_2 L_d$ and $c = D_2 D_2 L_d$ denote the
+blocks of second derivatives of $L_d(q_k, q_{k+1})$. The blocks $a$ and $c$
+are symmetric. Perturb the step by $(\delta q_k, \delta q_{k+1})$. Equations
+[](#chapter04-eq-pm) without forces give the perturbations of the momenta:
 
-(chapter03-eq-ideal)=
 $$
-D\varphi(q)^\top f^c = 0 .
+\delta p_k = -a\, \delta q_k - b\, \delta q_{k+1}, \qquad
+\delta p_{k+1} = b^\top \delta q_k + c\, \delta q_{k+1} .
 $$
 
-Any variation staying on the surface has the form $\delta x = D\varphi(q)\,
-\delta q$, so its virtual work is $f^c \cdot \delta x = (D\varphi^\top
-f^c) \cdot \delta q$. Condition [](#chapter03-eq-ideal) restates
-d'Alembert's principle from Chapter 1 in matrix form: $f^c$ is orthogonal to
-the tangent space of the surface. Rigid rods and frictionless hinges obey
-it; joints with dry friction do not.
+Take a second perturbation, marked by a prime. The symplectic form of the
+two perturbations at the end of the step is
 
-Restricting the Lagrange-d'Alembert principle to variations $\delta x =
-D\varphi\, \delta q$ removes $f^c$ and produces [](#chapter03-eq-reduced).
-Newton's law [](#chapter03-eq-constrained) states that $\delta S + \int
-(f^a + f^c) \cdot \delta x\, dt = 0$ for all Cartesian variations
-$\delta x$. When $\delta x = D\varphi\, \delta q$, the work of $f^c$
-vanishes by [](#chapter03-eq-ideal), leaving the Lagrange-d'Alembert
-principle [](#chapter01-eq-principle) for $q(t)$ with Lagrangian
-$\tilde{L}$ and generalized force $D\varphi^\top f^a$. The restricted
-Lagrangian has the mechanical form [](#chapter03-eq-mechanical) with mass
-matrix $M(q) = D\varphi^\top M_x\, D\varphi$. For the pendulum,
-$\tilde{L} = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$,
-and the rod tension never appears.
+$$
+\delta q_{k+1} \cdot \delta p_{k+1}' - \delta p_{k+1} \cdot \delta q_{k+1}'
+ = \delta q_{k+1}^\top b^\top \delta q_k' - \delta q_k^\top b\, \delta q_{k+1}' ,
+$$
 
-The same restriction applies directly to the discrete variational
-principle. Building a discrete Lagrangian from $\tilde{L}$ produces a
-minimal-coordinate simulator in $q$ that never solves for constraint
-forces. Part III develops the alternative approach, which retains the
-Cartesian coordinates $x$ and computes constraint forces as Lagrange
-multipliers.
+because the terms with $c$ cancel by symmetry. At the start of the step,
 
-## 6. Summary
+$$
+\delta q_k \cdot \delta p_k' - \delta p_k \cdot \delta q_k'
+ = -\delta q_k^\top b\, \delta q_{k+1}' + \delta q_{k+1}^\top b^\top \delta q_k' ,
+$$
+
+because the terms with $a$ cancel. The two values are equal, which is
+[](#chapter04-eq-symplectic).
+:::
+
+A symplectic step keeps the energy error bounded over exponentially long
+simulations. The step does **NOT** conserve the continuous energy
+[](#chapter02-eq-energy) exactly. Backward error analysis shows that a
+symplectic integrator of order $r$ follows, up to exponentially small
+terms, the exact flow of a modified Hamiltonian system whose energy
+differs from $E$ by $O(h^r)$ [\[2\]](#ch03-hairer2006). For an analytic
+Lagrangian and a fixed step $h$, the energy error of a bounded trajectory
+oscillates with amplitude $O(h^r)$ and exhibits no drift over times that
+grow exponentially as $h$ decreases. A non-symplectic method, such as
+fourth-order Runge-Kutta, lacks a modified energy and drifts linearly with
+the number of steps; [Chapter 7](chapter07.md) measures both behaviours.
+
+### 3.3 Order of accuracy and forced steps
+
+Beyond bounded energy, a simulator needs to know its convergence rate and
+how external forces affect conservation. This subsection links the order
+of accuracy directly to the accuracy of $L_d$ and states the energy
+behaviour of forced steps.
+
+The order of accuracy of a variational integrator equals the order to
+which $L_d$ approximates the **exact discrete Lagrangian**. The exact
+discrete Lagrangian $L_d^E(q_k, q_{k+1})$ is the continuous action
+[](#chapter02-eq-action) evaluated along the true solution of the
+Euler-Lagrange equations connecting $q_k$ to $q_{k+1}$ in time $h$. By
+[](#chapter02-eq-endpoints), the position-momentum form
+[](#chapter04-eq-pm) of $L_d^E$ returns the exact momenta, so its discrete
+path samples the exact trajectory. If $L_d = L_d^E + O(h^{r+1})$, the step
+has order $r$: the state error $(q_k, p_k)$ at a fixed time is $O(h^r)$
+[\[1\]](#ch03-marsden2001). [Chapter 27](chapter27.md) gives a proof. One
+scalar function therefore determines the accuracy of the entire integrator.
+
+With external forces, the step is no longer symplectic and the energy
+tracks the work of the discrete forces. Because the forces enter through
+the variational principle [](#chapter04-eq-principle), the discrete
+Noether theorem [](#chapter04-eq-noether) still holds exactly. The
+continuous energy balance [](#chapter02-eq-energy) holds to the order of
+the method, as [Chapter 7](chapter07.md) verifies on a damped pendulum.
+
+## 4. Summary
 
 Three things carry forward from this chapter.
 
-- The forced discrete Euler-Lagrange equations converge to the forced
-  Euler-Lagrange equations as $h \to 0$ ([](#chapter03-eq-difference)).
-- Newton's second law [](#chapter03-eq-newton) and the manipulator equation
-  [](#chapter03-eq-manipulator) are the Euler-Lagrange equations of two
-  Lagrangians.
-- Ideal constraint forces do no virtual work, so a Lagrangian restricted to
-  the constraint surface yields equations of motion without them
-  ([](#chapter03-eq-reduced)).
+- The discrete Lagrange-d'Alembert principle [](#chapter04-eq-principle)
+  defines a simulator from a discrete Lagrangian $L_d(q_k, q_{k+1})$ and two
+  discrete forces. It is equivalent to the forced discrete Euler-Lagrange
+  equations [](#chapter04-eq-del).
+- The position-momentum form [](#chapter04-eq-pm) advances $(q_k, p_k)$ by
+  solving $n$ equations for $q_{k+1}$.
+- Without forces, the step conserves the momentum of every symmetry of
+  $L_d$ exactly, is symplectic, and has the order to which $L_d$
+  approximates the exact discrete Lagrangian.
 
-**Where this leads.** [Chapter 4](chapter04.md) keeps the time step finite
-and recovers known integrators from choices of the discrete Lagrangian.
-[Chapter 13](chapter13.md) states the principle with constraints that are
-kept as equations.
+**Where this leads.** [Chapter 4](chapter04.md) recovers the continuous
+equations of motion from [](#chapter04-eq-del) in the limit $h \to 0$.
+[Chapter 5](chapter05.md) chooses $L_d$ by quadrature and recovers the
+symplectic Euler, Störmer-Verlet and implicit midpoint methods.
+[Chapter 6](chapter06.md) implements the step.
 
-(chapter03-references)=
-## 7. References
+(chapter04-references)=
+## 5. References
 
-(ch03-murray1994)=
-\[1\] R. M. Murray, Z. Li, and S. S. Sastry,
-[*A Mathematical Introduction to Robotic Manipulation*](https://www.cds.caltech.edu/~murray/mlswiki/),
-CRC Press, 1994. Lagrangian dynamics of open-chain manipulators and the
-Coriolis matrix.
+(ch03-marsden2001)=
+\[1\] J. E. Marsden and M. West,
+[Discrete mechanics and variational integrators](https://doi.org/10.1017/S096249290100006X),
+*Acta Numerica*, 10:357-514, 2001. The discrete variational principle,
+discrete forces, the discrete Noether theorem and the order of variational
+integrators.
+
+(ch03-hairer2006)=
+\[2\] E. Hairer, C. Lubich, and G. Wanner,
+[*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8),
+2nd ed., Springer, 2006. Symplectic integrators and backward error
+analysis.
 
 ---
 
-Previous: [Chapter 2: The discrete variational principle](chapter02.md).
-Next: [Chapter 4: Integrators as choices of discrete Lagrangian](chapter04.md).
+Previous: [Chapter 2: Hamilton's principle and the Lagrange-d'Alembert principle](chapter02.md).
+Next: [Chapter 4: Newton's law and the Euler-Lagrange equations](chapter04.md).

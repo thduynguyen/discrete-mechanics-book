@@ -11,7 +11,7 @@ numbering:
 
 This appendix collects the formulas for rotations and rigid motions that the
 book uses. The chapters derive most of them and are linked below. The notebook
-[chapter11_examples.ipynb](chapter11_examples.ipynb) compares each formula
+[chapter12_examples.ipynb](chapter12_examples.ipynb) compares each formula
 with automatic differentiation or with a matrix exponential at random
 arguments, and the differences stay below $10^{-13}$. Solà, Deray and
 Atchuthan give a tutorial with the same conventions [\[1\]](#appb-sola2018).
@@ -92,8 +92,8 @@ $$
 \mathrm{ad}_\omega^\top\, p = p \times \omega .
 $$
 
-[Chapter 7](chapter07.md) introduces the four actions. The last one is the
-frame term in Euler's equations [](#chapter10-eq-euler).
+[Chapter 8](chapter08.md) introduces the four actions. The last one is the
+frame term in Euler's equations [](#chapter12-eq-euler).
 
 ## 3. The Cayley map and unit quaternions
 
@@ -123,7 +123,7 @@ $$
  + \tfrac{1}{4}\, w w^\top .
 $$
 
-[Chapter 10](chapter10.md) uses the second formula to write the step of a
+[Chapter 11](chapter11.md) uses the second formula to write the step of a
 rigid body in polynomials.
 
 :::{dropdown} Derivation of the tangent of the Cayley map
@@ -175,7 +175,7 @@ $$
 
 The logarithm requires $a_0 \geq 0$, which a change of the sign of $a$
 achieves. The product, the rotation matrix and the Cayley map of a quaternion
-are in Section 2 of [Chapter 24](chapter24.md).
+are in Section 2 of [Chapter 25](chapter25.md).
 
 ## 4. Rigid motions
 

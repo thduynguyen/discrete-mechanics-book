@@ -2,466 +2,384 @@
 numbering:
   enumerator: 26.%s
 ---
-# Chapter 26: Integrators of higher order
+# Chapter 26: Turning a cube in the hand
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A method of order two pays for accuracy with many small steps. The midpoint
-rule of [Chapter 4](chapter04.md) follows a swinging pendulum for one second
-with an error of $1.4 \times 10^{-5}$ rad in 160 steps. An error of $10^{-10}$
-rad would take it 61,000 steps, because halving the step divides the error by
-only four. Such accuracy matters when one simulation serves as the reference
-for another, or when a satellite coasts for months. A method of this chapter
-reaches it with 40 steps.
+A controller has to turn a cube onto another face with four fingertips. The
+cube is 60 mm wide and lies on a palm, and the motion may take half a second.
+Each finger can push a face, slide along it or leave it. Nobody tells the
+controller which finger has to push at which moment. A method that follows the
+derivative of its cost finds no way to improve, because a finger that does not
+touch the cube has no effect on it.
 
-In this chapter, we construct variational integrators of any order. We first
-find out what limits the discrete Lagrangians of Part I to order two. We then
-raise the order in two ways, by curved paths with better quadrature and by a
-composition of steps. Both ways keep the momentum exact and the energy error
-bounded. We assume Chapters 2, 4, 5 and 9. Every number comes from the
-companion notebook [chapter26_examples.ipynb](chapter26_examples.ipynb), which
-asserts it. Readers who want more accuracy from a step that already exists can
-go to Section 3. Contact removes the advantage, as Section 6 shows. Readers
-who simulate contact can continue with Section 4 of [Chapter 27](chapter27.md)
-and with [Chapter 28](chapter28.md).
+In this chapter, we use the batched step of [Chapter 25](chapter25.md) as the
+model of a controller that plans by simulation. The controller simulates 256
+variations of its plan, keeps a weighted average of them, and repeats this 25
+times per second. We then degrade the model on purpose to find out which
+errors a planner tolerates. We assume Chapters 19, 20 and 24. Every number
+comes from the companion notebook
+[chapter26_examples.ipynb](chapter26_examples.ipynb). The notebook asserts all
+of them except the computing times, which depend on the machine. Readers who
+only want to know which model a planner needs can skip to Section 4.
 
-## 1. The exact discrete Lagrangian
+## 1. Systems and parameters
 
-The order of a variational integrator can be read from its discrete Lagrangian
-alone. Chapter 2 stated this result without a proof. Chapter 4 then measured
-the orders one and two of the rectangle, midpoint and trapezoidal rules, and a
-symmetry explained why these orders are even for symmetric rules. Neither
-chapter says how to reach order four. We want to find the property of the
-discrete Lagrangian that is responsible for the order two.
+The task needs a hand, a planner and a second simulator that plays the real
+hand. A planner that is tested on its own model looks better than it is,
+because every error of the model occurs in the test as well. We therefore move
+the fingers in a second simulation with a step of 2 ms and an accurate solver.
+The planner sees only the state of this simulation, once every 40 ms.
 
-The exact discrete Lagrangian is the action along the true motion between two
-configurations:
+The scene is that of Chapter 25:
 
-(chapter26-eq-exact)=
+| Part | Parameters |
+|---|---|
+| Cube | 0.2 kg, 60 mm, at rest on the palm |
+| Fingertips | four balls of 50 g with a radius of 10 mm |
+| Servos | $k = 300$ N/m, $d = 4$ N s/m |
+| Friction | $\mu = 0.5$ at all contacts |
+| Contact law | spring and damper with $k = 10^5$ N/m, $d = 10^3$ N s/m and $d_t = 10^5$ N s/m |
+| Planner | $h = 10$ ms, 20 sweeps of Gauss-Seidel, the 8 closest contacts, $\tau = 0.02$ |
+| Simulated hand | $h = 2$ ms, Newton's method with 20 iterations |
+
+The controller commands the targets of the four servos, 12 numbers at every
+instant. A servo pulls the centre of its fingertip to the target like a
+spring. The surface of the cube stops this centre at a distance of 10 mm, the
+radius of the ball. A target on the surface therefore presses the fingertip
+against the face with 3 N. The controller sets positions and forces with the
+same numbers.
+
+Two tasks test the controller, a turn about the vertical and a tip over an
+edge. In the first, the cube turns by 90 degrees on the palm. In the second,
+it rolls by 90 degrees onto a neighbouring face. Each run lasts 2 s and is
+repeated with five sequences of random numbers.
+
+## 2. Planning by simulation
+
+The controller has to find finger motions through contacts that open, close
+and slide. The cost of a plan does not change when a finger in the air moves a
+little, and it changes abruptly when the finger reaches the cube. A derivative
+says nothing about a contact that has not happened yet. We want a method that
+needs only the cost of a plan, because a batch supplies hundreds of costs at
+once.
+
+Each update averages random plans, weighted by their simulated cost:
+
+(chapter27-eq-plan)=
 $$
-L_d^E(q_0, q_1, h) = \int_0^h L\big( q(t), \dot{q}(t) \big)\, dt,
-\qquad q(0) = q_0, \quad q(h) = q_1 .
-$$
-
-Here $q(t)$ solves the Euler-Lagrange equations between $q_0$ and $q_1$. For a
-small step, there is one such motion near $q_0$. Below, we prove that the
-error of $L_d$ against this function decides the order, and we estimate the
-error for the methods of Part I. Readers who accept the result of Chapter 2
-can skip to the last paragraph of this section.
-
-An error of order $h^{r+1}$ in the discrete Lagrangian gives an integrator of
-order $r$:
-
-(chapter26-eq-order)=
-$$
-L_d = L_d^E + O(h^{r+1}) \quad \Longrightarrow \quad
-q_k = q(t_k) + O(h^r), \quad p_k = p(t_k) + O(h^r) .
-$$
-
-The step with $L_d^E$ makes no error, because its derivatives are the exact
-momenta [](#chapter01-eq-endpoints). A step with $L_d$ therefore makes the
-error that separates the derivatives of the two functions. Marsden and West
-prove the statement [\[1\]](#ch26-marsden2001), and Patrick and Cuell close a
-gap in the proof [\[2\]](#ch26-patrick2009). The gap is a power of $h$ that
-seems to be lost, because a derivative with respect to $q_1$ divides by $h$.
-The dropdown shows how it returns.
-
-:::{dropdown} Proof that the order of the discrete Lagrangian is the order of the step
-Write the error as $L_d - L_d^E = h^{r+1}\, e(q_0, v, h)$ with
-$v = (q_1 - q_0) / h$ and a smooth function $e$. A derivative with respect to
-$q_1$ at fixed $q_0$ divides by $h$, so
-
-$$
-D_2 L_d = D_2 L_d^E + h^r e_v, \qquad
-D_1 L_d = D_1 L_d^E - h^r e_v + O(h^{r+1}) ,
+U \leftarrow \sum_{i=1}^{N} w_i\, U_i, \qquad
+w_i = \frac{e^{-J(U_i) / \tau}}{\sum_j e^{-J(U_j) / \tau}}, \qquad
+U_i = U + \varepsilon_i .
 $$
 
-where $e_v$ is the derivative of $e$ with respect to $v$. Both derivatives
-have an error of order $h^r$ only. Now start a step from the exact state
-$(q_0, p_0)$. The first line of [](#chapter02-eq-pm) determines $q_1$. Let
-$q_1^E$ be the exact configuration at the time $h$. The mixed derivative
-$D_2 D_1 L_d^E$ is $-M / h + O(1)$, so equating the two expressions for $p_0$
-gives
+Here $U$ is the plan. It contains the targets of the fingertips at five
+instants within the next 0.32 s, and the targets between them are
+interpolated. The random changes $\varepsilon_i$ have a standard deviation of
+12 mm, and $J(U_i)$ is the cost of a simulation with the plan $U_i$. The
+temperature $\tau$ decides how strongly the average prefers cheap plans.
+Below, we define the cost, write the update in code and turn it into a
+controller. Readers who know model predictive path integral control can skip
+to Section 3.
 
+The update contains a random search as a limit. For $\tau \to 0$, only the
+best plan keeps its weight, and the method becomes the predictive sampling of
+Howell and coauthors [\[1\]](#ch26-howell2022). For $\tau \to \infty$, all
+plans have the same weight, and the average moves nowhere. Between the limits
+lies **model predictive path integral control**, for which Williams and
+coauthors derive the exponential weights from stochastic optimal control
+[\[2\]](#ch26-williams2018).
+
+The cost measures how far the cube is from its goal along the simulated
+future:
+
+(chapter27-eq-cost)=
 $$
 \begin{aligned}
-\tfrac{1}{h} M\, (q_1 - q_1^E) + h^r e_v &= O(h^{r+1}), \\
-q_1 - q_1^E &= -h^{r+1} M^{-1} e_v + O(h^{r+2}) .
+J &= \frac{1}{T} \int_0^T c(t)\, dt + c(T), \\
+c &= \lVert \log(R_g^\top R) \rVert^2 + 400\, \lVert x - x_g \rVert^2
+ + 200 \sum_{i=1}^{4} \max\big( 0,\; \lVert x_i - x \rVert - r_0 \big)^2 .
 \end{aligned}
 $$
 
-The second line of [](#chapter02-eq-pm) contains the same term with the
-opposite sign. Since $D_2 D_2 L_d^E = M / h + O(1)$,
+Here $R$ and $x$ are the orientation and the position of the cube, $R_g$ and
+$x_g$ are those of the goal, and $x_i$ is the centre of fingertip $i$. The
+logarithm (Section 2 of [Appendix B](appendix_b.md)) gives the remaining
+rotation vector, and the length of this vector is the remaining angle. With
+the factor 400 m⁻², an offset of 50 mm costs as much as an angle of one
+radian. The last term keeps the fingertips within $r_0 = 50$ mm of the centre
+of the cube. No term rewards a contact.
 
-$$
-p_1 - p_1^E = \tfrac{1}{h} M\, (q_1 - q_1^E) + h^r e_v + O(h^{r+1})
- = O(h^{r+1}) .
-$$
-
-One step thus has an error of order $h^{r+1}$ in $q$ and in $p$. A fixed time
-contains $1 / h$ steps, and the errors add up to order $h^r$.
-:::
-
-A straight path limits the order to two. Between two configurations, its
-velocity differs from the true velocity by an amount of order $h$. The true
-motion makes the action stationary, so the action changes only with the square
-of this difference. Over one step, the action of the straight path is wrong by
-$h \cdot h^2 = h^3$, which is order two in [](#chapter26-eq-order). A better
-quadrature rule cannot repair this. With two Gauss points on the straight
-path, the pendulum still converges with order two in the notebook. The path
-has to bend.
-
-## 2. Polynomial paths and quadrature
-
-A path closer to the true motion gives a better discrete Lagrangian. A curved
-path needs more information than its two ends, whereas the neighbouring steps
-know only the ends. We want to add the missing information without adding
-variables to the trajectory.
-
-The **Galerkin discrete Lagrangian** is stationary with respect to the inner
-points of a polynomial path:
-
-(chapter26-eq-galerkin)=
-$$
-L_d(q_0, q_1, h) = \operatorname*{ext}_{q^1, \dots, q^{s-1}}\;
-h \sum_{i} b_i\, L\big( q(c_i h), \dot{q}(c_i h) \big), \qquad
-q(\tau h) = \sum_{j=0}^{s} \ell_j(\tau)\, q^j .
-$$
-
-Here $\ell_j$ is the polynomial of degree $s$ that is one at the node $\tau_j$
-and zero at the other nodes. The first and the last node are the ends of the
-step, so $q^0 = q_0$ and $q^s = q_1$. The symbol ext denotes the stationary
-value, and $c_i$ and $b_i$ are the nodes and weights of a quadrature rule.
-Below, we derive the order and solve for the inner points. Readers who know
-collocation methods can skip to Section 3 after the table.
-
-The degree of the path and the quadrature rule decide the order together:
-
-| Degree $s$ | Quadrature rule | Order | Error of the pendulum, $h = 1/40$ | Known as |
-|---|---|---|---|---|
-| 1 | one Gauss point | 2 | $2.3 \times 10^{-4}$ | midpoint rule |
-| 1 | both ends | 2 | $5.6 \times 10^{-4}$ | Störmer-Verlet |
-| 1 | two Gauss points | 2 | $3.4 \times 10^{-5}$ | |
-| 2 | two Gauss points | 4 | $3.0 \times 10^{-8}$ | Gauss collocation |
-| 2 | Simpson's rule | 4 | $2.5 \times 10^{-8}$ | Lobatto IIIA-IIIB |
-| 3 | three Gauss points | 6 | $1.6 \times 10^{-11}$ | Gauss collocation |
-
-A polynomial of degree $s$ can follow the velocity of the true motion up to an
-error of order $h^s$. The square of this error enters the action, which gives
-$h^{2s+1}$ over one step and the order $2s$. The quadrature rule must not add
-a larger error. Gauss quadrature with $s$ points achieves this, and so does
-Lobatto quadrature, which includes both ends and needs $s + 1$ points.
-Ober-Blöbaum and Saake analyse further combinations
-[\[3\]](#ch26-oberblobaum2015). The names in the last column belong to
-Runge-Kutta methods that take the same steps [\[4\]](#ch26-hairer2006).
-
-The inner points never leave their step. No other term of the discrete action
-contains them, so the principle of Chapter 2 determines them within the step.
-With $S(q^0, \dots, q^s)$ for the sum in [](#chapter26-eq-galerkin), one step
-consists of
-
-(chapter26-eq-stages)=
-$$
-p_k = -\frac{\partial S}{\partial q^0}, \qquad
-0 = \frac{\partial S}{\partial q^j} \;\; (0 < j < s), \qquad
-p_{k+1} = \frac{\partial S}{\partial q^s} .
-$$
-
-The first two groups of equations determine $q^1, \dots, q^s$. The last one is
-an evaluation. In the factor graph of [Chapter 5](chapter05.md), the
-inner points are variables that touch one factor, so elimination removes them
-first. The result is a discrete Lagrangian of $q_0$ and $q_1$ alone. All
-theorems of Chapter 2 therefore hold for it: exact momentum, symplecticity and
-bounded energy error.
-
-A Galerkin step solves for $s$ times as many unknowns as a step of order two.
-A simulator that already owns a fast step of order two can reach order four in
-another way.
-
-## 3. Composition of steps
-
-A composition raises the order of any symmetric step without new formulas. The
-closed form of Chapter 24 and the elimination of Chapter 16 took much work,
-and a new discrete Lagrangian would discard it. We want to call the existing
-step several times and let its errors cancel.
-
-Three steps of different lengths cancel the leading error:
-
-(chapter26-eq-composition)=
-$$
-\begin{aligned}
-\Phi^{(4)}_h &= \Phi_{\gamma_1 h} \circ \Phi_{\gamma_0 h} \circ \Phi_{\gamma_1 h}, \\
-\gamma_1 &= \frac{1}{2 - 2^{1/3}} \approx 1.351, \qquad
-\gamma_0 = 1 - 2 \gamma_1 \approx -1.702 .
-\end{aligned}
-$$
-
-Here $\Phi_h$ is the step $(q_k, p_k) \mapsto (q_{k+1}, p_{k+1})$ of length
-$h$. Suzuki and Yoshida published this composition in 1990
-[\[5\]](#ch26-suzuki1990), [\[6\]](#ch26-yoshida1990). Below, we derive the
-coefficients, discuss the negative length and show that the result is again a
-variational integrator. Readers who only want to use the composition can skip
-to Section 4.
-
-The coefficients follow from the errors of the three steps. A symmetric step
-of length $\gamma h$ has the error $\gamma^3 h^3 e$ to leading order, and the
-vector $e$ is the same for all three steps. The steps together cover the time
-$h$ if $2 \gamma_1 + \gamma_0 = 1$, and their errors cancel if
-$2 \gamma_1^3 + \gamma_0^3 = 0$. The two equations have the solution in
-[](#chapter26-eq-composition). The composition is symmetric like its parts, so
-its order is even (Section 5 of Chapter 4). It exceeds two and is therefore
-four.
-
-The middle step runs backward in time. The cubes of the lengths have to add up
-to zero, so every composition of this kind contains a negative length. The
-three steps cover the distance $4.4 h$ in total, and each of them is longer
-than $h$. The errors are therefore larger than those of a Galerkin method, and
-the limit of stability is lower. Suzuki's composition with four steps of
-$0.414 h$ around one of $-0.658 h$ is more accurate. With 40 long steps, the
-error of the pendulum is $8.7 \times 10^{-8}$ rad instead of
-$2.1 \times 10^{-6}$ rad.
-
-Damping and contact exclude a step backward in time. A damper that runs
-backward adds energy, and the impulse of a contact would have to pull.
-Composition therefore serves conservative systems, or the conservative part of
-a motion.
-
-The composition is again a variational integrator. The two intermediate
-configurations are inner points of the long step, as in Section 2:
-
-$$
-L_d^{(4)}(q_0, q_1, h) = \operatorname*{ext}_{q',\, q''}\;
-L_d(q_0, q', \gamma_1 h) + L_d(q', q'', \gamma_0 h)
- + L_d(q'', q_1, \gamma_1 h) .
-$$
-
-Stationarity with respect to $q'$ and $q''$ is the discrete Euler-Lagrange
-equation between the three steps. The momentum of a symmetry is conserved
-exactly, and the energy error stays bounded.
-
-Both constructions so far used sums of configurations or the step of Part I. A
-rigid body needs them on a Lie group.
-
-## 4. Higher order on Lie groups
-
-A polynomial path of rotations has to live in the Lie algebra. The sum of
-configurations in [](#chapter26-eq-galerkin) has no meaning for rotation
-matrices. Chapter 9 met this obstacle for the straight path and replaced the
-path by the retraction of a velocity. We want to bend this path in the same
-way as in flat coordinates.
-
-The retraction of a polynomial is a curved path on the group:
-
-(chapter26-eq-group-path)=
-$$
-\begin{aligned}
-q(\tau h) &= q_0\, \psi\big( \xi(\tau) \big), &
-v(\tau h) &= \tfrac{1}{h}\, \mathrm{d}\psi_{\xi(\tau)}\, \xi'(\tau), \\
-\xi(0) &= 0, &
-\xi(1) &= \psi^{-1}\big( q_0^{-1} q_1 \big) .
-\end{aligned}
-$$
-
-Here $\xi$ is a polynomial of degree $s$ with values in the Lie algebra, and
-its values at the inner nodes are the inner points of
-[](#chapter26-eq-galerkin). The body velocity follows from the definition of
-the tangent matrix [](#chapter09-eq-tangent). On $\mathbb{R}^n$, the path is
-$q_0 + \xi(\tau)$, and the formula returns to Section 2. For $s = 1$ and the
-exponential map, $v$ is constant, and the formula returns to
-[](#chapter09-eq-ld).
-
-The order is again $2s$. The logarithm of the true motion is a smooth curve in
-a vector space, and a polynomial approximates it as well as before. For a
-tumbling block of 1 kg with the sides of Chapter 9, which starts with the
-angular velocity $(1, 8, 1)$ rad/s, the notebook measures the order 4.0 for
-$s = 2$ and 5.9 for $s = 3$. Hall and Leok construct integrators of this kind
-for arbitrary order [\[7\]](#ch26-hall2017).
-
-The world momentum of a free body stays exact. The path depends on $q_0$ only
-through the factor on the left. A rotation of the world moves the whole path
-and leaves the body velocity and hence $L_d$ unchanged, and the discrete
-Noether theorem applies. In the notebook, the world momentum of the block
-changes by less than $10^{-13}$ of its value in one second.
-
-Composition needs no change on a group. Its derivation used only the error of
-a symmetric step. Section 5 of Chapter 9 showed that the step of Part II is
-symmetric for both retractions, so [](#chapter26-eq-composition) turns it into
-a step of order four.
-
-## 5. Realization
-
-The step functions of Parts I and II already accept both constructions. The
-function `group_step` asks for a discrete Lagrangian, and flat coordinates are
-the group `Euclidean(n)`. We therefore need one class for
-[](#chapter26-eq-galerkin) and one function for [](#chapter26-eq-composition).
-
-A Galerkin discrete Lagrangian satisfies the protocol `DiscreteLagrangian`:
+The code of the update is short:
 
 ```python
-@model
-class Galerkin:
-    """The discrete Lagrangian of paths q0 psi(xi) with xi of degree s."""
-    lagrangian: Lagrangian
-    psi: Retraction = static()
-    degree: int = static(2)
-    rule: tuple = static(gauss(2))           # nodes and weights
-    iterations: int = static(4)
-
-    def __call__(self, q0, q1, h):
-        end = self.psi.inverse(between(self.psi.group, q0, q1))
-        action = partial(self.action, q0, end, h)
-        x = self.straight(end)               # the inner points
-        for _ in range(self.iterations):
-            x = jax.lax.stop_gradient(newton_update(action, x))
-        return action(newton_update(action, x))
+def improve(plan, state, goal, key):
+    noise = sigma * jax.random.normal(key, (samples, *plan.shape))
+    plans = within_reach(plan + noise.at[0].set(0.0))
+    costs = jax.vmap(cost, in_axes=(0, None, None))(plans, state, goal)
+    costs = jnp.where(jnp.isfinite(costs), costs, jnp.inf)
+    return jnp.einsum("n,nkfi->kfi", jax.nn.softmax(-costs / tau), plans)
 ```
 
-The method `action` evaluates the sum in [](#chapter26-eq-galerkin) along the
-path [](#chapter26-eq-group-path). Newton's method makes it stationary with
-respect to the inner points, starting from the straight path. The library
-writes this loop with `jax.lax.scan`, which compiles faster.
+The function `cost` runs `batch_step` for 32 steps and adds up $c$. The first
+plan has no noise, so the current plan always takes part in the average. The
+function `within_reach` keeps the targets inside a box around the cube.
 
-The last Newton update carries the derivatives. The function `group_step`
-differentiates the discrete Lagrangian twice. The first derivative does not
-see the inner points move, because the action is stationary there. The second
-derivative does. Differentiating one update at the solution gives it exactly,
-and `stop_gradient` spares the work for the others.
+The controller repeats the update after every short interval. Every 40 ms, it
+reads the state of the hand, improves the plan once, and sends the first 40 ms
+of the plan to the servos. It then shifts the rest of the plan forward in time
+and starts the next update from there. The new state corrects the errors of
+the model, and an unfinished plan improves while the hand moves. This scheme
+is called **model predictive control**.
 
-A step that solves for all points of the path together is over 10 times
-faster. The function `group_step` finds the inner points anew whenever it
-evaluates or differentiates the discrete Lagrangian. The function
-`galerkin_step(Ld, q, p, h)` applies Newton's method to the first two groups
-of equations in [](#chapter26-eq-stages) at once. Both functions compute the
-same step, and the second serves the measurements below.
+One update fits into the interval on a laptop. It simulates 256 futures of 32
+steps, which are 8,192 time steps. One more line in the notebook distributes
+the futures over the cores, and eight idle cores need about 30 ms for them.
 
-A composition maps a step to a longer step:
+A good average needs good samples. The samples are random, and an experiment
+has to show whether 256 of them suffice for a motion with many contacts.
 
-```python
-def composed(step, lengths=TRIPLE_JUMP):
-    """A step of length h that consists of steps of the lengths w h."""
-    def long_step(q, p, h):
-        for w in lengths:
-            q, p = step(q, p, w * h)
-        return q, p
-    return long_step
-```
+## 3. Two reorientations
 
-The argument is any function of a configuration, a momentum and a step size,
-for example `group_step` with its first arguments fixed.
+A random change of the 60 numbers of a plan is rarely a coordinated motion.
+The controller improves its plan 25 times per second, however, and each update
+starts from the result of the last one. We want to know whether these small
+improvements add up to a turn of 90 degrees, and what the fingers do.
 
-Two tests compare the new class with known methods. With $s = 1$ and one
-Gauss point, `Galerkin` equals the midpoint rule of Chapter 4 to
-$10^{-14}$. With $s = 2$ and two Gauss points, one step of the pendulum agrees
-with the Runge-Kutta form of Gauss collocation to $10^{-13}$.
+The fingers turn the cube by 90 degrees about the vertical in half a second
+([](#fig-cube-turns)). In the five runs, the angle to the goal falls below 0.2
+rad after 0.23 to 0.43 s. After 2 s, it lies between 0.01 and 0.05 rad, and
+the centre of the cube is within 3 mm of its goal.
 
-## 6. Accuracy and work for the tumbling block
+:::{figure} figures/CubeTurns.svg
+:label: fig-cube-turns
+:alt: Two rows of four pictures of a cube with a red and a yellow face and four fingertips. In the first row, the cube turns about the vertical by 90 degrees within 0.3 seconds, and the red face moves from the left to the right. In the second row, the cube tips over its front edge within 0.4 seconds, and the yellow face moves from the top to the front. Next to each row, five curves show the angle to the goal, which falls from 1.57 radians to nearly zero within half a second.
 
-A step of higher order pays only if it saves more steps than it costs. A
-Galerkin step with $s = 2$ solves for twice as many unknowns, and the
-composition calls its step three times. We want to know at which accuracy the
-methods of order four overtake those of order two. We compare them on the
-tumbling block of Section 4.
-
-Order four pays off for errors below about 0.003 rad ([](#fig-work), left).
-For a larger error, 25 to 50 steps of order two per second are the cheapest
-choice. For an error of $10^{-5}$ rad, the step of order two needs about 11 ms
-of computing time on one core of a laptop, and Suzuki's composition of five
-steps needs about 1.6 ms. This composition is faster than the one with three
-steps, because the smaller error is worth more than the two additional steps.
-The quadratic path takes more than twice the time of the five steps, because
-Newton's method solves six coupled equations, and its error for the same $h$
-is 3.5 times as large. The cubic path has order six and is the fastest method
-for errors below $10^{-6}$ rad.
-
-:::{figure} figures/WorkPrecision.svg
-:label: fig-work
-:alt: Left: the error of the rotation of a tumbling block after one second against the computing time, both on logarithmic axes. The curve of order two falls slowly from 0.01 at 0.3 milliseconds to 0.000003 at 19 milliseconds. The curves of the compositions of three and five steps cross it near 0.003 and 0.002 and fall twice as steeply. The quadratic path lies to the right of both compositions. The cubic path is the steepest and passes the five steps near 0.000001. Right: the largest relative energy error in every 10 seconds over 1000 seconds. Order two, three steps, the quadratic path and five steps are horizontal lines at 0.0005, 0.000005, 0.00000006 and 0.00000003. The curve of the Runge-Kutta method of order four rises from 0.0000006 to 0.00005.
-
-The methods of order four need less time than the step of order two for small
-errors, and their energy error does not grow with the simulated time.
+Four fingertips turn a cube about the vertical (top) and tip it onto its next
+face (bottom); fingertips with a thick outline press on the cube.
 :::
 
-The energy error keeps its bound at order four ([](#fig-work), right). Over
-50,000 steps of 20 ms, the relative error of the block's energy stays below
-$4.8 \times 10^{-6}$ for three steps, $6.0 \times 10^{-8}$ for the quadratic
-path and $3.0 \times 10^{-8}$ for five steps. The Runge-Kutta method of order
-four changes the energy by $6.4 \times 10^{-7}$ in the first ten seconds. Its
-error grows in proportion to the time and reaches $5.1 \times 10^{-5}$ after
-1,000 s.
+Tipping the cube needs more than the push of one finger. A finger that pushes
+horizontally at the height $z$ tips the cube if its force exceeds
+$m g s / (2 z)$, where $s$ is the side of the cube. The cube slides if the
+force exceeds $\mu m g$. For $\mu = 0.5$, the push would have to act at the
+upper edge, $z = s$, and even there the cube is as ready to slide as to tip. A
+second finger has to hold the lower edge, or friction has to lift one side.
 
-An impact removes the advantage. A ball follows a parabola between two
-impacts, and the methods of order two already compute a parabola exactly. The
-whole error comes from the impacts, which the step of Part IV resolves only to
-within $h$. For the rocking block of [Chapter 23](chapter23.md), the error of
-the tilt after one impact, averaged over many initial tilts, is 0.038, 0.021
-and 0.010 rad with steps of 10, 5 and 2.5 ms. This is order one, and a better
-path between the impacts does not change it. Higher order pays for motion
-without contact, such as the flight of a satellite or the swing of an arm.
+The controller finds such a combination without being told about it. In all
+five runs, the finger in front stays 15 to 25 mm above the palm and blocks the
+lower part of the cube, while the finger behind pushes at a height of 60 to 75
+mm. The two fingers at the sides squeeze the cube with up to 5 N and lift it.
+The palm carries two thirds of the weight at most, and for a quarter of the
+time or more, the cube does not touch it. The centre rises by 18 mm or more,
+whereas rolling over an edge needs 12 mm. The angle falls below 0.2 rad after
+0.29 to 0.36 s, and it ends between 0.01 and 0.03 rad.
+
+The planner found these motions with a model that differs from the simulated
+hand in its step and in its solver. This raises the question of how much the
+model may differ.
+
+## 4. The model that a planner needs
+
+A planner discards every simulation after one decision and corrects its plan
+with the next measurement. Errors of the model therefore do not accumulate as
+they do in a long simulation. A cheaper model would leave time for more
+samples or for a longer future. We want to know which simplifications cost
+nothing.
+
+We change one property of the model at a time and repeat all ten runs:
+
+| Model of the planner | Turn: solved, time | Tip: solved, time | Time per update |
+|---|---|---|---|
+| Reference | 5 of 5, 0.27 s | 5 of 5, 0.35 s | 30 ms |
+| 5 sweeps instead of 20 | 5 of 5, 0.29 s | 5 of 5, 0.32 s | 23 ms |
+| Exact Coulomb friction | 5 of 5, 0.32 s | 5 of 5, 0.40 s | 33 ms |
+| Step of 20 ms | 5 of 5, 0.42 s | 5 of 5, 0.34 s | 18 ms |
+| Step of 40 ms | 1 of 5 | 0 of 5 | 10 ms |
+| Friction 0.3 instead of 0.5 | 5 of 5, 0.37 s | 5 of 5, 0.39 s | as the reference |
+| Friction 0.8 instead of 0.5 | 5 of 5, 0.32 s | 5 of 5, 0.34 s | as the reference |
+| Mass 0.4 kg instead of 0.2 kg | 5 of 5, 0.30 s | 5 of 5, 0.31 s | as the reference |
+
+A run counts as solved if the angle to the goal is below 0.2 rad at the end,
+and the time is the median over the runs until this happens for the first
+time. The parameters of the simulated hand stay the same in all rows. The time
+per update varies by about 20 percent between runs of the same work.
+
+The planner tolerates an inaccurate solver. With 5 sweeps, the residual of the
+contact problem is ten times as large as with 20 sweeps, and all runs still
+succeed. A velocity error of 16 mm/s displaces a contact by at most 5 mm
+within the 0.32 s of a plan, less than the random changes of the targets.
+Exact Coulomb friction gives no better plans than the soft contacts, because a
+creep of a few micrometres is invisible in a third of a second.
+
+The servos limit the step before the contacts do. The Störmer-Verlet step of a
+spring is stable only for $h < 2 / \omega$, as in [](#chapter19-eq-limit). A
+fingertip has $\omega = \sqrt{k / m} = 77$ rad/s, so the limit is 26 ms. With
+20 ms, all runs succeed, and an update takes 60 percent of the time. With 40
+ms, the fingertips of the model oscillate with a growing amplitude. Every
+changed plan then has a large cost, the average keeps the old plan, and nine
+of the ten runs fail.
+
+Wrong parameters cost time and do not prevent the motion. With a friction
+coefficient of 0.3 in the model, the turn takes 1.4 times as long. A friction
+of 0.8 or twice the mass makes no clear difference. The next measurement
+corrects the prediction after 40 ms, before the errors grow.
+
+The palm makes both tasks forgiving. A cube that slips on the palm costs some
+time and stays in the hand. A cube that four fingers hold in the air falls if
+the friction is overestimated, and no later measurement brings it back. For
+such a task, the plan has to succeed for a range of parameters, as in Section
+7 of Chapter 25.
+
+All models so far solved the contact problem of Chapter 20. A last
+simplification drops the problem itself.
+
+## 5. Explicit contact forces
+
+Many simulators compute the contact forces from the state at the start of a
+step. They solve no contact problem, so a step costs less. The solver of
+Chapter 25 takes about half of the time of a step, which makes the idea
+attractive. We want to know what such a simulator pays for it, in the terms of
+Chapter 20.
+
+An explicit contact force leaves the matrix $W$ out of the contact problem:
+
+(chapter27-eq-explicit)=
+$$
+\lambda_i = P_K\big( -\Gamma_i^{-1} (J_i v_{k-1} + b_i) \big),
+\qquad \text{stable only if} \quad \Gamma \succeq \tfrac{1}{2} W .
+$$
+
+Here $v_{k-1}$ is the velocity of the previous step, $\Gamma$ is the
+compliance of the contact, and $P_K$ is the projection onto the friction cone.
+Below, we explain the bound and translate it into the creep of a grasp.
+Readers who only want the numbers can skip to the next formula.
+
+The bound follows from one sliding contact. A damper with the coefficient
+$d_t$ changes the tangential velocity in one step from $u$ to
+$(1 - h W_t d_t)\, u$, where $W_t$ is the change of the velocity per unit
+impulse. If $h W_t d_t > 2$, the velocity changes its sign and grows. The
+damper then adds energy until the friction force jumps between the two sides
+of the cone in every step. The implicit step of Chapter 20 divides by
+$1 + h W_t d_t$ instead and is stable for every $d_t$. With
+$\Gamma_t = 1 / (h d_t)$, the condition $h W_t d_t \leq 2$ is the bound in
+[](#chapter27-eq-explicit).
+
+The bound on the damping is a lower bound on the creep of a grasp:
+
+(chapter27-eq-creep)=
+$$
+d_t \leq \frac{2}{h\, W_t}
+\qquad \Longrightarrow \qquad
+\lVert w_t \rVert = \frac{f_t}{d_t} \geq \frac{h}{2}\, W_t\, f_t .
+$$
+
+For a fingertip at the centre of a face, $W_t = 1/0.05 + 1/0.2 + 7.5 = 32.5$
+kg⁻¹, where the last term is the rotation of the cube. Several contacts on one
+body act together, and the largest eigenvalue of $W$ then takes the place of
+$W_t$. For the four fingers, it is 50 kg⁻¹ and belongs to a rotation of the
+cube about the vertical.
+
+A grasp with a step of 1 ms sinks at 12 mm/s or faster. The bound allows at
+most $d_t = 40$ N s/m, and four fingers that hold the cube in the air carry
+$f_t = m g / 4 = 0.49$ N each. In the notebook, the grasp is stable for this
+value, and the cube sinks at 12 mm/s, as $f_t / d_t$ predicts. At this speed,
+the fingers reach the upper edge of the cube after 2.4 s. With $d_t = 50$
+N s/m, the friction force of a finger jumps by up to 2.7 N from one step to
+the next.
+
+The damping of Section 1 needs a step of 0.4 microseconds. The implicit
+step reaches $d_t = 10^5$ N s/m with $h = 10$ ms, so the explicit method takes
+25,000 times as many steps. No saving within a step can compensate this
+factor.
+
+Explicit forces can still serve a planner with a short horizon. Within 0.32 s
+and at 1 ms per step, the cube creeps by 4 mm, which the next measurement
+corrects. The price is ten times as many steps as in Section 1. A simulator
+that has to hold a grasp for a minute has no such option.
+
+## 6. Failure modes and trade-offs
+
+The controller solved both tasks with one set of parameters. We now look at
+the parameters that decide between success and failure, and at the parts of a
+real hand that the test leaves out.
+
+The size of the random changes matters more than their number. With a standard
+deviation of 6 mm instead of 12 mm, the two tasks take 0.55 and 0.59 s instead
+of 0.27 and 0.35 s, because the fingers explore in smaller moves. With 24 mm,
+most samples disturb the cube, and one of the ten runs fails. The number of
+samples has a weaker effect. With 64 samples, all runs succeed after 0.45 and
+0.42 s. With 1,024 samples, they take 0.22 and 0.28 s, and an update takes
+about five times as long.
+
+The planner stops short of its goal. After the first second, the angle to the
+goal has a median of 0.02 rad and reaches 0.09 rad in one run. An error of
+0.02 rad moves the edge of a face by 0.6 mm, far less than the random changes
+of 12 mm. Most changes make the plan worse, and the average hardly moves. A
+noise that shrinks to 3 mm near the goal does not remove the error. The hand
+becomes quiet, but it no longer finds the regrasp that would correct the cube.
+
+A longer horizon does not help by itself. With 0.48 s and seven instants, a
+plan has 84 numbers instead of 60, and the same 256 samples cover them less
+densely. The two tasks then take 0.34 and 0.50 s. The number of samples has to
+grow with the horizon.
+
+A failed simulation must not enter the average. One state that is not a number
+makes the sum in [](#chapter27-eq-plan) useless, and the servos would receive
+it as a target. The code gives such a plan an infinite cost and hence the
+weight zero. A plan whose residual exceeds a limit deserves the same
+treatment, because its cost is the cost of a wrong simulation.
+
+The test leaves out the joints, the sensors and the delays of a real hand. The
+fingertips move freely, whereas those of a hand are bound to its links, which
+Part III describes. The planner knows the pose of the cube exactly. The
+simulated hand waits while the planner computes, whereas a real hand moves on
+for 30 ms. Andrychowicz and coauthors turned a cube in a real hand with a
+policy that they had trained in simulations with random parameters
+[\[3\]](#ch26-andrychowicz2020). Section 7 of Chapter 25 prepares the batch
+for this kind of training.
 
 ## 7. Summary
 
 Three things carry forward from this chapter.
 
-- The error of the discrete Lagrangian against the action of the true motion
-  decides the order [](#chapter26-eq-order). A straight path limits it to two.
-- A polynomial path of degree $s$ with a matching quadrature rule gives order
-  $2s$ [](#chapter26-eq-galerkin). On a Lie group, the polynomial lives in the
-  Lie algebra.
-- Three calls of a symmetric step give order four
-  [](#chapter26-eq-composition). One of them runs backward in time, which
-  excludes damping and contact.
+- A planner that averages random plans by [](#chapter27-eq-plan) needs only
+  their simulated costs. It finds contact sequences that nobody specified.
+- Replanning corrects errors of the solver and of the parameters after one
+  interval. The step of the model must stay below the stability limit of the
+  servos.
+- An explicit contact force leaves out $W$. Its step then bounds the creep of
+  a grasp from below by [](#chapter27-eq-creep), whereas the implicit step of
+  Part IV has no such bound.
 
-**Where this leads.** Every constraint so far restricted the configuration. A
-wheel that rolls without slipping restricts the velocity and leaves the
-configuration free. [Chapter 27](chapter27.md) extends the principle to such
-constraints.
+**Where this leads.** The simulator of Parts I to V is complete. Part VI
+relaxes three of its assumptions: steps of order two, constraints on
+configurations, and impacts at the nodes of the trajectory. In [Chapter
+26](chapter27.md), we begin with the order.
 
-(chapter26-references)=
+(chapter27-references)=
 ## 8. References
 
-(ch26-marsden2001)=
-\[1\] J. E. Marsden and M. West, [Discrete mechanics and variational
-integrators](https://doi.org/10.1017/S096249290100006X), *Acta Numerica*,
-10:357-514, 2001. The exact discrete Lagrangian, the order theorem and
-Galerkin methods.
+(ch26-howell2022)=
+\[1\] T. Howell, N. Gileadi, S. Tunyasuvunakool, K. Zakka, T. Erez, and Y. Tassa, [Predictive sampling: Real-time behaviour synthesis with MuJoCo](https://arxiv.org/abs/2212.00541), arXiv:2212.00541, 2022. Planning by random search in a simulator, with tasks for hands and legged robots.
 
-(ch26-patrick2009)=
-\[2\] G. W. Patrick and C. Cuell, [Error analysis of variational integrators
-of unconstrained Lagrangian
-systems](https://doi.org/10.1007/s00211-009-0245-3), *Numerische Mathematik*,
-113(2):243-264, 2009. A complete proof of the order theorem.
+(ch26-williams2018)=
+\[2\] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
+[Information-theoretic model predictive control: Theory and applications to
+autonomous driving](https://doi.org/10.1109/TRO.2018.2865891), *IEEE
+Transactions on Robotics*, 34(6):1603-1622, 2018. Derivation of the
+exponential weights.
 
-(ch26-oberblobaum2015)=
-\[3\] S. Ober-Blöbaum and N. Saake, [Construction and analysis of higher order
-Galerkin variational integrators](https://doi.org/10.1007/s10444-014-9394-8),
-*Advances in Computational Mathematics*, 41(6):955-986, 2015. Order, stability
-and cost for combinations of paths and rules.
-
-(ch26-hairer2006)=
-\[4\] E. Hairer, C. Lubich, and G. Wanner, [*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8), 2nd ed., Springer, 2006. Collocation, compositions and symplectic Runge-Kutta methods.
-
-(ch26-suzuki1990)=
-\[5\] M. Suzuki, [Fractal decomposition of exponential operators with
-applications to many-body theories and Monte Carlo
-simulations](https://doi.org/10.1016/0375-9601(90)90962-N), *Physics Letters
-A*, 146(6):319-323, 1990. Compositions of three and of five steps.
-
-(ch26-yoshida1990)=
-\[6\] H. Yoshida, [Construction of higher order symplectic
-integrators](https://doi.org/10.1016/0375-9601(90)90092-3), *Physics Letters
-A*, 150(5-7):262-268, 1990. The composition of three steps, and compositions
-of order six and eight.
-
-(ch26-hall2017)=
-\[7\] J. Hall and M. Leok, [Lie group spectral variational
-integrators](https://doi.org/10.1007/s10208-015-9287-3), *Foundations of
-Computational Mathematics*, 17(1):199-257, 2017. Polynomial paths in the Lie
-algebra.
+(ch26-andrychowicz2020)=
+\[3\] M. Andrychowicz et al., [Learning dexterous in-hand
+manipulation](https://doi.org/10.1177/0278364919887447), *International
+Journal of Robotics Research*, 39(1):3-20, 2020. A real hand turns a cube with
+a policy that was trained in simulation.
 
 ---
 
-Previous: [Chapter 25: Turning a cube in the hand](chapter25.md).
-Next: [Chapter 27: Rolling without slipping](chapter27.md).
+Previous: [Chapter 25: Many simulations at once](chapter25.md).
+Next: [Chapter 27: Integrators of higher order](chapter27.md).

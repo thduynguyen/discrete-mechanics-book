@@ -2,453 +2,454 @@
 numbering:
   enumerator: 9.%s
 ---
-# Chapter 9: Variational integrators on a Lie group
+# Chapter 9: The Euler-Poincaré equations
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A simulated block that tumbles freely gains energy each time it turns over.
-The simulation uses the standard update of a rigid-body engine, which advances
-the angular velocity by Euler's equations and then turns the block with the
-new velocity. With $h = 0.01$ s, the block of [Chapter 8](chapter08.md) has
-2.64 times its initial energy after 20 s. On a pendulum, the same order of
-updates is the semi-implicit Euler method of [Chapter 1](chapter01.md), and it
-keeps the energy bounded. On a rotation, it does not.
+A block that spins about its middle axis in free space turns over by
+itself. Started at 10 rad/s about that axis, with 0.1 rad/s about each of
+the other two, the block of [Chapter 8](chapter08.md) reverses its spin
+after 1.5 s and then again every 2.555 s. No torque acts on it. A simulator
+must reproduce this motion. It must also handle a drone, whose thrust turns
+with its body, and a spinning top, which gravity pulls over.
 
-In this chapter, we discretize the Lagrange-d'Alembert principle of Chapter 8
-instead of its equations. The result is an integrator for any Lie group that
-moves the configuration by a product and the momentum of a free body by a
-coadjoint action, as the exact motion does. Two choices stay open: the
-quadrature rule of [Chapter 4](chapter04.md) and a map from velocities to
-group elements. For every choice, the step conserves the momentum in the
-world exactly and keeps the energy error bounded. We assume Chapters 2, 4, 7
-and 8. Readers who know Lie group variational integrators can proceed to
-[Chapter 10](chapter10.md), which lists the special cases.
+In this chapter, we derive the equation of motion of a system whose
+configuration space is a Lie group. We restate the Lagrange-d'Alembert
+principle of [Chapter 1](chapter01.md) with the body velocity in place of
+$\dot{q}$ and obtain one equation that covers the block, the drone and the
+top. It differs from the Euler-Lagrange equations by one term, which comes
+from the turning of the body axes. We then derive the balances of momentum
+and energy, because the integrators of [Chapter 10](chapter10.md) must
+reproduce both. We assume Chapters 1 and 7. Readers who know the
+Euler-Poincaré equations with a potential and forces can proceed to
+[Chapter 10](chapter10.md).
 
-## 1. Two standard updates of a rotating body
+## 1. Free rotation of a block about its middle axis
 
-Chapters 7 and 8 identified two properties of a free rotating body that a time
-step should reproduce. The rotation matrix stays on the group, and the body
-momentum stays on its coadjoint orbit, a sphere. Two updates in common use
-violate one or both. Below, we measure what each violation costs over a long
-run, because the measurements tell us what the step of this chapter has to do.
-Readers who accept that both updates drift can skip to Section 2.
+Chapter 8 ended with a complete equation of motion for one system, a
+rotating body without forces. It followed from the conservation of angular
+momentum: a momentum that is constant in the world obeys
+$\dot{p} = p \times \omega$ in body axes. We want to know which motions this
+equation explains and where it stops. Below, we use it to explain why the
+block turns over, then list the systems that it leaves out. Readers who know
+the tennis racket effect can skip to the last paragraph of the section.
 
-The semi-implicit Euler update stays on the group but leaves the sphere:
+The block turns over although its angular momentum in the world never
+changes:
 
-(chapter09-eq-semi-implicit)=
+| Quantity | Behaviour over 10 s |
+|---|---|
+| Angular momentum in the world | constant |
+| Kinetic energy | constant |
+| Spin $\omega_2$ about the middle axis | changes sign at 1.507, 4.062, 6.617 and 9.172 s |
+| Body momentum $p_2$ about the middle axis | swings between $+0.100$ and $-0.100$ kg m²/s |
+
+The angular momentum is a fixed vector in the world, and the block turns
+underneath it. At the start, the vector points along the middle axis of the
+block. After 3 s, it points along the same axis in the opposite direction,
+so the block has turned over while the vector stood still. The numbers come
+from an accurate solution of Euler's equations in the companion notebook
+[chapter09_examples.ipynb](chapter09_examples.ipynb), which asserts them.
+
+Two conserved quantities confine the body momentum to a curve
+([](#fig-momentum-sphere)):
+
+(chapter10-eq-sphere)=
 $$
-\omega_{k+1} = \omega_k
- + h\, \mathcal{I}^{-1} \big( \mathcal{I} \omega_k \times \omega_k \big),
+\lVert p \rVert = \text{const}, \qquad
+\tfrac{1}{2}\, p \cdot \mathcal{I}^{-1} p = E .
+$$
+
+The first equation describes a sphere, because turning the axes preserves the
+length of $p$. The second describes an ellipsoid of constant energy. Around
+the long axis, which has the smallest moment of inertia, and around the short
+axis, which has the largest, the two surfaces meet in small closed loops, so a
+spin about either axis stays close to it. Near the middle axis, the curves
+cross the sphere to the opposite pole. The momentum follows such a curve, and
+the block turns over [\[1\]](#ch09-ashbaugh1991).
+
+:::{figure} figures/MomentumSphere.svg
+:label: fig-momentum-sphere
+:alt: A sphere with three marked axes. Closed blue curves circle the long axis and closed green curves circle the short axis. A red curve starts next to the middle axis, runs across the sphere to the opposite pole and returns.
+
+The body momentum of a free block moves on a sphere along curves of constant
+energy, and a curve that starts near the middle axis runs to the opposite
+pole.
+:::
+
+The equation of Chapter 8 stops at the first force that depends on the
+configuration. Gravity turns a top with a torque that depends on its tilt.
+The thrust of a drone is fixed in the body and changes the momentum in the
+world. Two bodies joined by a spring exchange momentum. An equation that
+starts from a conserved momentum cannot supply these terms, because the
+momentum is no longer conserved. Section 2 therefore returns to the
+principle of Chapter 1, which accepts any Lagrangian and any force.
+
+## 2. The Lagrange-d'Alembert principle on a Lie group
+
+Section 1 needs an equation with forces, which the Lagrange-d'Alembert
+principle [](#chapter02-eq-principle) provides in flat coordinates. There, the
+velocity $\dot{q}$ and the variation $\delta q$ are vectors of $\mathbb{R}^n$.
+On a Lie group, neither is a vector of a fixed space, and Chapter 8 replaced
+both by elements of the Lie algebra: $v = q^{-1} \dot{q}$ and
+$\eta = q^{-1} \delta q$. We state the principle in these terms and read off
+the equation of motion that it implies.
+
+A system on a Lie group moves so that the variation of its action balances
+the virtual work of its forces:
+
+(chapter10-eq-principle)=
+$$
+\delta \int_{t_0}^{t_1} L(q, v)\, dt
+ + \int_{t_0}^{t_1} f \cdot \eta\, dt = 0
+\quad \text{for every } \eta(t) \in \mathfrak{g}
+\text{ with } \eta(t_0) = \eta(t_1) = 0 .
+$$
+
+Here $L(q, v)$ is the Lagrangian as a function of the configuration and the
+body velocity, and $f \in \mathfrak{g}^*$ is the generalized force in body
+axes, defined so that $f \cdot \eta$ is its virtual work. For a drone, $f$
+holds the torque and the thrust of the rotors as the drone itself feels
+them: six numbers that stay constant while the rotors run steadily,
+whatever the orientation.
+
+The principle is equivalent to the **Euler-Poincaré equations**:
+
+(chapter10-eq-euler-poincare)=
+$$
+\dot{q} = q\, v, \qquad
+p = \frac{\partial L}{\partial v}, \qquad
+\dot{p} = \mathrm{ad}_v^\top\, p + \frac{\partial L}{\partial q} + f .
+$$
+
+The first equation defines the body velocity, the second defines the body
+momentum, and the third is the law of motion. Poincaré published it in 1901
+for a Lagrangian that may depend on the configuration
+[\[2\]](#ch09-poincare1901). Below, we interpret its terms, and Section 3
+derives it. Readers who know the derivation can skip to Section 4.
+
+Three terms change the body momentum, the turning of the frame, the potential
+energy and the applied force. The first, $\mathrm{ad}_v^\top\, p$, is the rate
+[](#chapter09-eq-coadjoint-motion) at which a fixed momentum appears to turn
+when it is seen from the moving body. The second,
+$\frac{\partial L}{\partial q}$, is the derivative [](#chapter09-eq-gradient)
+along the group; for the top of Chapter 8, it is the torque of gravity
+$m g\, (R^\top e_3) \times \chi$. The third, $f$, collects motors, thrust and
+damping.
+
+Each earlier equation of the book keeps some of these terms and drops the
+others. On $\mathbb{R}^n$, the bracket vanishes, and
+[](#chapter10-eq-euler-poincare) becomes the momentum form
+[](#chapter02-eq-pdot) of the Euler-Lagrange equations. Without a potential
+and a force, it becomes $\dot{p} = \mathrm{ad}_v^\top\, p$, the free motion
+of Section 1. The term $\mathrm{ad}_v^\top\, p$ is therefore all that a
+simulator of Part I lacks. Section 3 shows that the principle produces it.
+
+## 3. Derivation of the Euler-Poincaré equations
+
+Section 2 replaced $\dot{q}$ by $v$ in the action, which changes how the
+action varies. In Chapter 1, a variation $\delta q$ changes the velocity by
+$\frac{d}{dt} \delta q$, and every later step rests on that rule. On a Lie
+group, $v$ and $\eta$ are both measured in axes that turn, so the rule must
+be derived again. Our goal is the variation of the body velocity:
+
+(chapter10-eq-delta-v)=
+$$
+\delta v = \dot{\eta} + \mathrm{ad}_v\, \eta .
+$$
+
+Here $\mathrm{ad}_v\, \eta = v\, \eta - \eta\, v$ is the Lie bracket
+[](#chapter09-eq-ad). Below, we first explain and prove this rule, then
+insert it into the action and integrate by parts as in Chapter 1. Readers
+who know the rule can skip to the second half of the section.
+
+### Variation of the body velocity
+
+A displacement that is constant in body axes still changes the velocity,
+because the axes turn ([](#fig-varied-path)). A camera mounted at a fixed
+offset $\eta$ from the centre of a turning robot moves with the velocity of
+the centre plus $\omega \times \eta$. The camera follows a varied path: at
+every time, it is the path of the centre displaced by $\eta$. Its velocity
+differs from that of the centre although $\dot{\eta} = 0$. The bracket in
+[](#chapter10-eq-delta-v) is this lever-arm velocity, extended to
+displacements that also turn.
+
+:::{figure} figures/VariedPath.svg
+:label: fig-varied-path
+:alt: A block moves along an arc and turns with it. A second block stays at a fixed offset in the axes of the first and moves along a longer, outer arc. Two green arrows show the offset at two times; they point in different directions.
+
+A varied body at a constant offset $\eta$ in the axes of the first body
+travels a longer path, so its velocity differs by $\omega \times \eta$.
+:::
+
+Two derivatives of one family of paths, taken in either order, prove the
+rule:
+
+$$
+\delta \dot{q} = \delta(q\, v) = q\, (\eta\, v + \delta v), \qquad
+\frac{d}{dt}\, \delta q = \frac{d}{dt} (q\, \eta)
+ = q\, (v\, \eta + \dot{\eta}) .
+$$
+
+A family of paths $q(t, s)$ has the given path at $s = 0$, and $\delta$
+denotes the derivative with respect to $s$ there. The first equation
+differentiates $\dot{q} = q\, v$ in $s$ and uses $\delta q = q\, \eta$. The
+second differentiates $\delta q = q\, \eta$ in $t$ and uses $\dot{q} = q\, v$.
+Derivatives in $s$ and in $t$ may be exchanged, so the two right-hand sides
+agree, and $\delta v = \dot{\eta} + v\, \eta - \eta\, v$. For rotations, this
+reads $\delta \omega = \dot{\eta} + \omega \times \eta$. The notebook checks
+the rule by automatic differentiation of a path on $\mathrm{SE}(3)$: the two
+sides agree to $10^{-10}$, and omitting the bracket gives a wrong variation.
+
+### Equations of motion
+
+Substituting the variation into the action and integrating by parts gathers
+every term on $\eta$:
+
+(chapter10-eq-variation)=
+$$
+\begin{aligned}
+\delta \int_{t_0}^{t_1} L\, dt
+ &= \int_{t_0}^{t_1} \left( \frac{\partial L}{\partial q} \cdot \eta
+   + p \cdot \big( \dot{\eta} + \mathrm{ad}_v\, \eta \big) \right) dt \\
+ &= \int_{t_0}^{t_1} \left( \frac{\partial L}{\partial q}
+   + \mathrm{ad}_v^\top\, p - \dot{p} \right) \cdot \eta\, dt
+   + \big[ p \cdot \eta \big]_{t_0}^{t_1} .
+\end{aligned}
+$$
+
+The first line applies the chain rule to $L(q, v)$, with
+$\frac{\partial L}{\partial q}$ taken along the group and
+$p = \frac{\partial L}{\partial v}$. The second line moves the time
+derivative from $\eta$ to $p$, which leaves the boundary term, and moves the
+matrix $\mathrm{ad}_v$ from $\eta$ to $p$, which transposes it.
+
+Adding the virtual work and choosing $\eta$ freely delivers the law of motion
+[](#chapter10-eq-euler-poincare). With $\eta = 0$ at both ends, the boundary
+term vanishes, and the principle [](#chapter10-eq-principle) becomes $\int
+\big( \frac{\partial L}{\partial q} + \mathrm{ad}_v^\top\, p - \dot{p} + f
+\big) \cdot \eta\, dt = 0$. The components of $\eta(t)$ are arbitrary at every
+interior time, so the expression in parentheses is zero. The transposed matrix
+$\mathrm{ad}_v^\top$, which Chapter 8 obtained by differentiating a conserved
+momentum, appears here from the variation of the velocity alone, for every
+Lagrangian.
+
+The boundary term $\big[ p \cdot \eta \big]_{t_0}^{t_1}$ identifies the
+body momentum as the endpoint derivative of the action, as in Chapter 1.
+[Chapter 10](chapter10.md) uses this fact to define a discrete momentum on a
+group. First, two questions remain for the continuous equations: when does
+the law of motion simplify, and what does it conserve? Sections 4 and 5
+answer them.
+
+## 4. Reduction by symmetry
+
+Section 3 derived $2d$ equations, $d$ for the configuration and $d$ for the
+momentum, which a simulator solves together. In Section 1, the momentum of
+the free block could be computed without knowing its orientation. We want to
+know when the two sets of equations separate, because the separation tells
+us which parts of a time step depend on where the body is.
+
+Without applied forces, a Lagrangian that depends on the body velocity alone
+gives a closed equation for the momentum:
+
+(chapter10-eq-reduced)=
+$$
+L = L(v) \quad \Longrightarrow \quad
+\dot{p} = \mathrm{ad}_v^\top\, p \ \text{ with }\ p = \frac{\partial L}{\partial v}(v),
+\qquad \text{then} \quad \dot{q} = q\, v .
+$$
+
+The first equation determines $v(t)$ by itself, in $d$ unknowns instead of
+$2d$. The second integrates the velocity to recover the configuration.
+Going from $2d$ equations to $d$ is called **reduction**, and recovering the
+configuration is called reconstruction. Below, we show which systems allow
+it and what happens when gravity breaks their symmetry. Readers who know
+reduction can skip to Section 5.
+
+A Lagrangian depends on the body velocity alone when moving the whole system
+does not change it. Moving the system by a fixed group element $a$ replaces
+$q$ by $a\, q$, and the body velocity stays the same because
+$(a q)^{-1} (a \dot{q}) = q^{-1} \dot{q}$. A system in empty space satisfies
+$L(a q, v) = L(q, v)$ for every $a$. Choosing $a = q^{-1}$ gives
+$L(q, v) = L(e, v)$, where $e$ is the identity, so $q$ drops out. The
+free block is such a system, and [](#chapter10-eq-reduced) is Euler's
+equation on the sphere of [](#fig-momentum-sphere).
+
+Gravity breaks the symmetry of a top, whose Lagrangian still depends on the
+orientation through one vector only:
+
+(chapter10-eq-top)=
+$$
+\dot{p} = p \times \omega + m g\, z \times \chi, \qquad
+\dot{z} = z \times \omega, \qquad z = R^\top e_3 .
+$$
+
+The vector $z$ is the vertical direction seen from the body, and $\chi$ is
+the centre of mass in body axes, measured from the fixed point. The vertical
+is constant in the world, so it turns in the body frame exactly as a
+conserved momentum does. The pair $(p, z)$ therefore satisfies a closed
+system in which the heading of the top does not appear. The same pattern
+holds for any potential: each fixed direction of the world that the
+potential depends on adds one equation of this kind [\[3\]](#ch09-holm1998).
+
+The simulator of this book advances $q$ and $p$ together and does not need
+the reduced equations. Joints and contacts depend on where the bodies are,
+so the configuration has to be known in every step. Symmetry matters to us
+for another reason: it determines the conserved quantities, which every
+integrator should keep. Section 5 derives them.
+
+## 5. Conservation laws on a Lie group
+
+The Euler-Poincaré equations do not say which quantities a simulation must
+keep constant. In Chapter 1, the symmetry of the Lagrangian supplied them.
+On a Lie group, every component of the body momentum changes even for a free
+block, so the conserved momentum must be another combination of $q$ and $p$.
+
+Only forces change the momentum in the world and the energy of the system:
+
+(chapter10-eq-balance)=
+$$
+\frac{d}{dt} \big( \mathrm{Ad}_{q^{-1}}^\top\, p \big)
+ = \mathrm{Ad}_{q^{-1}}^\top \left( \frac{\partial L}{\partial q} + f \right),
 \qquad
-R_{k+1} = R_k \exp\big( h\, \hat{\omega}_{k+1} \big) .
+\frac{dE}{dt} = f \cdot v, \qquad E = p \cdot v - L .
 $$
 
-The first equation adds $h\, p_k \times \omega_k$ to the momentum
-$p_k = \mathcal{I} \omega_k$. This increment is perpendicular to $p_k$, so
-the momentum moves along the tangent of the sphere and becomes longer at
-every step. The error is largest while the block turns over, where
-$p \times \omega$ is large, and the energy rises in steps
-([](#fig-tumbling-energy)). After 10 s, the momentum in the world is wrong by
-24%.
+On the left stands the world momentum $p^{\mathrm{w}}$ of
+[](#chapter09-eq-coadjoint). Its rate of change is the force of the
+potential plus the applied force, both converted to the world frame. Below,
+we derive the two balances, relate them to Noether's theorem and describe
+the surface on which the body momentum moves. Readers who know coadjoint
+orbits can skip to the summary.
 
-:::{figure} figures/TumblingEnergy.svg
-:label: fig-tumbling-energy
-:alt: Two curves of energy against time over 20 seconds. The curve of the semi-implicit Euler update rises in steps to 2.64 times the initial energy. The curve of the variational integrator stays flat at 1.
+Converting the momentum to the world frame removes the frame term from the law
+of motion. Differentiating $p = \mathrm{Ad}_q^\top\, p^{\mathrm{w}}$ gives
+$\dot{p} = \mathrm{ad}_v^\top\, p + \mathrm{Ad}_q^\top\,
+\dot{p}^{\mathrm{w}}$: the first term is the derivative of the matrix,
+computed in Chapter 8, and the second is the derivative of the vector.
+Comparing with [](#chapter10-eq-euler-poincare) leaves $\mathrm{Ad}_q^\top\,
+\dot{p}^{\mathrm{w}} = \frac{\partial L}{\partial q} +
+f$, and multiplying by $\mathrm{Ad}_{q^{-1}}^\top$ gives the first balance.
+For a free body, the right-hand side is zero, and all $d$ components of
+$p^{\mathrm{w}}$ are constant.
 
-Under the semi-implicit Euler update, a free block gains energy at each
-flip, whereas the variational integrator of this chapter keeps the energy
-within 0.06%.
-:::
+A symmetry about one direction of the world conserves one component of the
+world momentum:
 
-The Runge-Kutta method of order four violates both properties at a slow and
-steady rate:
-
-| Update of the free block | $\lVert R^\top R - I \rVert$ | Error of the world momentum | Energy error |
-|---|---|---|---|
-| Semi-implicit Euler, 20 s at $h = 0.01$ | below $10^{-12}$ | 24% after 10 s | +164%, growing |
-| Runge-Kutta, 1,000 s at $h = 0.02$ | 0.072, growing | 0.011%, growing | −0.011%, growing |
-| Variational, Cayley map, 1,000 s at $h = 0.02$ | below $10^{-11}$ | below $10^{-9}$ | 0.22%, bounded |
-
-The Runge-Kutta method adds increments to the nine entries of $R$, as the
-update in Section 1 of Chapter 7 does. That update stretches the block,
-whereas the Runge-Kutta method shrinks it, by 2.6% in two directions at the
-end of the run. The defect is 0.036 after half of the run and 0.072 at its
-end. Projecting $R$ back onto the group after every step hides this defect and
-leaves the energy error, because the equation for $\omega$ does not contain
-$R$. The third row belongs to the integrator that we derive now. The companion
-notebook [chapter09_examples.ipynb](chapter09_examples.ipynb) asserts these
-numbers.
-
-Both updates add an increment where the exact motion applies a group
-element. An increment evaluated at the old velocity moves the momentum off
-its sphere, and an increment of the entries moves the rotation matrix off the
-group. We therefore need a step that multiplies $q$ and transforms $p$.
-Section 2 obtains it from the principle that produced both properties in
-continuous time.
-
-## 2. The discrete Lagrange-d'Alembert principle on a Lie group
-
-Section 1 asks for a step that multiplies the configuration and transforms
-the momentum. In [Chapter 2](chapter02.md), a sum of discrete Lagrangians
-replaced the action, and the variation of each configuration gave the step.
-The same construction works on a group once each variation is written as
-$\delta q_k = q_k\, \eta_k$, as in Chapter 8.
-
-A discrete path on a Lie group satisfies the discrete Lagrange-d'Alembert
-principle:
-
-(chapter09-eq-principle)=
+(chapter10-eq-noether)=
 $$
-\delta \sum_{k=0}^{N-1} L_d(q_k, q_{k+1})
- + \sum_{k=0}^{N-1} \Big( f_d^-(q_k, q_{k+1}) \cdot \eta_k
- + f_d^+(q_k, q_{k+1}) \cdot \eta_{k+1} \Big) = 0 .
+\frac{\partial L}{\partial q} \cdot \mathrm{Ad}_{q^{-1}}\, \zeta = 0
+\quad \Longrightarrow \quad
+\frac{d}{dt} \big( p^{\mathrm{w}} \cdot \zeta \big)
+ = f \cdot \mathrm{Ad}_{q^{-1}}\, \zeta .
 $$
 
-Here $\eta_k = q_k^{-1} \delta q_k$ is the variation of $q_k$ in body axes.
-The equation holds for all $\eta_1, \dots, \eta_{N-1} \in \mathfrak{g}$, with
-$\eta_0 = \eta_N = 0$. The discrete Lagrangian $L_d$ approximates the action
-over one step, and the discrete forces $f_d^-$ and $f_d^+$ are impulses in
-the body frames at the two ends of the step. Below, we turn the principle
-into a step. Readers who know the position-momentum form of Chapter 2 can
-skip to Section 3.
+Here $\zeta \in \mathfrak{g}$ is a fixed motion of the world, such as a
+rotation about the vertical. Applying it moves the configuration from $q$ to
+$\exp(s\, \zeta)\, q$, which by [](#chapter09-eq-conjugate) is a displacement
+$\eta = \mathrm{Ad}_{q^{-1}}\, \zeta$ in body axes. When the Lagrangian does
+not change under it, pairing the momentum balance with $\zeta$ gives
+[](#chapter10-eq-noether), which is Noether's theorem
+[](#chapter02-eq-noether) on the group. For a top, $\zeta = e_3$ leaves the
+height of the centre of mass unchanged. In the notebook, a top of 0.1 kg
+with its centre of mass 4 cm from the fixed point spins at 200 rad/s with a
+tilt of 0.5 rad. The $x$ component of its world momentum swings between
+$-0.0039$ and $0.0039$ kg m²/s, and the vertical component is constant to
+nine decimals.
 
-The derivatives of the discrete Lagrangian are taken along the group:
+The energy balance follows because the frame term does no work:
 
-(chapter09-eq-derivatives)=
 $$
-\begin{aligned}
-D_1 L_d(q_k, q_{k+1}) \cdot \eta
- &= \left. \frac{d}{ds} L_d\big( q_k \exp(s\, \eta), q_{k+1} \big) \right|_{s=0}, \\
-D_2 L_d(q_k, q_{k+1}) \cdot \eta
- &= \left. \frac{d}{ds} L_d\big( q_k, q_{k+1} \exp(s\, \eta) \big) \right|_{s=0} .
-\end{aligned}
-$$
-
-These are the derivatives [](#chapter07-eq-gradient) with respect to the
-first and the second argument. Each is a vector in $\mathbb{R}^d$, expressed
-in the body frame of the configuration that moves. On $\mathbb{R}^n$, they
-are the derivatives of Chapter 2.
-
-The principle then yields the position-momentum form of Chapter 2 without
-any change ([](#fig-group-step)):
-
-(chapter09-eq-step)=
-$$
-\begin{aligned}
-p_k &= -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \\
-p_{k+1} &= D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
-\end{aligned}
+\frac{dE}{dt}
+ = \left( \dot{p} - \frac{\partial L}{\partial q} \right) \cdot v
+ = \big( \mathrm{ad}_v^\top\, p + f \big) \cdot v
+ = p \cdot \mathrm{ad}_v\, v + f \cdot v = f \cdot v .
 $$
 
-Each interior configuration appears in two terms of the sum, so the
-coefficient of $\eta_k$ is $D_2 L_d(q_{k-1}, q_k) + D_1 L_d(q_k, q_{k+1})$
-plus the two forces, exactly as in [](#chapter02-eq-del). Defining $p_k$ as
-the momentum in the body frame at $q_k$ splits this equation in two. The
-simulator solves the first line, $d$ equations in $d$ unknowns, for the
-configuration $q_{k+1}$, then evaluates the second. Newton's method updates
-the unknown by a product, $q_{k+1} \leftarrow q_{k+1} \exp(e)$ with
-$e \in \mathbb{R}^d$, in the same way as an optimizer for factor graphs
-updates a pose.
+Differentiating $E = p \cdot v - L$ produces the first expression, because
+the terms with $\dot{v}$ cancel as in Chapter 1. The last step uses
+$\mathrm{ad}_v\, v = v\, v - v\, v = 0$. The energy of the top stays
+constant to $10^{-10}$ J over 2 s, although gravity changes its momentum all
+the time.
 
-:::{figure} figures/GroupStep.svg
-:label: fig-group-step
-:alt: Three configurations joined by two curved segments. Each segment is the product of a configuration with the image of a velocity. At the middle configuration, one arrow marks the momentum that arrives and another the momentum that leaves.
+Without forces, the body momentum stays on a surface fixed by its initial
+value:
 
-The step equates the momentum that arrives at $q_k$ with the momentum that
-leaves it, both in the body frame at $q_k$.
-:::
-
-The principle applies to any discrete Lagrangian on the group. Marsden,
-Pekarsky and Shkoller [\[1\]](#ch09-marsden1999) derived it first for
-discrete Lagrangians that depend on $q_k^{-1} q_{k+1}$ alone. To build one
-from a given Lagrangian $L(q, v)$, we need the velocity of a step, which the
-group does not define by subtraction. Section 3 supplies it.
-
-## 3. The velocity of one step
-
-The quadrature rules of Chapter 4 evaluate the Lagrangian on a straight
-line, which a Lie group does not contain. They need the velocity
-$(q_{k+1} - q_k)/h$ and a configuration between $q_k$ and $q_{k+1}$. On a
-group, neither a difference nor an average of configurations is defined. We
-replace the straight line by a curve on the group, which one vector of the
-Lie algebra determines.
-
-A map $\psi$ from the Lie algebra to the group defines the velocity of a
-step:
-
-(chapter09-eq-velocity)=
+(chapter10-eq-orbit)=
 $$
-q_{k+1} = q_k\, \psi(h\, v_k)
-\qquad \Longleftrightarrow \qquad
-v_k = \frac{1}{h}\, \psi^{-1}\big( q_k^{-1} q_{k+1} \big) .
+p(t) = \mathrm{Ad}_{q(t)}^\top\, p^{\mathrm{w}}
+\in \left\{ \mathrm{Ad}_a^\top\, p^{\mathrm{w}} : a \in Q \right\} .
 $$
 
-The map $\psi : \mathfrak{g} \to Q$ is a **retraction**: it is smooth, sends
-zero to the identity, and agrees with $\exp$ to first order. The **discrete
-velocity** $v_k$ is the vector that $\psi$ maps to the step, and the curve
-from $q_k$ to $q_{k+1}$ is $\tau \mapsto q_k\, \psi(\tau\, v_k)$ for
-$0 \le \tau \le h$. For $\psi = \exp$, $v_k$ is the constant body velocity
-that covers the step in time $h$; another retraction approximates it. On
-$\mathbb{R}^n$, the retraction is the identity map and $v_k$ is the difference
-quotient of Chapter 4. Below, we build the discrete Lagrangian from $\psi$,
-compare two retractions, and define the derivative of $\psi$ that Section 4
-needs. Readers who use retractions and right Jacobians in GTSAM can skip to
-Section 4 after reading [](#chapter09-eq-ld).
-
-A quadrature rule evaluates the Lagrangian along the path that $\psi$
-defines:
-
-(chapter09-eq-ld)=
-$$
-L_d(q_k, q_{k+1})
- = h \sum_i b_i\, L\big( q_k\, \psi(c_i\, h\, v_k),\ v_k \big) .
-$$
-
-The nodes $c_i \in [0, 1]$ choose the times and the weights $b_i$ sum to
-one. One node $c = 0$, $1$ or $\tfrac{1}{2}$ gives the two rectangle rules
-and the midpoint rule of Chapter 4. The rest of Part II uses the trapezoidal
-rule, with nodes $0$ and $1$ and weights $\tfrac{1}{2}$, because it evaluates
-the potential only at $q_k$ and $q_{k+1}$.
-
-Two retractions of rotations are in common use, the exponential map and the
-Cayley map:
-
-(chapter09-eq-maps)=
-$$
-\begin{aligned}
-\exp(w) &= I + \frac{\sin \lVert w \rVert}{\lVert w \rVert}\, \hat{w}
- + \frac{1 - \cos \lVert w \rVert}{\lVert w \rVert^2}\, \hat{w}^2, \\
-\mathrm{cay}(w) &= \Big( I - \tfrac{1}{2} \hat{w} \Big)^{-1}
- \Big( I + \tfrac{1}{2} \hat{w} \Big) .
-\end{aligned}
-$$
-
-The exponential map turns by the angle $\lVert w \rVert$ about the axis $w$,
-so $v_k$ is the average angular velocity of the step. The **Cayley map**
-turns about the same axis by $2 \arctan( \lVert w \rVert / 2 )$, which
-differs from $\lVert w \rVert$ by about $\lVert w \rVert^3 / 12$. It contains
-no trigonometric function, and [Chapter 10](chapter10.md) uses this to write
-the step in polynomials. It cannot represent a half turn, whose
-$\lVert w \rVert$ would be infinite.
-
-A change of the velocity displaces the end of the step by the derivative of
-the retraction:
-
-(chapter09-eq-tangent)=
-$$
-\psi(w + \varepsilon)
- = \psi(w)\, \exp\!\big( \mathrm{d}\psi_w\, \varepsilon
- + O(\lVert \varepsilon \rVert^2) \big) .
-$$
-
-The $d \times d$ matrix $\mathrm{d}\psi_w$ is the **tangent matrix** of the
-retraction. For the exponential map of $\mathrm{SO}(3)$, GTSAM calls it the
-right Jacobian. It equals the identity at $w = 0$ and for every $w$ on
-$\mathbb{R}^n$. Iserles, Munthe-Kaas, Nørsett and Zanna
-[\[2\]](#ch09-iserles2000) derive it for general groups, and
-[Appendix B](appendix_b.md) lists it for the two maps in
-[](#chapter09-eq-maps).
-
-A computer can now differentiate the discrete Lagrangian [](#chapter09-eq-ld)
-as it stands. The formulas do not yet show whether the momentum moves by a
-coadjoint action. Section 4 computes the derivatives by hand to find out.
-
-## 4. The discrete Euler-Poincaré equations
-
-Section 1 required that the momentum of a free body move by a coadjoint
-action. A free body has a Lagrangian $L(v)$ without $q$, so every node of
-[](#chapter09-eq-ld) contributes the same value and
-$L_d(q_k, q_{k+1}) = h\, L(v_k)$. We differentiate this function with respect
-to both ends of the step and then add a potential and forces.
-
-One step of a free body moves its momentum by the coadjoint action of the
-inverse increment $\Delta_k^{-1}$:
-
-(chapter09-eq-dep)=
-$$
-p_{k+1} = \mathrm{Ad}_{\Delta_k}^\top\, p_k, \qquad
-p_{k+1} = \mathrm{d}\psi_{h v_k}^{-\top}\, \frac{\partial L}{\partial v}(v_k),
-\qquad \Delta_k = q_k^{-1} q_{k+1} = \psi(h\, v_k) .
-$$
-
-The first equation is the **discrete Euler-Poincaré equation**, the
-counterpart of $\dot{p} = \mathrm{ad}_v^\top\, p$. The second relates the
-momentum to the velocity of the step, as $p = \frac{\partial L}{\partial v}$
-does in continuous time. For a rotation, the first equation reads
-$p_{k+1} = \Delta_k^\top\, p_k$. The increment $\Delta_k$ is a rotation
-matrix, so the length of $p$ cannot change. Below, we derive both equations
-and extend them to a potential and forces. Readers who accept them can skip
-to [](#chapter09-eq-kick).
-
-Moving the end of the step changes its velocity through the tangent matrix.
-Displacing $q_{k+1}$ to $q_{k+1} \exp(\eta)$ turns $\Delta_k$ into
-$\Delta_k \exp(\eta)$. By [](#chapter09-eq-tangent), the velocity changes by
-the $\delta v$ for which $\mathrm{d}\psi_{h v_k}\, h\, \delta v = \eta$. The
-discrete Lagrangian $h\, L(v_k)$ then changes by
-$\frac{\partial L}{\partial v} \cdot \mathrm{d}\psi_{h v_k}^{-1}\, \eta$, and
-collecting $\eta$ gives
-$D_2 L_d = \mathrm{d}\psi_{h v_k}^{-\top} \frac{\partial L}{\partial v}$,
-which is $p_{k+1}$.
-
-Moving the start of the step has the same effect as moving the end by an
-adjoint action. Displacing $q_k$ to $q_k \exp(\eta)$ turns $\Delta_k$ into
-$\exp(-\eta)\, \Delta_k$, which by [](#chapter07-eq-conjugate) equals
-$\Delta_k \exp\!\big( -\mathrm{Ad}_{\Delta_k^{-1}}\, \eta \big)$. Hence
-$D_1 L_d = -\mathrm{Ad}_{\Delta_k^{-1}}^\top\, D_2 L_d$. The first line of
-[](#chapter09-eq-step) reads
-$p_k = \mathrm{Ad}_{\Delta_k^{-1}}^\top\, p_{k+1}$, and inverting the matrix
-gives [](#chapter09-eq-dep). The derivation never used the form of $\psi$, so
-the momentum moves on its orbit for every retraction.
-
-A potential energy under the trapezoidal rule adds half of its impulse at
-each end of the step:
-
-(chapter09-eq-kick)=
-$$
-\begin{aligned}
-p_k^+ &= p_k - \tfrac{h}{2}\, \frac{\partial V}{\partial q}(q_k) + f_d^-, \\
-p_{k+1}^- &= \mathrm{Ad}_{\Delta_k}^\top\, p_k^+, \qquad
-q_{k+1} = q_k\, \Delta_k, \\
-p_{k+1} &= p_{k+1}^- - \tfrac{h}{2}\, \frac{\partial V}{\partial q}(q_{k+1})
- + f_d^+ .
-\end{aligned}
-$$
-
-For $L(q, v) = T(v) - V(q)$, the discrete Lagrangian is
-$h\, T(v_k) - \tfrac{h}{2} \big( V(q_k) + V(q_{k+1}) \big)$, so each end of
-the step contributes one gradient. The first line applies half of the
-impulse at $q_k$, the second moves the body freely for one step, and the
-third applies the other half at $q_{k+1}$. On $\mathbb{R}^n$, this is the
-Störmer-Verlet method [](#chapter04-eq-verlet). The notebook confirms that
-[](#chapter09-eq-kick) and [](#chapter09-eq-step) agree for a heavy top.
-
-The potential does not enter the equation that Newton's method solves. The
-momentum $p_k^+$ determines the velocity through $p_k^+ =
-\mathrm{Ad}_{\Delta_k^{-1}}^\top\, \mathrm{d}\psi_{h v_k}^{-\top}\,
-\frac{\partial T}{\partial
-v}(v_k)$, a system of $d$ equations. For a rotation, $d =
-3$, and for a pose, $d =
-6$. A force that depends on the velocity, such as damping, makes $p_k^+$ depend on the unknown $q_{k+1}$
-and stays in the system. The step has the form that Section 1 asked for.
-Section 5 derives what this form guarantees.
-
-## 5. Conservation laws, symplecticity and accuracy
-
-Section 4 produced a step of the right form, whereas Section 1 judged steps
-by their errors over long runs. We now derive four properties of the step and
-check each one on the free block: exact momentum, bounded energy, second
-order, and a limit on the angle that one step can turn. Readers who only need
-the results can read the displayed equations and the table.
-
-Every step conserves the momentum of a free body in the world exactly:
-
-(chapter09-eq-momentum)=
-$$
-\mathrm{Ad}_{q_{k+1}^{-1}}^\top\, p_{k+1}
- = \mathrm{Ad}_{q_{k+1}^{-1}}^\top\, \mathrm{Ad}_{\Delta_k}^\top\, p_k
- = \mathrm{Ad}_{\Delta_k q_{k+1}^{-1}}^\top\, p_k
- = \mathrm{Ad}_{q_k^{-1}}^\top\, p_k .
-$$
-
-The middle step uses $\mathrm{Ad}_a\, \mathrm{Ad}_b = \mathrm{Ad}_{ab}$ and
-the last uses $\Delta_k = q_k^{-1} q_{k+1}$. With a potential and forces, the
-world momentum changes in each step by the two impulses of
-[](#chapter09-eq-kick) and by nothing else, which is the discrete form of the
-balance [](#chapter08-eq-balance). When the potential keeps a symmetry, the
-discrete Noether theorem [](#chapter02-eq-noether) conserves the matching
-component. The vertical momentum of a heavy top stays constant to
-$10^{-10}$ of its value over 20,000 steps.
-
-The step without forces is symplectic because its momenta are derivatives of
-one scalar function. Near a configuration $\bar{q}$, the coordinates $x$ with
-$q = \bar{q} \exp(x)$ describe the group by vectors in $\mathbb{R}^d$. In
-such coordinates, $L_d$ is a function of two vectors, and the proof of
-[](#chapter02-eq-symplectic) applies without change, because it uses only the
-symmetry of second derivatives. The momentum that belongs to $x$ is
-$\mathrm{d}\exp_x^\top\, p$, **NOT** the body momentum $p$ itself. Backward
-error analysis then bounds the energy error, as in Chapter 2.
-
-The energy error of the free block stays bounded for both retractions:
-
-| Retraction | $h$ | First half of the run | Second half of the run |
-|---|---|---|---|
-| Exponential map | 0.02 s | $7.7 \times 10^{-4}$ | $7.7 \times 10^{-4}$ |
-| Cayley map | 0.02 s | $2.2 \times 10^{-3}$ | $2.2 \times 10^{-3}$ |
-
-The table lists the largest relative energy error over 50,000 steps. Halving
-the time step to 0.01 s divides both errors by four, to $1.9 \times 10^{-4}$
-and $5.7 \times 10^{-4}$. The error of the world momentum stays below
-$10^{-9}$ in all runs, which is the accumulated round-off of the Newton
-solves.
-
-A retraction with $\psi(-w) = \psi(w)^{-1}$ gives a method of order two.
-Exchanging the ends of a step replaces $\Delta_k$ by its inverse and $h$ by
-$-h$, which leaves $v_k = \psi^{-1}(\Delta_k)/h$ unchanged. The trapezoidal
-rule treats the two ends equally, so $L_d$ is symmetric in the sense of
-[](#chapter04-eq-symmetric), and its order is even. Both maps in
-[](#chapter09-eq-maps) have this property. The measured orders of the
-orientation error are 2.00 for both.
-
-The angle that a body turns in one step limits the time step. Rotations by
-more than a half turn cannot be told apart from smaller rotations in the
-other direction, so $\psi^{-1}$ exists only near the identity. In the
-notebook, Newton's method converges for both maps when the block turns by
-0.5 rad per step. At 10 rad/s, this allows a time step of 0.05 s.
-[Chapter 12](chapter12.md) measures where convergence fails.
-
-A group, a Lagrangian, a retraction and a quadrature rule now define a
-simulator. Known methods for rigid bodies differ only in these four choices,
-which [Chapter 10](chapter10.md) names.
+This set of all images of one momentum is its **coadjoint orbit**
+[\[4\]](#ch09-marsden1999). For rotations, it is the sphere of
+[](#fig-momentum-sphere). For poses, two functions are constant on it: the
+length of the linear momentum $\lVert p_\nu \rVert$ and the product
+$p_\omega \cdot p_\nu$. An integrator that moves $p$ off its orbit has
+changed the momentum of a free body. A time step on a Lie group should
+therefore move $p$ by a coadjoint action. Adding an increment that is
+evaluated at the old velocity does not do this. [Chapter 10](chapter10.md)
+measures the damage that such increments cause and derives a step that avoids
+it.
 
 ## 6. Summary
 
 Three things carry forward from this chapter.
 
-- The discrete Lagrange-d'Alembert principle on a Lie group gives the
-  position-momentum form [](#chapter09-eq-step) of Chapter 2, with
-  derivatives taken along the group ([](#chapter09-eq-derivatives)).
-- A retraction $\psi$ defines the velocity of a step by
-  $q_{k+1} = q_k\, \psi(h\, v_k)$ ([](#chapter09-eq-velocity)), and with it a
-  discrete Lagrangian ([](#chapter09-eq-ld)).
-- The step moves the momentum of a free body by
-  $p_{k+1} = \mathrm{Ad}_{\Delta_k}^\top\, p_k$ ([](#chapter09-eq-dep)), so it
-  conserves the world momentum exactly, and it is symplectic and of order
-  two.
+- The Lagrange-d'Alembert principle on a Lie group
+  ([](#chapter10-eq-principle)) is equivalent to the Euler-Poincaré equations
+  $\dot{q} = q\, v$ and
+  $\dot{p} = \mathrm{ad}_v^\top\, p + \frac{\partial L}{\partial q} + f$
+  ([](#chapter10-eq-euler-poincare)).
+- The new term comes from the variation of the body velocity,
+  $\delta v = \dot{\eta} + \mathrm{ad}_v\, \eta$ ([](#chapter10-eq-delta-v)),
+  and it does no work.
+- The world momentum $\mathrm{Ad}_{q^{-1}}^\top\, p$ changes only by forces,
+  the energy changes at the rate $f \cdot v$ ([](#chapter10-eq-balance)),
+  and the momentum of a free body moves on its coadjoint orbit
+  ([](#chapter10-eq-orbit)).
 
-**Where this leads.** In [Chapter 10](chapter10.md), choices of the group, the
-Lagrangian and the retraction reproduce Euler's equations, the Cayley step
-and the Moser-Veselov integrator. In [Chapter 11](chapter11.md), the group
-and the retraction become protocols, and one function computes the step for
-all of them. Kobilarov, Crane and Desbrun [\[3\]](#ch09-kobilarov2009) use
-this family of integrators to animate and control vehicles.
+**Where this leads.** In [Chapter 10](chapter10.md), replacing the action by a
+sum over products $q_k\, \Delta_k$ gives a time step with the same balances.
+In [Chapter 11](chapter11.md), choosing the group and the Lagrangian turns
+[](#chapter10-eq-euler-poincare) into Euler's equations, the Newton-Euler
+equations and the equations of the heavy top. In Part III, joints add
+constraint forces to the term $f$.
 
-(chapter09-references)=
+(chapter10-references)=
 ## 7. References
 
+(ch09-ashbaugh1991)=
+\[1\] M. S. Ashbaugh, C. C. Chicone, and R. H. Cushman,
+[The twisting tennis racket](https://doi.org/10.1007/BF01049489),
+*Journal of Dynamics and Differential Equations*, 3(1):67-85, 1991. The
+rotation of a free body about its middle axis, explained from Euler's
+equations.
+
+(ch09-poincare1901)=
+\[2\] H. Poincaré, "Sur une forme nouvelle des équations de la mécanique",
+*Comptes Rendus de l'Académie des Sciences*, 132:369-371, 1901. The
+equations of motion in terms of a Lie algebra. C.-M. Marle gives
+[a modern account](https://doi.org/10.7546/jgsp-29-2013-1-38), *Journal of
+Geometry and Symmetry in Physics*, 29:1-38, 2013.
+
+(ch09-holm1998)=
+\[3\] D. D. Holm, J. E. Marsden, and T. S. Ratiu,
+[The Euler-Poincaré equations and semidirect products with applications to
+continuum theories](https://doi.org/10.1006/aima.1998.1721), *Advances in
+Mathematics*, 137(1):1-81, 1998. Reduction of systems whose symmetry is broken
+by vectors that the motion carries along, with the heavy top as an example.
+
 (ch09-marsden1999)=
-\[1\] J. E. Marsden, S. Pekarsky, and S. Shkoller,
-[Discrete Euler-Poincaré and Lie-Poisson
-equations](https://doi.org/10.1088/0951-7715/12/6/314), *Nonlinearity*,
-12(6):1647-1662, 1999. Discrete reduction for Lagrangians that are invariant
-under the group.
-
-(ch09-iserles2000)=
-\[2\] A. Iserles, H. Z. Munthe-Kaas, S. P. Nørsett, and A. Zanna,
-[Lie-group methods](https://doi.org/10.1017/S0962492900002154),
-*Acta Numerica*, 9:215-365, 2000. Integrators that stay on a Lie group, with
-the exponential and Cayley maps and their derivatives.
-
-(ch09-kobilarov2009)=
-\[3\] M. Kobilarov, K. Crane, and M. Desbrun,
-[Lie group integrators for animation and control of
-vehicles](https://doi.org/10.1145/1516522.1516527), *ACM Transactions on
-Graphics*, 28(2):16, 2009. Variational integrators with retractions for bodies
-with forces, internal joints and rolling constraints.
+\[4\] J. E. Marsden and T. S. Ratiu,
+[*Introduction to Mechanics and Symmetry*](https://doi.org/10.1007/978-0-387-21792-5),
+2nd ed., Springer, 1999. Euler-Poincaré reduction, coadjoint orbits and the
+rigid body.
 
 ---
 
-Previous: [Chapter 8: The Euler-Poincaré equations](chapter08.md).
-Next: [Chapter 10: Rigid-body equations and integrators as special cases](chapter10.md).
+Previous: [Chapter 8: Velocity and momentum on a Lie group](chapter08.md).
+Next: [Chapter 10: Variational integrators on a Lie group](chapter10.md).

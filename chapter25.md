@@ -2,384 +2,455 @@
 numbering:
   enumerator: 25.%s
 ---
-# Chapter 25: Turning a cube in the hand
+# Chapter 25: Many simulations at once
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A controller has to turn a cube onto another face with four fingertips. The
-cube is 60 mm wide and lies on a palm, and the motion may take half a second.
-Each finger can push a face, slide along it or leave it. Nobody tells the
-controller which finger has to push at which moment. A method that follows the
-derivative of its cost finds no way to improve, because a finger that does not
-touch the cube has no effect on it.
+A controller that plans by simulation compares hundreds of futures before
+every decision. With 256 futures of 32 time steps and 25 decisions per second,
+it needs 200,000 steps per second. The generic step of Chapter 23 takes about
+0.2 ms for a cube between four fingertips. One core would compute for 45
+seconds to plan a single second of motion.
 
-In this chapter, we use the batched step of [Chapter 24](chapter24.md) as the
-model of a controller that plans by simulation. The controller simulates 256
-variations of its plan, keeps a weighted average of them, and repeats this 25
-times per second. We then degrade the model on purpose to find out which
-errors a planner tolerates. We assume Chapters 19, 20 and 24. Every number
-comes from the companion notebook
-[chapter25_examples.ipynb](chapter25_examples.ipynb). The notebook asserts all
-of them except the computing times, which depend on the machine. Readers who
-only want to know which model a planner needs can skip to Section 4.
+In this chapter, we restructure the time step of [Chapter 23](chapter23.md)
+for thousands of simulations that run side by side. We store rotations as unit
+quaternions, write the free step in closed form, and fix the number of
+contacts and of solver iterations. The new step computes the same motion as
+the old one, and a test confirms it. We assume Chapters 10, 21 and 22. The
+companion notebook [chapter25_examples.ipynb](chapter25_examples.ipynb)
+measures every number of this chapter on a laptop with ten cores. Readers who
+only want to use the batch can read Sections 1 and 6 and continue with
+[Chapter 26](chapter26.md).
 
-## 1. Systems and parameters
+## 1. From one simulation to a batch
 
-The task needs a hand, a planner and a second simulator that plays the real
-hand. A planner that is tested on its own model looks better than it is,
-because every error of the model occurs in the test as well. We therefore move
-the fingers in a second simulation with a step of 2 ms and an accurate solver.
-The planner sees only the state of this simulation, once every 40 ms.
+A batch is fast only if every simulation executes the same instructions. A
+graphics processor, and the vector unit of a core, apply one instruction to
+many numbers at once. If one simulation needs another iteration, all others
+wait for it. If one simulation has more contacts than another, their arrays no
+longer form one block of memory. We want a step whose sequence of operations
+does not depend on the data.
 
-The scene is that of Chapter 24:
+The code of Parts I to IV has prepared this. Its arrays have fixed shapes, its
+loops have fixed lengths, and its functions have no side effects. The function
+`jax.vmap` therefore turns a step for one state into a step for many states
+without a change of the code. What remains is to remove work that a batch
+repeats millions of times.
 
-| Part | Parameters |
-|---|---|
-| Cube | 0.2 kg, 60 mm, at rest on the palm |
-| Fingertips | four balls of 50 g with a radius of 10 mm |
-| Servos | $k = 300$ N/m, $d = 4$ N s/m |
-| Friction | $\mu = 0.5$ at all contacts |
-| Contact law | spring and damper with $k = 10^5$ N/m, $d = 10^3$ N s/m and $d_t = 10^5$ N s/m |
-| Planner | $h = 10$ ms, 20 sweeps of Gauss-Seidel, the 8 closest contacts, $\tau = 0.02$ |
-| Simulated hand | $h = 2$ ms, Newton's method with 20 iterations |
+Five parts of the simulator need a form that suits a batch:
 
-The controller commands the targets of the four servos, 12 numbers at every
-instant. A servo pulls the centre of its fingertip to the target like a
-spring. The surface of the cube stops this centre at a distance of 10 mm, the
-radius of the ball. A target on the surface therefore presses the fingertip
-against the face with 3 N. The controller sets positions and forces with the
-same numbers.
+| Part | Parts II to IV | Batch | Section |
+|---|---|---|---|
+| Rotation | matrix with nine numbers | unit quaternion with four | 2 |
+| Free step | Newton's method on automatic derivatives | closed form | 3 |
+| Contacts | all pairs that could touch | the $m$ closest | 4 |
+| Solver | enough iterations for every case | a fixed budget and a returned residual | 5 |
+| Parameters | the same in every simulation | one set for each simulation | 7 |
 
-Two tasks test the controller, a turn about the vertical and a tip over an
-edge. In the first, the cube turns by 90 degrees on the palm. In the second,
-it rolls by 90 degrees onto a neighbouring face. Each run lasts 2 s and is
-repeated with five sequences of random numbers.
+The running example is the scene of the next chapter. A cube of 0.2 kg with
+sides of 60 mm lies on a palm, and four spherical fingertips of 50 g surround
+it. A **servo**, a spring with a damper, pulls each fingertip to a target
+position. The scene has five bodies and 12 possible contacts, eight between
+the corners of the cube and the palm and four with the fingertips.
 
-## 2. Planning by simulation
+We begin with the state, which every other part of the simulator reads.
 
-The controller has to find finger motions through contacts that open, close
-and slide. The cost of a plan does not change when a finger in the air moves a
-little, and it changes abruptly when the finger reaches the cube. A derivative
-says nothing about a contact that has not happened yet. We want a method that
-needs only the cost of a plan, because a batch supplies hundreds of costs at
-once.
+## 2. Rotations as unit quaternions
 
-Each update averages random plans, weighted by their simulated cost:
+A product of many rotation matrices loses its orthogonality. Each
+multiplication adds a rounding error, and nothing removes it. After 100,000
+steps, the entries of $R^\top R - I$ have grown to $5 \times 10^{-14}$ in
+64-bit numbers, which is harmless, and to $3 \times 10^{-5}$ in the 32-bit
+numbers that graphics processors prefer. We want a representation that is
+smaller and that one cheap operation repairs.
 
-(chapter25-eq-plan)=
+A **unit quaternion** describes a rotation by four numbers:
+
+(chapter26-eq-quaternion)=
 $$
-U \leftarrow \sum_{i=1}^{N} w_i\, U_i, \qquad
-w_i = \frac{e^{-J(U_i) / \tau}}{\sum_j e^{-J(U_j) / \tau}}, \qquad
-U_i = U + \varepsilon_i .
+a = \begin{bmatrix} a_0 \\ a_v \end{bmatrix}
+= \begin{bmatrix} \cos \tfrac{\theta}{2} \\ \sin \tfrac{\theta}{2}\; n \end{bmatrix},
+\qquad
+R(a) = (a_0^2 - a_v \cdot a_v)\, I + 2\, a_v a_v^\top + 2\, a_0\, \hat{a}_v .
 $$
 
-Here $U$ is the plan. It contains the targets of the fingertips at five
-instants within the next 0.32 s, and the targets between them are
-interpolated. The random changes $\varepsilon_i$ have a standard deviation of
-12 mm, and $J(U_i)$ is the cost of a simulation with the plan $U_i$. The
-temperature $\tau$ decides how strongly the average prefers cheap plans.
-Below, we define the cost, write the update in code and turn it into a
-controller. Readers who know model predictive path integral control can skip
-to Section 3.
+Here $\theta$ is the angle and $n$ the unit axis of the rotation. The vector
+has length one, and $a$ and $-a$ describe the same rotation. Below, we give
+the product, the inverse and the Cayley map. Readers who know quaternions from
+a robotics library can skip to Section 3 after the formula of the Cayley map.
 
-The update contains a random search as a limit. For $\tau \to 0$, only the
-best plan keeps its weight, and the method becomes the predictive sampling of
-Howell and coauthors [\[1\]](#ch25-howell2022). For $\tau \to \infty$, all
-plans have the same weight, and the average moves nowhere. Between the limits
-lies **model predictive path integral control**, for which Williams and
-coauthors derive the exponential weights from stochastic optimal control
-[\[2\]](#ch25-williams2018).
+Two rotations are composed with 16 multiplications:
 
-The cost measures how far the cube is from its goal along the simulated
-future:
+$$
+a\, b = \begin{bmatrix} a_0 b_0 - a_v \cdot b_v \\
+a_0\, b_v + b_0\, a_v + a_v \times b_v \end{bmatrix},
+\qquad
+a^{-1} = \begin{bmatrix} a_0 \\ -a_v \end{bmatrix} .
+$$
 
-(chapter25-eq-cost)=
+The product satisfies $R(a b) = R(a) R(b)$, and rounding errors change only
+the length of $a$ and its direction by a negligible angle. A division by
+$\lVert a \rVert$ after every step restores the length. Solà derives these
+formulas and discusses the conventions in use [\[1\]](#ch25-sola2017).
+
+The Cayley map of a quaternion is one division:
+
+(chapter26-eq-cayley)=
+$$
+\mathrm{cay}(w) = \frac{1}{\sqrt{1 + \tfrac{1}{4} \lVert w \rVert^2}}
+\begin{bmatrix} 1 \\ \tfrac{1}{2} w \end{bmatrix},
+\qquad
+\mathrm{cay}^{-1}(a) = \frac{2\, a_v}{a_0} .
+$$
+
+It is the map of Section 6 of [Chapter 11](chapter11.md) and needs no
+trigonometric function. The proof is in the dropdown.
+
+:::{dropdown} Proof that both forms of the Cayley map agree
+The matrix $\mathrm{cay}(w) = (I - \tfrac{1}{2} \hat{w})^{-1} (I +
+\tfrac{1}{2}
+\hat{w})$ commutes with $\hat{w}$ and keeps $w$ fixed, so it is a rotation about $w$. In the plane perpendicular to $w$, the matrix $\hat{w}$ acts as the multiplication by $i
+\lVert w \rVert$ in the complex plane. The rotation is therefore the
+multiplication by
+
+$$
+\frac{1 + \tfrac{i}{2} \lVert w \rVert}{1 - \tfrac{i}{2} \lVert w \rVert},
+$$
+
+whose angle is $\theta = 2 \arctan(\lVert w \rVert / 2)$. Hence
+$\tan(\theta / 2) = \lVert w \rVert / 2$. The quaternion with
+$a_v / a_0 = \tan(\theta / 2)\, n = w / 2$ and length one is
+[](#chapter26-eq-cayley).
+:::
+
+The class `UnitQuaternion` satisfies the protocol `LieGroup` of [Chapter
+11](chapter12.md). It implements `compose`, `inverse`, `exp`, `log` and `Ad`
+with the formulas of this section, and `QuaternionCayley` satisfies
+`Retraction`. The generic step of Part II therefore runs on quaternions
+without a change. In the notebook, 20 steps on `SO3` and on `UnitQuaternion`
+lead to the same rotation up to $10^{-15}$.
+
+The state of a body now consists of 13 numbers. They are the quaternion, the
+position, the angular momentum in the body frame and the linear momentum. The
+next question is how to advance them with as little work as possible.
+
+## 3. The step in closed form
+
+The generic step spends its time on derivatives that are known in advance. It
+differentiates the discrete Lagrangian twice to obtain a Jacobian of size
+$30 \times 30$ for the five bodies, and it repeats this in every Newton
+iteration. For bodies without joints, the bodies do not interact during the
+free step, and Chapter 11 has already differentiated the Lagrangian by hand.
+We want to use these results.
+
+For one body, the step consists of explicit formulas and one cubic equation:
+
+(chapter26-eq-step)=
 $$
 \begin{aligned}
-J &= \frac{1}{T} \int_0^T c(t)\, dt + c(T), \\
-c &= \lVert \log(R_g^\top R) \rVert^2 + 400\, \lVert x - x_g \rVert^2
- + 200 \sum_{i=1}^{4} \max\big( 0,\; \lVert x_i - x \rVert - r_0 \big)^2 .
+\nu &= \frac{P_k + \tfrac{h}{2} F(x_k)}{m + \tfrac{h}{2} d}, \\
+\pi_k &= \mathcal{I} \omega + \tfrac{h}{2}\, \omega \times \mathcal{I} \omega
+ + \tfrac{h^2}{4} (\omega \cdot \mathcal{I} \omega)\, \omega, \\
+x_{k+1} &= x_k + h\, \nu, \qquad
+a_{k+1} = a_k\, \mathrm{cay}(h\, \omega), \\
+P_{k+1} &= m\, \nu + \tfrac{h}{2} \big( F(x_{k+1}) - d\, \nu \big), \qquad
+\pi_{k+1} = \pi_k - h\, \omega \times \mathcal{I} \omega .
 \end{aligned}
 $$
 
-Here $R$ and $x$ are the orientation and the position of the cube, $R_g$ and
-$x_g$ are those of the goal, and $x_i$ is the centre of fingertip $i$. The
-logarithm (Section 2 of [Appendix B](appendix_b.md)) gives the remaining
-rotation vector, and the length of this vector is the remaining angle. With
-the factor 400 m⁻², an offset of 50 mm costs as much as an angle of one
-radian. The last term keeps the fingertips within $r_0 = 50$ mm of the centre
-of the cube. No term rewards a contact.
+Here $\pi$ is the angular momentum in the body frame and $P$ the linear
+momentum. The force $F(x) = k\, (x^* - x) - m g\, e_z$ contains the spring of
+the servo with the target $x^*$ and the weight, and $d$ is the damping of the
+servo. Below, we explain where the formulas come from, derive the response to
+an impulse and assemble the step with contact. Readers who only use the step
+can skip to the listing.
 
-The code of the update is short:
+The lines for the rotation are the Cayley step [](#chapter12-eq-cayley). The
+lines for the translation are the Störmer-Verlet step of Chapter 5, in which
+the damping acts on the velocity of the step. The cubic equation for $\omega$
+is solved by three Newton iterations on a $3 \times 3$ matrix. A fingertip
+that a mechanism keeps from turning gets a large moment of inertia, so the
+same formulas serve every body.
 
-```python
-def improve(plan, state, goal, key):
-    noise = sigma * jax.random.normal(key, (samples, *plan.shape))
-    plans = within_reach(plan + noise.at[0].set(0.0))
-    costs = jax.vmap(cost, in_axes=(0, None, None))(plans, state, goal)
-    costs = jnp.where(jnp.isfinite(costs), costs, jnp.inf)
-    return jnp.einsum("n,nkfi->kfi", jax.nn.softmax(-costs / tau), plans)
-```
+The contact problem needs the change of the velocity per unit impulse. For the
+translation, it is $1 / (m + \tfrac{h}{2} d)$. For the rotation, it follows
+from the derivative of the cubic equation:
 
-The function `cost` runs `batch_step` for 32 steps and adds up $c$. The first
-plan has no noise, so the current plan always takes part in the average. The
-function `within_reach` keeps the targets inside a box around the cube.
+(chapter26-eq-response)=
+$$
+\begin{aligned}
+\Delta \omega &= S^{-1} \Delta \pi, \\
+S &= \mathcal{I} + \tfrac{h}{4} \big( \hat{\omega} \mathcal{I} - \mathcal{I} \hat{\omega} \big)
+ + \tfrac{h^2}{4} \big( (\omega \cdot \mathcal{I} \omega) I + \omega (\mathcal{I} \omega)^\top + (\mathcal{I} \omega)\, \omega^\top \big) .
+\end{aligned}
+$$
 
-The controller repeats the update after every short interval. Every 40 ms, it
-reads the state of the hand, improves the plan once, and sends the first 40 ms
-of the plan to the servos. It then shifts the rest of the plan forward in time
-and starts the next update from there. The new state corrects the errors of
-the model, and an unfinished plan improves while the hand moves. This scheme
-is called **model predictive control**.
+This matrix is the symmetric part of the derivative, as Section 6 of Chapter
+22 requires. The code inverts it by Cramer's rule, which uses three cross
+products. A general routine for linear systems would treat the small matrices
+of a batch one by one. It takes more than ten times as long in the notebook.
 
-One update fits into the interval on a laptop. It simulates 256 futures of 32
-steps, which are 8,192 time steps. One more line in the notebook distributes
-the futures over the cores, and eight idle cores need about 30 ms for them.
+:::{dropdown} Derivation of the response
+Let $\pi(\omega)$ denote the right-hand side of the cubic equation. A change
+$\Delta \omega$ changes it by
 
-A good average needs good samples. The samples are random, and an experiment
-has to show whether 256 of them suffice for a motion with many contacts.
+$$
+\Delta \pi = \Big( \mathcal{I} + \tfrac{h}{2} \big( \hat{\omega} \mathcal{I} - \widehat{\mathcal{I} \omega} \big)
+ + \tfrac{h^2}{4} \big( (\omega \cdot \mathcal{I} \omega) I + 2\, \omega (\mathcal{I} \omega)^\top \big) \Big) \Delta \omega .
+$$
 
-## 3. Two reorientations
-
-A random change of the 60 numbers of a plan is rarely a coordinated motion.
-The controller improves its plan 25 times per second, however, and each update
-starts from the result of the last one. We want to know whether these small
-improvements add up to a turn of 90 degrees, and what the fingers do.
-
-The fingers turn the cube by 90 degrees about the vertical in half a second
-([](#fig-cube-turns)). In the five runs, the angle to the goal falls below 0.2
-rad after 0.23 to 0.43 s. After 2 s, it lies between 0.01 and 0.05 rad, and
-the centre of the cube is within 3 mm of its goal.
-
-:::{figure} figures/CubeTurns.svg
-:label: fig-cube-turns
-:alt: Two rows of four pictures of a cube with a red and a yellow face and four fingertips. In the first row, the cube turns about the vertical by 90 degrees within 0.3 seconds, and the red face moves from the left to the right. In the second row, the cube tips over its front edge within 0.4 seconds, and the yellow face moves from the top to the front. Next to each row, five curves show the angle to the goal, which falls from 1.57 radians to nearly zero within half a second.
-
-Four fingertips turn a cube about the vertical (top) and tip it onto its next
-face (bottom); fingertips with a thick outline press on the cube.
+The symmetric part of $\widehat{\mathcal{I} \omega}$ is zero, and that of
+$\hat{\omega} \mathcal{I}$ is
+$\tfrac{1}{2} (\hat{\omega} \mathcal{I} - \mathcal{I} \hat{\omega})$. The
+symmetric part of $2\, \omega (\mathcal{I} \omega)^\top$ is
+$\omega (\mathcal{I} \omega)^\top + (\mathcal{I} \omega)\, \omega^\top$. Their
+sum is $S$.
 :::
 
-Tipping the cube needs more than the push of one finger. A finger that pushes
-horizontally at the height $z$ tips the cube if its force exceeds
-$m g s / (2 z)$, where $s$ is the side of the cube. The cube slides if the
-force exceeds $\mu m g$. For $\mu = 0.5$, the push would have to act at the
-upper edge, $z = s$, and even there the cube is as ready to slide as to tip. A
-second finger has to hold the lower edge, or friction has to lift one side.
+The function `batch_step` combines these formulas with the geometry, the law
+and the solver of Chapter 23:
 
-The controller finds such a combination without being told about it. In all
-five runs, the finger in front stays 15 to 25 mm above the palm and blocks the
-lower part of the cube, while the finger behind pushes at a height of 60 to 75
-mm. The two fingers at the sides squeeze the cube with up to 5 N and lift it.
-The palm carries two thirds of the weight at most, and for a quarter of the
-time or more, the cube does not touch it. The centre rises by 18 mm or more,
-whereas rolling over an edge needs 12 mm. The angle falls below 0.2 rad after
-0.29 to 0.36 s, and it ends between 0.01 and 0.03 rad.
+```python
+def batch_step(bodies, geometry, law, solver, s, target, h, iterations=3):
+    omega, nu = step_velocity(bodies, s, target, h, iterations)
+    v = jnp.concatenate([omega, nu], axis=1).reshape(-1)
+    response = body_response(bodies, omega, h)
+    contacts = geometry((jax.vmap(rotation)(s.quat), s.x))
+    G, b = law.terms(contacts, h)
+    problem = ContactProblem(response, v, contacts.J, G, b, contacts.mu,
+                             law.beta, law.cone)
+    lam = solver(problem)
+    kick = (problem.rows.T @ lam.reshape(-1)).reshape(-1, 6)
+    s = State(s.quat, s.x, s.spin + kick[:, :3], s.push + kick[:, 3:])
+    omega, nu = step_velocity(bodies, s, target, h, iterations)
+    ...
+```
 
-The planner found these motions with a model that differs from the simulated
-hand in its step and in its solver. This raises the question of how much the
-model may differ.
+The listing leaves out the field `approach` of the contacts, which only a law
+with restitution reads, and the last lines, which update the state by
+[](#chapter26-eq-step). The structure is that of `contact_step`: a free
+velocity, a contact problem, and a final velocity with the impulses added to
+the momentum. The geometry, the contact law and the solver are the same
+objects as before.
 
-## 4. The model that a planner needs
+The closed form equals the generic step to rounding error. In ten random
+states of the scene, positions, momenta and impulses of the two
+implementations differ by less than $10^{-12}$. This test matters more than
+the speed, because it transfers every property that Parts I to IV proved for
+the generic step. For a batch of 80 simulations, the time per step falls from
+220 to 22 microseconds on one core.
 
-A planner discards every simulation after one decision and corrects its plan
-with the next measurement. Errors of the model therefore do not accumulate as
-they do in a long simulation. A cheaper model would leave time for more
-samples or for a longer future. We want to know which simplifications cost
-nothing.
+Most of the remaining time goes into the contact problem, whose size depends
+on the number of contacts.
 
-We change one property of the model at a time and repeat all ten runs:
+## 4. A fixed number of contacts
 
-| Model of the planner | Turn: solved, time | Tip: solved, time | Time per update |
-|---|---|---|---|
-| Reference | 5 of 5, 0.27 s | 5 of 5, 0.35 s | 30 ms |
-| 5 sweeps instead of 20 | 5 of 5, 0.29 s | 5 of 5, 0.32 s | 23 ms |
-| Exact Coulomb friction | 5 of 5, 0.32 s | 5 of 5, 0.40 s | 33 ms |
-| Step of 20 ms | 5 of 5, 0.42 s | 5 of 5, 0.34 s | 18 ms |
-| Step of 40 ms | 1 of 5 | 0 of 5 | 10 ms |
-| Friction 0.3 instead of 0.5 | 5 of 5, 0.37 s | 5 of 5, 0.39 s | as the reference |
-| Friction 0.8 instead of 0.5 | 5 of 5, 0.32 s | 5 of 5, 0.34 s | as the reference |
-| Mass 0.4 kg instead of 0.2 kg | 5 of 5, 0.30 s | 5 of 5, 0.31 s | as the reference |
+The number of touching points changes during a simulation, whereas the shape
+of an array must not. A cube on a palm touches it with four corners, with two
+when it tips over an edge, and with none in the air. A list of the current
+contacts would have a different length in every simulation. We want arrays of
+one size that represent all cases.
 
-A run counts as solved if the angle to the goal is below 0.2 rad at the end,
-and the time is the median over the runs until this happens for the first
-time. The parameters of the simulated hand stay the same in all rows. The time
-per update varies by about 20 percent between runs of the same work.
+A contact that does not touch needs no special treatment. The offset
+$b = \phi(q_k) / h$ of Chapter 20 is large for a corner far above the floor,
+the relative velocity stays positive, and the contact law returns the impulse
+zero. A geometry can therefore return every pair that could ever touch. The
+impulses select the active contacts themselves ([](#fig-contact-slots)).
 
-The planner tolerates an inaccurate solver. With 5 sweeps, the residual of the
-contact problem is ten times as large as with 20 sweeps, and all runs still
-succeed. A velocity error of 16 mm/s displaces a contact by at most 5 mm
-within the 0.32 s of a plan, less than the random changes of the targets.
-Exact Coulomb friction gives no better plans than the soft contacts, because a
-creep of a few micrometres is invisible in a third of a second.
+:::{figure} figures/ContactSlots.svg
+:label: fig-contact-slots
+:alt: Three scenes with a cube, a palm and four fingertips, and a row of twelve cells below each scene. The first eight cells belong to the corners of the cube and the last four to the fingertips. When the cube rests on the palm, four corner cells are filled. When it tips over an edge, two corner cells and three finger cells are filled. When the fingers hold it in the air, only the four finger cells are filled.
 
-The servos limit the step before the contacts do. The Störmer-Verlet step of a
-spring is stable only for $h < 2 / \omega$, as in [](#chapter17-eq-limit). A
-fingertip has $\omega = \sqrt{k / m} = 77$ rad/s, so the limit is 26 ms. With
-20 ms, all runs succeed, and an update takes 60 percent of the time. With 40
-ms, the fingertips of the model oscillate with a growing amplitude. Every
-changed plan then has a large cost, the average keeps the old plan, and nine
-of the ten runs fail.
+Every simulation of a batch has the same contact slots, and the slots of
+points that do not touch carry a zero impulse.
+:::
 
-Wrong parameters cost time and do not prevent the motion. With a friction
-coefficient of 0.3 in the model, the turn takes 1.4 times as long. A friction
-of 0.8 or twice the mass makes no clear difference. The next measurement
-corrects the prediction after 40 ms, before the errors grow.
+Contacts that cannot touch still cost time. The matrix $W$ grows with the
+square of the number of contacts, and at most four of the eight corners of a
+cube touch the palm at the same time. The class `Closest` wraps another
+geometry and keeps the $m$ contacts with the smallest gaps:
 
-The palm makes both tasks forgiving. A cube that slips on the palm costs some
-time and stays in the hand. A cube that four fingers hold in the air falls if
-the friction is overestimated, and no later measurement brings it back. For
-such a task, the plan has to succeed for a range of parameters, as in Section
-7 of Chapter 24.
+```python
+@model
+class Closest:
+    """The m contacts of a geometry that have the smallest gaps."""
+    geometry: ContactGeometry
+    m: int = static()
 
-All models so far solved the contact problem of Chapter 19. A last
-simplification drops the problem itself.
+    def __call__(self, q):
+        contacts = self.geometry(q)
+        _, keep = jax.lax.top_k(-contacts.gap, self.m)
+        return jax.tree.map(lambda leaf: leaf[keep], contacts)
+```
 
-## 5. Explicit contact forces
+Eight of the 12 contacts suffice for the scene. A step then takes 11 instead
+of 22 microseconds. The paths of the bodies differ by less than $10^{-7}$ m in
+80 simulations of half a second.
 
-Many simulators compute the contact forces from the state at the start of a
-step. They solve no contact problem, so a step costs less. The solver of
-Chapter 24 takes about half of the time of a step, which makes the idea
-attractive. We want to know what such a simulator pays for it, in the terms of
-Chapter 19.
+The capacity $m$ has to cover the largest number of points that touch at once.
+A contact that is left out does not exist for the solver, and the bodies pass
+through each other there. For a scene with many bodies, a test should count
+the gaps below zero among the contacts that were dropped.
 
-An explicit contact force leaves the matrix $W$ out of the contact problem:
+The contact problem now has a fixed size. The time to solve it depends on the
+number of iterations.
 
-(chapter25-eq-explicit)=
-$$
-\lambda_i = P_K\big( -\Gamma_i^{-1} (J_i v_{k-1} + b_i) \big),
-\qquad \text{stable only if} \quad \Gamma \succeq \tfrac{1}{2} W .
-$$
+## 5. A fixed number of iterations
 
-Here $v_{k-1}$ is the velocity of the previous step, $\Gamma$ is the
-compliance of the contact, and $P_K$ is the projection onto the friction cone.
-Below, we explain the bound and translate it into the creep of a grasp.
-Readers who only want the numbers can skip to the next formula.
+A convergence test would make every simulation wait for the slowest one. In a
+batch of 1,000 contact problems, one difficult problem occurs almost always,
+so the batch would always run for the largest number of iterations. We want to
+choose the number in advance and to know what it costs in accuracy.
 
-The bound follows from one sliding contact. A damper with the coefficient
-$d_t$ changes the tangential velocity in one step from $u$ to
-$(1 - h W_t d_t)\, u$, where $W_t$ is the change of the velocity per unit
-impulse. If $h W_t d_t > 2$, the velocity changes its sign and grows. The
-damper then adds energy until the friction force jumps between the two sides
-of the cone in every step. The implicit step of Chapter 19 divides by
-$1 + h W_t d_t$ instead and is stable for every $d_t$. With
-$\Gamma_t = 1 / (h d_t)$, the condition $h W_t d_t \leq 2$ is the bound in
-[](#chapter25-eq-explicit).
+Each sweep of Gauss-Seidel buys accuracy at a constant price:
 
-The bound on the damping is a lower bound on the creep of a grasp:
+| Sweeps | Time per step | Median residual | Largest residual | Drift of a held cube in 10 s |
+|---|---|---|---|---|
+| 5 | 6 µs | 16 mm/s | 60 mm/s | 0.44 mm |
+| 10 | 8 µs | 5.4 mm/s | 30 mm/s | 0.49 mm |
+| 20 | 11 µs | 1.4 mm/s | 11 mm/s | 0.003 mm |
+| 40 | 17 µs | 0.35 mm/s | 5 mm/s | 0.0003 mm |
+| 100 | 34 µs | 0.05 mm/s | 2 mm/s | 0.0002 mm |
 
-(chapter25-eq-creep)=
-$$
-d_t \leq \frac{2}{h\, W_t}
-\qquad \Longrightarrow \qquad
-\lVert w_t \rVert = \frac{f_t}{d_t} \geq \frac{h}{2}\, W_t\, f_t .
-$$
+The last column shows the effect of the error on a task. The fingers hold the
+cube for 10 s with constant targets, and the cube should not move. With 5 or
+10 sweeps it creeps by half a millimetre, and with 20 sweeps it stays in
+place.
 
-For a fingertip at the centre of a face, $W_t = 1/0.05 + 1/0.2 + 7.5 = 32.5$
-kg⁻¹, where the last term is the rotation of the cube. Several contacts on one
-body act together, and the largest eigenvalue of $W$ then takes the place of
-$W_t$. For the four fingers, it is 50 kg⁻¹ and belongs to a rotation of the
-cube about the vertical.
+A solver that stops early must still return moderate impulses. The iterates of
+Gauss-Seidel lie in the friction cone after every sweep, and a truncated run
+is only inaccurate. Newton's method of Chapter 22 behaves differently. After 8
+iterations, it has solved half of the steps to rounding error, but some steps
+end with a residual of many metres per second, because the impulse is the
+residual velocity divided by a small compliance. One such step ends a
+simulation. Newton's method therefore needs its full budget of 20 iterations,
+which costs about 30 times as much as 20 sweeps.
 
-A grasp with a step of 1 ms sinks at 12 mm/s or faster. The bound allows at
-most $d_t = 40$ N s/m, and four fingers that hold the cube in the air carry
-$f_t = m g / 4 = 0.49$ N each. In the notebook, the grasp is stable for this
-value, and the cube sinks at 12 mm/s, as $f_t / d_t$ predicts. At this speed,
-the fingers reach the upper edge of the cube after 2.4 s. With $d_t = 50$
-N s/m, the friction force of a finger jumps by up to 2.7 N from one step to
-the next.
+Every step returns its residual. The caller can then discard a simulation
+whose residual exceeds a limit, and a long run can report its largest
+residual. A batch without this number hides its failures, because nobody looks
+at 1,000 animations.
 
-The damping of Section 1 needs a step of 0.4 microseconds. The implicit
-step reaches $d_t = 10^5$ N s/m with $h = 10$ ms, so the explicit method takes
-25,000 times as many steps. No saving within a step can compensate this
-factor.
+## 6. Batches, devices and precision
 
-Explicit forces can still serve a planner with a short horizon. Within 0.32 s
-and at 1 ms per step, the cube creeps by 4 mm, which the next measurement
-corrects. The price is ten times as many steps as in Section 1. A simulator
-that has to hold a grasp for a minute has no such option.
+All pieces now have fixed shapes and fixed lengths. We want to run them on all
+cores of a processor and to know how many simulations are worth starting at
+once.
 
-## 6. Failure modes and trade-offs
+One line turns a rollout into a batch:
 
-The controller solved both tasks with one set of parameters. We now look at
-the parameters that decide between success and failure, and at the parts of a
-real hand that the test leaves out.
+```python
+rollouts = jax.jit(jax.vmap(partial(
+    batch_rollout, bodies, geometry, law, solver, state, h=0.01)))
+states, impulses, residuals = rollouts(targets)   # targets: (B, steps, n, 3)
+```
 
-The size of the random changes matters more than their number. With a standard
-deviation of 6 mm instead of 12 mm, the two tasks take 0.55 and 0.59 s instead
-of 0.27 and 0.35 s, because the fingers explore in smaller moves. With 24 mm,
-most samples disturb the cube, and one of the ten runs fails. The number of
-samples has a weaker effect. With 64 samples, all runs succeed after 0.45 and
-0.42 s. With 1,024 samples, they take 0.22 and 0.28 s, and an update takes
-about five times as long.
+The function maps over the first axis of `targets`, so all simulations start
+from the same state and follow different targets. The argument `in_axes` of
+`jax.vmap` selects other arrays, for example one start state for each
+simulation. A second function, `jax.device_put` with a sharding, distributes
+the batch over several devices. These can be the cores of a processor or
+several graphics processors.
 
-The planner stops short of its goal. After the first second, the angle to the
-goal has a median of 0.02 rad and reaches 0.09 rad in one run. An error of
-0.02 rad moves the edge of a face by 0.6 mm, far less than the random changes
-of 12 mm. Most changes make the plan worse, and the average hardly moves. A
-noise that shrinks to 3 mm near the goal does not remove the error. The hand
-becomes quiet, but it no longer finds the regrasp that would correct the cube.
+The throughput saturates at about 64 simulations per core
+([](#fig-throughput)):
 
-A longer horizon does not help by itself. With 0.48 s and seven instants, a
-plan has 84 numbers instead of 60, and the same 256 samples cover them less
-densely. The two tasks then take 0.34 and 0.50 s. The number of samples has to
-grow with the horizon.
+:::{figure} figures/Throughput.svg
+:label: fig-throughput
+:alt: Two curves of time steps per second against the number of simulations in the batch, from 1 to 4096 on a logarithmic axis. The curve of one device rises from about 60,000 to about 90,000 and stays flat. The curve of eight devices crosses the dashed goal of 200,000 at 64 simulations, reaches about 320,000 at 512 and falls to about 230,000 at 4096.
 
-A failed simulation must not enter the average. One state that is not a number
-makes the sum in [](#chapter25-eq-plan) useless, and the servos would receive
-it as a target. The code gives such a plan an infinite cost and hence the
-weight zero. A plan whose residual exceeds a limit deserves the same
-treatment, because its cost is the cost of a wrong simulation.
+A batch on eight cores exceeds the 200,000 steps per second that the
+controller needs.
+:::
 
-The test leaves out the joints, the sensors and the delays of a real hand. The
-fingertips move freely, whereas those of a hand are bound to its links, which
-Part III describes. The planner knows the pose of the cube exactly. The
-simulated hand waits while the planner computes, whereas a real hand moves on
-for 30 ms. Andrychowicz and coauthors turned a cube in a real hand with a
-policy that they had trained in simulations with random parameters
-[\[3\]](#ch25-andrychowicz2020). Section 7 of Chapter 24 prepares the batch
-for this kind of training.
+On the laptop of the notebook, one device reaches about 90,000 steps per
+second and eight devices reach about 300,000. The goal of 200,000 steps per
+second is met. The rate falls again for 4,096 simulations, and a larger set
+runs faster as several batches of 512, one after the other. A
+graphics processor runs the same code. Its larger number of cores rewards
+batches of thousands of simulations, and simulators that were designed for it
+report hundreds of thousands to millions of steps per second
+[\[2\]](#ch25-makoviychuk2021), [\[3\]](#ch25-freeman2021). We have not
+measured the code of this book on one.
 
-## 7. Summary
+Numbers with 32 bits suffice for rollouts of a few seconds. After 10 s, the
+positions of the held cube differ by less than $10^{-6}$ m between 32-bit and
+64-bit numbers, which is less than the error of 20 sweeps. Tests of energy and
+momentum over many steps need 64 bits, because their errors are smaller than
+the rounding error of a 32-bit number. For this reason, the companion code
+enables 64 bits by default.
+
+So far, all simulations of a batch had the same bodies.
+
+## 7. Different parameters in every simulation
+
+A controller does not know the mass and the friction of the object in its
+hand. A plan that works for one friction coefficient can drop the cube for
+another. We want to try a plan on many plausible objects at once.
+
+A batch can vary every number that is a leaf of a class. The mass is a leaf of
+`DrivenBodies`, and the friction coefficient is a leaf of `BoxOnFloor` and
+`SpheresOnBox`. The function `jax.vmap` maps over them as it maps over states.
+In the notebook, four fingers squeeze 200 cubes with random masses and
+friction coefficients and lift them by 30 mm. Friction can carry the weight if
+$4 \mu N \geq m g$ for the normal force $N$ of each finger. The 185 cubes that
+satisfy this condition rise with the fingers, and the other 15 stay on the
+palm.
+
+Training on random parameters is called **domain randomization**. Peng and
+coauthors trained a controller on simulations with random masses, friction
+coefficients and delays, and it worked on the real robot without further
+training [\[4\]](#ch25-peng2018). A controller that plans can use the same
+idea and average the cost of a plan over several objects.
+
+The same batch serves as an environment for reinforcement learning. Such an
+environment is a function from a state and an action to a new state and a
+reward. Here the action is the vector of targets, `batch_step` returns the new
+state, and the reward is a function of it. A simulation that has ended is
+reset by `jnp.where` between its state and a start state, so the batch never
+changes its shape. The learning algorithm is a separate subject, and the
+simulator does not depend on it.
+
+## 8. Summary
 
 Three things carry forward from this chapter.
 
-- A planner that averages random plans by [](#chapter25-eq-plan) needs only
-  their simulated costs. It finds contact sequences that nobody specified.
-- Replanning corrects errors of the solver and of the parameters after one
-  interval. The step of the model must stay below the stability limit of the
-  servos.
-- An explicit contact force leaves out $W$. Its step then bounds the creep of
-  a grasp from below by [](#chapter25-eq-creep), whereas the implicit step of
-  Part IV has no such bound.
+- A batch needs a step whose operations do not depend on the data: a fixed
+  number of contacts, a fixed number of iterations and no search for
+  convergence.
+- With unit quaternions and the Cayley map [](#chapter26-eq-cayley), the free
+  step has the closed form [](#chapter26-eq-step). It equals the generic step
+  to rounding error.
+- A fixed budget trades accuracy for time. Every step returns its residual, so
+  the caller knows the price.
 
-**Where this leads.** The simulator of Parts I to V is complete. Part VI
-relaxes three of its assumptions: steps of order two, constraints on
-configurations, and impacts at the nodes of the trajectory. In [Chapter
-26](chapter26.md), we begin with the order.
+**Where this leads.** The batch now simulates hundreds of futures within a few
+hundredths of a second. In [Chapter 26](chapter26.md), a controller uses it to
+turn a cube in a hand.
 
-(chapter25-references)=
-## 8. References
+(chapter26-references)=
+## 9. References
 
-(ch25-howell2022)=
-\[1\] T. Howell, N. Gileadi, S. Tunyasuvunakool, K. Zakka, T. Erez, and Y. Tassa, [Predictive sampling: Real-time behaviour synthesis with MuJoCo](https://arxiv.org/abs/2212.00541), arXiv:2212.00541, 2022. Planning by random search in a simulator, with tasks for hands and legged robots.
+(ch25-sola2017)=
+\[1\] J. Solà, [Quaternion kinematics for the error-state Kalman filter](https://arxiv.org/abs/1711.02508), arXiv:1711.02508, 2017. Formulas and conventions for unit quaternions as rotations.
 
-(ch25-williams2018)=
-\[2\] G. Williams, P. Drews, B. Goldfain, J. M. Rehg, and E. A. Theodorou,
-[Information-theoretic model predictive control: Theory and applications to
-autonomous driving](https://doi.org/10.1109/TRO.2018.2865891), *IEEE
-Transactions on Robotics*, 34(6):1603-1622, 2018. Derivation of the
-exponential weights.
+(ch25-makoviychuk2021)=
+\[2\] V. Makoviychuk et al., [Isaac Gym: High performance GPU-based physics simulation for robot learning](https://arxiv.org/abs/2108.10470), arXiv:2108.10470, 2021. Thousands of simulations of robots on one graphics processor.
 
-(ch25-andrychowicz2020)=
-\[3\] M. Andrychowicz et al., [Learning dexterous in-hand
-manipulation](https://doi.org/10.1177/0278364919887447), *International
-Journal of Robotics Research*, 39(1):3-20, 2020. A real hand turns a cube with
-a policy that was trained in simulation.
+(ch25-freeman2021)=
+\[3\] C. D. Freeman, E. Frey, A. Raichuk, S. Girgin, I. Mordatch, and O. Bachem, [Brax: A differentiable physics engine for large scale rigid body simulation](https://arxiv.org/abs/2106.13281), arXiv:2106.13281, 2021. A simulator written in JAX, with measured throughput on accelerators.
+
+(ch25-peng2018)=
+\[4\] X. B. Peng, M. Andrychowicz, W. Zaremba, and P. Abbeel, [Sim-to-real
+transfer of robotic control with dynamics
+randomization](https://doi.org/10.1109/ICRA.2018.8460528), *IEEE International
+Conference on Robotics and Automation (ICRA)*, 3803-3810, 2018. Random
+physical parameters during training.
 
 ---
 
-Previous: [Chapter 24: Many simulations at once](chapter24.md).
-Next: [Chapter 26: Integrators of higher order](chapter26.md).
+Previous: [Chapter 24: A falling block, a rocking block and a two-finger grasp](chapter24.md).
+Next: [Chapter 26: Turning a cube in the hand](chapter26.md).

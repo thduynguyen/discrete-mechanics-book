@@ -30,19 +30,17 @@ project:
         - file: chapter02.md
         - file: chapter03.md
         - file: chapter04.md
-          children:
-            - file: chapter04_examples.ipynb
         - file: chapter05.md
           children:
             - file: chapter05_examples.ipynb
         - file: chapter06.md
           children:
             - file: chapter06_examples.ipynb
-    - title: "Part II: Symmetry and Lie groups"
-      children:
         - file: chapter07.md
           children:
             - file: chapter07_examples.ipynb
+    - title: "Part II: Symmetry and Lie groups"
+      children:
         - file: chapter08.md
           children:
             - file: chapter08_examples.ipynb
@@ -58,11 +56,11 @@ project:
         - file: chapter12.md
           children:
             - file: chapter12_examples.ipynb
-    - title: "Part III: Constraints"
-      children:
         - file: chapter13.md
           children:
             - file: chapter13_examples.ipynb
+    - title: "Part III: Constraints"
+      children:
         - file: chapter14.md
           children:
             - file: chapter14_examples.ipynb
@@ -75,11 +73,11 @@ project:
         - file: chapter17.md
           children:
             - file: chapter17_examples.ipynb
-    - title: "Part IV: Contact"
-      children:
         - file: chapter18.md
           children:
             - file: chapter18_examples.ipynb
+    - title: "Part IV: Contact"
+      children:
         - file: chapter19.md
           children:
             - file: chapter19_examples.ipynb
@@ -95,25 +93,28 @@ project:
         - file: chapter23.md
           children:
             - file: chapter23_examples.ipynb
-    - title: "Part V: Batched simulation"
-      children:
         - file: chapter24.md
           children:
             - file: chapter24_examples.ipynb
+    - title: "Part V: Batched simulation"
+      children:
         - file: chapter25.md
           children:
             - file: chapter25_examples.ipynb
-    - title: "Part VI: Extensions"
-      children:
         - file: chapter26.md
           children:
             - file: chapter26_examples.ipynb
+    - title: "Part VI: Extensions"
+      children:
         - file: chapter27.md
           children:
             - file: chapter27_examples.ipynb
         - file: chapter28.md
           children:
             - file: chapter28_examples.ipynb
+        - file: chapter29.md
+          children:
+            - file: chapter29_examples.ipynb
     - title: Appendices
       children:
         - file: appendix_a.md

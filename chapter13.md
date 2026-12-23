@@ -2,543 +2,270 @@
 numbering:
   enumerator: 13.%s
 ---
-# Chapter 13: Constraints and Lagrange multipliers
+# Chapter 13: A tumbling block and a body with thrust
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-The rod of a simulated pendulum grows from 1 m to 1.68 m in 20 s. At every
-step of $h = 0.01$ s, the simulator computes the tension that holds the mass
-at a constant distance from the pivot, adds it to gravity, and advances the
-velocity and the position. The tension is correct at each instant. The
-update, however, never compares the position with the length of the rod, so
-each small error of the length stays and the next one adds to it. A robot arm
-that is simulated in this way comes apart at its joints.
+[Chapter 10](chapter10.md) promises that two errors of the simulator never
+grow, however long it runs. Training a controller by reinforcement learning
+takes millions of simulated steps, so the promise matters most at times that
+a short test does not reach. The longest runs of Chapter 10 lasted 50,000
+steps and had no exact solution to compare with. They also contained no
+applied force, whereas every robot has motors.
 
-In this chapter, we make the constraint an equation of the time step and its
-impulse an unknown. We first measure how constraints on the acceleration and
-on the velocity drift. We then add constraint forces to the
-Lagrange-d'Alembert principle on a Lie group, discretize the principle, and
-study the linear system that determines the impulses. The resulting step keeps
-the rod at its length to 15 digits over 100,000 steps, and it keeps the
-momentum and energy behaviour of the previous parts. We assume [Chapter
-2](chapter02.md) and [Chapter 9](chapter09.md). Readers who know Lagrange
-multipliers and variational integrators with constraints can proceed to
-[Chapter 14](chapter14.md), which lists the special cases.
+In this chapter, we run the code of [Chapter 12](chapter12.md) on two
+bodies, a free block and a block with a thruster. Five integrators advance
+the free block for up to 100,000 steps, and an exact formula for the time
+between two flips measures their accuracy. The block with a thruster tests
+the forces and compares the two groups of [Chapter 11](chapter11.md). We assume
+Chapters 9 to 11. Every number comes from the companion notebook
+[chapter13_examples.ipynb](chapter13_examples.ipynb), which asserts it.
+Readers who only want the limits of the method can skip to Section 5.
 
-## 1. Constraints on the acceleration and on the velocity
+## 1. Systems and parameters
 
-Part I described a mechanism by independent coordinates, in which no
-constraint force appears. Such coordinates are not always at hand. The joint
-angles of a linkage that closes a loop depend on each other, and a block that
-a hand grasps has no joint angle at all. A simulator that must handle these
-systems stores the pose of every body and treats every joint as an equation.
-Below, we compute the force of a joint from Newton's law, as many simulators
-do, and measure how far the joint drifts. Readers who know this drift can skip
-to Section 2.
+A fair comparison needs one body, one initial state and one set of error
+measures for all integrators. We fix them here.
 
-A joint is an equation between the configurations of the bodies that it
-connects:
+Both systems use the same block, once free and once with a thruster:
 
-(chapter13-eq-constraint)=
-$$
-\phi(q) = 0, \qquad \phi : Q \to \mathbb{R}^m .
-$$
+| System | Group | Parameters |
+|---|---|---|
+| Free block | $\mathrm{SO}(3)$ | 1.2 kg, sides 0.3, 0.2 and 0.1 m, $\mathcal{I} = \mathrm{diag}(0.005, 0.010, 0.013)$ kg m², initial spin $(0.1, 10, 0.1)$ rad/s |
+| Block with a thruster | $\mathrm{SE}(3)$ and $\mathrm{SO}(3) \times \mathbb{R}^3$ | the same block, $g = 9.81$ m/s², thrust 17.7 N along the body $z$ axis, torque 0.02 N m about the body $y$ axis, starting at rest |
 
-An equation that contains the configuration but no velocity is a
-**holonomic constraint**, and the function $\phi$ has one component for each
-of its $m$ scalar equations. A rod of length $\ell$ from the origin to a mass
-at $x$ has $\phi(x) = \lVert x \rVert - \ell$, with $m = 1$. A hinge between
-two rigid bodies has $m = 5$.
+The free block spins about its middle axis and turns over every 2.6 s, as in
+[Chapter 9](chapter09.md).
 
-The force that maintains the constraint is a combination of the rows of its
-Jacobian matrix $J = D\phi$:
+Five integrators advance the free block, three variational ones and two
+common alternatives. The variational steps are those of the exponential map,
+the Cayley map and Moser and Veselov, all computed by `group_step`. The
+alternatives are the Runge-Kutta method of order four on the entries of $R$
+and the semi-implicit Euler method [](#chapter11-eq-semi-implicit). Three
+errors measure each run: the relative error of the energy, the relative error
+of the angular momentum in the world, and the distance
+$\lVert R^\top R - I \rVert$ from the group.
 
-(chapter13-eq-force)=
-$$
-f^c = J(q)^\top \lambda, \qquad \lambda \in \mathbb{R}^m .
-$$
+## 2. Energy and momentum over 100,000 steps
 
-The unknown coefficients $\lambda$ are the **Lagrange multipliers**, one for
-each scalar equation. For the rod, $J = x^\top / \lVert x \rVert$, so $f^c$
-points along the rod and $-\lambda$ is the tension $\tau$ of
-[](#chapter01-eq-pendulum-newton). Section 2 shows that an ideal joint admits
-no other direction.
+Chapter 10 bounded the energy error by backward error analysis, which makes no
+statement about its size on a given system. We measure it on the free block
+with $h = 0.02$ s for 2,000 s of simulated time, or about 780 flips. An error
+that is bounded has the same maximum in both halves of the run.
 
-Differentiating the constraint twice in time yields an equation for the
-multipliers:
+The variational integrators keep all three errors bounded, whereas the other
+two let them grow ([](#fig-block-energy-error)):
 
-(chapter13-eq-acceleration)=
-$$
-0 = \ddot{\phi} = J \dot{v} + \dot{J} v
-\quad \Longrightarrow \quad
-J M^{-1} J^\top\, \lambda = - J M^{-1} f - \dot{J} v .
-$$
+| Integrator | Energy error, first half | Energy error, second half | Momentum error | $\lVert R^\top R - I \rVert$ |
+|---|---|---|---|---|
+| Exponential map | $7.7 \times 10^{-4}$ | $7.7 \times 10^{-4}$ | below $10^{-9}$ | below $10^{-11}$ |
+| Cayley map | $2.2 \times 10^{-3}$ | $2.2 \times 10^{-3}$ | below $10^{-9}$ | below $10^{-11}$ |
+| Moser-Veselov | below $10^{-11}$ | below $10^{-11}$ | below $10^{-9}$ | below $10^{-11}$ |
+| Runge-Kutta, order 4 | $1.1 \times 10^{-4}$ | $2.1 \times 10^{-4}$ | $2.1 \times 10^{-4}$ | 0.14 |
+| Semi-implicit Euler | energy $17.9\, E_0$ after 1,000 steps | not finite | – | – |
 
-Here $M$ is the mass matrix, $v = \dot{q}$, and $f$ contains the known
-forces. The implication substitutes Newton's law
-$M \dot{v} = f + J^\top \lambda$. A simulator solves this linear system for
-$\lambda$, adds the force to the others, and integrates.
+The variational errors below $10^{-9}$ are the accumulated round-off of
+100,000 Newton solves. Newton's method leaves $R$ on the group to the same
+precision, because each update multiplies it by a rotation matrix.
 
-The differentiated constraint admits rods of every length. The equation
-$\ddot{\phi} = 0$ is satisfied by $\phi(t) = a + b\, t$ for any numbers $a$
-and $b$, so nothing removes an error of the position, and an error of the
-velocity makes the position error grow linearly. An integrator commits both
-errors at every step, and the rod grows by 0.68 m in 20 s
-([](#fig-rod-length)). A more accurate integrator only delays the outcome:
-with the Runge-Kutta method of order four, the rod has shrunk to 0.92 m after
-1,000 s. For a single rod, replacing $\lVert x \rVert$ by $\ell$ in the
-formula for the tension happens to pull the mass back. A general mechanism
-offers no such substitution.
+:::{figure} figures/BlockEnergyError.svg
+:label: fig-block-energy-error
+:alt: Three curves of the largest energy error so far against time from 1 to 2,000 seconds, on logarithmic axes. The curves of the two variational integrators become flat after the first flip at about 0.0022 and 0.00077. The curve of the Runge-Kutta method starts below them and rises as a straight line to 0.0002.
 
-:::{figure} figures/RodLength.svg
-:label: fig-rod-length
-:alt: Left: the path of a pendulum mass over 20 seconds moves outward from an arc of radius 1 metre, swing after swing. Right: the rod length against time rises from 1 to 1.68 metres for the constraint on the acceleration and stays at 1 metre for the constraint on the configuration.
-
-A constraint on the acceleration lets the rod grow at every swing, whereas a
-constraint on the configuration fixes its length.
+The largest energy error of the variational integrators is reached at the
+first flip and never exceeded, whereas that of the Runge-Kutta method grows
+in proportion to the time.
 :::
 
-Feedback terms bound the drift without removing it:
+The Runge-Kutta method has a smaller energy error than the two retractions
+here and is still the wrong choice for a long run. Its error doubles from the
+first half to the second, and nothing stops it. Its rotation matrix is worse:
+after 100,000 steps, $R^\top R$ differs from the identity by 0.14, so the
+simulated block is visibly deformed. Bodies in a contact simulation would then
+collide with a shape that no longer exists.
 
-| Constraint of one step, $h = 0.01$ s | Largest error of the rod length in 20 s |
-|---|---|
-| Acceleration: $\ddot{\phi} = 0$ | 0.68 m, growing |
-| Acceleration with feedback: $\ddot{\phi} + 2 \alpha \dot{\phi} + \alpha^2 \phi = 0$, $\alpha = 20$/s | 0.005 m |
-| Velocity: $J v_{k+1} = 0$ | 0.32 m, growing |
-| Velocity with feedback: $J v_{k+1} = -0.2\, \phi / h$ | 0.0022 m |
-| Configuration: $\phi(q_{k+1}) = 0$ | below $10^{-14}$ m |
+The semi-implicit Euler method fails within the first minute. After 1,000
+steps, or 20 s, its energy is 17.9 times the initial one, and before 2,000
+steps it overflows. The same method with $h = 0.01$ s reached 2.64 times the
+initial energy in Chapter 10, so halving the step delays the failure without
+preventing it.
 
-The second row is Baumgarte's stabilization [\[1\]](#ch13-baumgarte1972), and
-many physics engines use the fourth. In both, the rod settles at a length
-error for which the feedback balances the errors of the integrator. The rate
-$\alpha$ is a parameter without physical meaning, and it cannot be raised at
-will: with $\alpha = 5$/s, the error is 0.019 m, and with $\alpha = 100$/s,
-the simulation diverges. The companion notebook
-[chapter13_examples.ipynb](chapter13_examples.ipynb) asserts these numbers.
+## 3. The time between two flips
 
-Only the last row contains the constraint itself. A step that satisfies it
-needs an impulse whose size is known only when the new configuration is
-known, so the impulse becomes an unknown of the step. Chapters 2 and 9 derive
-a step from a variational principle. Section 2 therefore adds the constraint
-force to the principle.
+Section 2 measured conserved quantities, which an integrator can keep while
+it runs at the wrong speed. A test of the motion itself needs an exact
+solution. The free block has one, and it predicts the instants at which the
+block turns over.
 
-## 2. The Lagrange-d'Alembert principle with constraints
+The exact motion of a free rigid body is given by elliptic functions, from
+which the time between two flips follows:
 
-Section 1 took the direction $J^\top$ of the constraint force for granted and
-inserted the force into Newton's law. The steps of this book come from the
-Lagrange-d'Alembert principle of [Chapter 8](chapter08.md), which so far
-contains the applied forces only. We want to add constraints to it in a way
-that holds for every joint and every configuration space.
-
-A motion with ideal constraints satisfies the principle with one more force
-and one more equation:
-
-(chapter13-eq-principle)=
+(chapter14-eq-period)=
 $$
-\delta \int_0^T L(q, v)\, dt
- + \int_0^T \big( f + J(q)^\top \lambda \big) \cdot \eta \; dt = 0,
-\qquad \phi(q(t)) = 0 .
+T_{\mathrm{flip}} = \frac{2\, K(k)}{a}, \qquad
+K(k) = \int_0^{\pi/2} \frac{d\varphi}{\sqrt{1 - k^2 \sin^2 \varphi}} .
 $$
 
-The first equation holds for all variations $\eta = q^{-1} \delta q$ that
-vanish at the two ends. The configuration $q$ is an element of a Lie group
-$Q$ of dimension $d$, such as the poses of several bodies, $v$ is its body
-velocity, and $\lambda(t) \in \mathbb{R}^m$ is unknown. Below, we define $J$
-on a group, derive the form of the constraint force from the condition that
-an ideal joint does no work, and state the equations of motion. Readers who
-have used Lagrange multipliers in mechanics can skip to Section 3.
+Here $K$ is the complete elliptic integral of the first kind, and the rate
+$a$ and the modulus $k$ depend on the moments of inertia, the energy and the
+momentum [\[1\]](#ch13-landau1976). For the block and its initial spin,
+$T_{\mathrm{flip}} = 2.5551$ s. The integral grows without limit as $k$
+approaches one, which happens when the initial spin approaches the pure
+rotation about the middle axis: the closer the start, the longer the wait.
 
-On a group, the Jacobian of the constraint is taken along the group:
+The three variational integrators flip the block at slightly different rates:
 
-(chapter13-eq-jacobian)=
-$$
-J(q)\, \eta = \left. \frac{d}{ds} \phi\big( q \exp(s\, \eta) \big) \right|_{s=0} .
-$$
+| Integrator | Error of $T_{\mathrm{flip}}$ at $h = 0.02$ s | at $h = 0.01$ s |
+|---|---|---|
+| Exponential map | −0.05 ms | −0.01 ms |
+| Cayley map | +54.1 ms | +13.7 ms |
+| Moser-Veselov | −27.8 ms | −6.9 ms |
 
-It is an $m \times d$ matrix, whose rows are derivatives
-[](#chapter07-eq-gradient) of the components of $\phi$. The rows live in
-$\mathfrak{g}^*$, as momenta and forces do. For a ball joint that holds the
-point $a$ of a body at a fixed point $c$ of the world, $\phi = x + R a - c$.
-Displacing the body by $\eta = (\eta_\omega, \eta_\nu)$ on
-$\mathrm{SO}(3) \times \mathbb{R}^3$ moves the point by
-$\eta_\nu - R \hat{a}\, \eta_\omega$, hence $J = [\, -R \hat{a} \;\; I \,]$.
+The errors of the Cayley and Moser-Veselov steps divide by four when the step
+is halved, as the order two predicts. Their signs agree with Section 7 of
+Chapter 11: the Cayley step turns the block too slowly, so the flips come
+late, and the Moser-Veselov step turns it too fast. The Moser-Veselov step,
+which conserves the energy exactly, is 500 times less accurate here than the
+exponential map. We therefore judge an integrator by the motion that the
+task needs and use conserved quantities as a check that it stays correct
+over time.
 
-An ideal constraint force does no work in any displacement that the
-constraint allows:
+## 4. A block with gravity and thrust
 
-(chapter13-eq-ideal)=
-$$
-J(q)\, \eta = 0 \quad \Longrightarrow \quad f^c \cdot \eta = 0 .
-$$
+The free block moves on its coadjoint orbit, whereas a flying robot leaves it
+under gravity and thrust. We attach a thruster to the block and fly it for
+1 s ([](#fig-thrust-flight)). The questions are whether the forces enter with
+the right accuracy and what the choice of the group costs.
 
-This is the definition of an ideal constraint in [Chapter 1](chapter01.md),
-written for displacements in the body frame. A displacement with $J \eta = 0$
-keeps $\phi$ at zero to first order. The pin of a hinge without friction
-satisfies the condition: it resists every relative motion except the rotation
-about its axis, and it exerts no torque about that axis.
+:::{figure} figures/ThrustFlight.svg
+:label: fig-thrust-flight
+:alt: A block drawn at five times along a curved path that rises and bends to the right. A red arrow along the short axis of the block shows the thrust and turns with the block.
 
-The condition leaves $m$ unknown numbers. A vector that is perpendicular to
-the null space of a matrix is a combination of the rows of that matrix, so
-$f^c = J(q)^\top \lambda$ for some $\lambda$. The geometry of the joint fixes
-the $m$ directions, and the motion determines the $m$ sizes. A joint with
-friction violates the condition. Its friction force is then an applied force
-in $f$, or it follows a law of its own, as contact friction does in Part IV.
-
-The equations of motion are those of Chapter 8 with one more force and one
-more equation:
-
-(chapter13-eq-motion)=
-$$
-\dot{p} = \mathrm{ad}_v^\top\, p + \frac{\partial L}{\partial q} + f
- + J(q)^\top \lambda, \qquad
-\dot{q} = q\, v, \qquad \phi(q) = 0 .
-$$
-
-They follow from [](#chapter13-eq-principle) exactly as
-[](#chapter08-eq-euler-poincare) followed from the principle without
-constraints, because $J^\top \lambda$ enters as $f$ does. Together with
-$p = \partial L / \partial v$, they are $3d + m$ equations for
-$(q, v, p, \lambda)$. For one mass on a rod, they reduce to
-[](#chapter01-eq-pendulum-newton).
-
-The third equation contains $\phi$ and no derivative of it. A simulator can
-use this equation only if it knows how strong an impulse makes it hold at the
-end of a step. Section 3 obtains the impulse by discretizing the principle.
-
-## 3. The constrained time step
-
-Section 2 determines the constraint force at every instant, whereas a time
-step needs its effect over an interval. In Chapter 2, the applied force
-became two impulses, one at each end of the step. The constraint force turns
-into impulses in the same way, with one difference: their sizes are unknown.
-
-A constrained step solves its first two lines for the configuration
-$q_{k+1}$ and the impulses $\lambda_k$, then evaluates the third:
-
-(chapter13-eq-step)=
-$$
-\begin{aligned}
-p_k + J(q_k)^\top \lambda_k
- &= -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \\
-0 &= \phi(q_{k+1}), \\
-p_{k+1} &= D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
-\end{aligned}
-$$
-
-These are $d + m$ equations in $d + m$ unknowns. The multipliers $\lambda_k$
-are now impulses, in N s for a rod, and $\lambda_k / h$ is a force. Without
-constraints, the first and the third line are the step [](#chapter09-eq-step)
-of Chapter 9. Below, we derive the step from the discrete principle and
-explain why the impulse acts at $q_k$ although it serves the constraint at
-$q_{k+1}$. Readers who know this derivation can skip to Section 4.
-
-The discrete principle places one impulse at every configuration of the path:
-
-(chapter13-eq-discrete-principle)=
-$$
-\begin{aligned}
-\delta \sum_{k=0}^{N-1} L_d(q_k, q_{k+1})
- + \sum_{k=0}^{N-1} \Big( f_d^- \cdot \eta_k + f_d^+ \cdot \eta_{k+1} \Big)
- + \sum_{k=1}^{N-1} J(q_k)^\top \lambda_k \cdot \eta_k &= 0, \\
-\phi(q_k) &= 0 .
-\end{aligned}
-$$
-
-The integral of the constraint force in [](#chapter13-eq-principle) becomes a
-sum, and the force over the interval around $q_k$ becomes the impulse
-$J(q_k)^\top \lambda_k$. Collecting the terms that contain $\eta_k$ gives
-
-$$
-\begin{aligned}
-&D_2 L_d(q_{k-1}, q_k) + f_d^+(q_{k-1}, q_k) \\
-&\quad + J(q_k)^\top \lambda_k
- + D_1 L_d(q_k, q_{k+1}) + f_d^-(q_k, q_{k+1}) = 0 .
-\end{aligned}
-$$
-
-The first two terms are the momentum $p_k$ with which the previous step ends.
-Splitting the equation at this point yields [](#chapter13-eq-step).
-
-The impulse at $q_k$ steers the step so that it ends on the constraint
-([](#fig-constraint-step)). Without it, the step would end at the
-configuration that $p_k$ and the known forces determine, and this
-configuration violates the constraint. The impulse changes the momentum at
-the start of the step in the directions of $J(q_k)^\top$, and $\lambda_k$ is
-the size for which the end of the step satisfies $\phi(q_{k+1}) = 0$. The
-impulse at $q_{k+1}$ is an unknown of the next step.
-
-:::{figure} figures/ConstraintStep.svg
-:label: fig-constraint-step
-:alt: A green curve marks the allowed configurations. From the point q k on the curve, a dashed grey arrow shows the step without the constraint, which ends above the curve. A red arrow parallel to the normal at q k leads from there back to the curve, to the point q k plus 1.
-
-The impulse acts along the normal at $q_k$, and its size places $q_{k+1}$ on
-the constraint.
+A thrust that is fixed in the axes of the block turns with it and bends the
+path of its centre of mass.
 :::
 
-The impulse divided by $h$ approximates the constraint force. A pendulum of
-1 kg and 1 m, released at rest from 1 rad, has its largest tension at the
-lowest point, $m g\, (3 - 2 \cos 1) = 18.829$ N. The constrained step yields
-18.827 N at $h = 0.02$ s and 18.829 N at $h = 0.01$ s. A user who sizes the
-bearing of a robot joint reads the load from $\lambda_k / h$. The first step
-is an exception. The impulse $\lambda_k$ covers half an interval on each side
-of $t_k$, and $\lambda_0$ covers only the half that follows $t_0$. The load at
-the start is therefore $2 \lambda_0 / h$, which gives 5.30 N for the pendulum
-at release, its weight times $\cos 1$.
+The wrench of the thruster is a class that satisfies the `Force` protocol of
+[Chapter 6](chapter06.md):
 
-The constrained step is the discrete Euler-Lagrange step of the discrete
-Lagrangian restricted to the constraint set:
+```python
+@dm.model
+class BodyWrench:
+    """A torque and a force fixed in the body frame."""
+    turned: bool = dm.static(False)
 
-(chapter13-eq-restricted)=
+    def __call__(self, q, v, u):
+        return jnp.concatenate([u[:3], q[0] @ u[3:] if self.turned
+                                else u[3:]])
+```
+
+The control input $u$ holds the torque and the force in body axes. On
+$\mathrm{SE}(3)$, it is the generalized force itself. On
+$\mathrm{SO}(3) \times \mathbb{R}^3$, the translation is expressed in world
+axes, so the force has to be multiplied by $R$, as in
+[](#chapter12-eq-newton-euler). The class `EndpointForce` applies half of its
+impulse at each end of the step.
+
+The product group is about fifty times more accurate than $\mathrm{SE}(3)$
+at the same order:
+
+| Group | Position error, $h = 0.02$ s | $h = 0.01$ s | $h = 0.005$ s | Order |
+|---|---|---|---|---|
+| $\mathrm{SE}(3)$ | 24.1 mm | 6.2 mm | 1.6 mm | 1.99 |
+| $\mathrm{SO}(3) \times \mathbb{R}^3$ | 0.47 mm | 0.12 mm | 0.03 mm | 2.00 |
+
+The block turns by 1 rad and ends 2.5 m from its start. A reference solution
+with $h = 1/6400$ s defines the errors. On $\mathrm{SE}(3)$, each step moves
+the centre of mass along an arc, which is wrong for a body whose velocity
+does not turn with its axes. The translation also disturbs the rotation: at
+$h = 0.005$ s, the final orientation on $\mathrm{SE}(3)$ is wrong by
+$3.6 \times 10^{-3}$ rad. On the product group, the orientation is exact to
+$10^{-11}$, because a constant torque about a principal axis produces a
+quadratic angle, which the trapezoidal rule reproduces.
+
+The momentum in the world changes by exactly the impulses of thrust and
+gravity:
+
 $$
-\begin{aligned}
-&\delta \sum_{k=0}^{N-1} L_d(q_k, q_{k+1}) + \dots = 0
-\quad \text{for paths and variations in } \mathcal{N}, \\
-&\mathcal{N} = \{\, q \in Q : \phi(q) = 0 \,\} .
-\end{aligned}
-$$
-
-The dots stand for the work of the applied impulses. A variation in
-$\mathcal{N}$ satisfies $J(q_k)\, \eta_k = 0$, so the multiplier term of
-[](#chapter13-eq-discrete-principle) vanishes for it. Conversely, where the
-rank of $J$ does not change, every vector in the null space of $J(q_k)$ is a
-variation in $\mathcal{N}$. A sum that is stationary for these variations
-leaves at each $q_k$ a residual perpendicular to the null space, which some
-$J(q_k)^\top \lambda_k$ cancels. The two formulations therefore have the same
-solutions. [Chapter 15](chapter15.md) uses this fact to remove the
-multipliers, and Section 5 uses it to transfer the results of Chapter 2. A
-simulator must first be able to solve the step, which Section 4 takes up.
-
-## 4. The linear system of the impulses
-
-The step [](#chapter13-eq-step) is a system of nonlinear equations that grows
-with the mechanism. An arm of seven bodies and seven hinges has 42
-unknowns for the poses and 35 for the impulses. We want to know when the
-system has one solution, which part of it determines the impulses, and what
-to do when two joints impose the same equation.
-
-One Newton iteration reduces to a linear system for the impulses alone:
-
-(chapter13-eq-schur)=
-$$
-\big( J_{k+1}\, Z^{-1} J_k^\top \big)\, \Delta\lambda
- = - \phi(q_{k+1}) - J_{k+1} Z^{-1} r, \qquad
-e = Z^{-1} \big( r + J_k^\top \Delta\lambda \big) .
+p_{x,k+1} - p_{x,k}
+ = \tfrac{h}{2} \big( R_k + R_{k+1} \big) f_\nu - h\, m g\, e_3 .
 $$
 
-Here $q_{k+1}$ and $\lambda_k$ are the current iterates, $r$ is the residual
-of the momentum balance, $J_k = J(q_k)$, and $Z$ is minus the derivative of
-$r$ with respect to the new configuration, close to $M / h$. The
-iteration then updates $q_{k+1} \leftarrow q_{k+1} \exp(e)$ and
-$\lambda_k \leftarrow \lambda_k + \Delta\lambda$. Below, we derive the
-system, state when it is solvable, and add a compliance for the cases in
-which it is not. Readers who know Schur complements and constraint
-regularization can skip to Section 5.
+Here $p_x = m \dot{x}$ is the linear momentum in world axes. The two sides
+agree to $10^{-13}$ kg m/s in every step, for any step size. Subtracting the
+first line of [](#chapter11-eq-step) from the second gives this balance,
+because the kinetic terms cancel. A simulated robot therefore cannot gain
+momentum from the integrator.
 
-Linearizing the first two lines of the step gives a system with a block of
-zeros:
+The energy follows the work of the thruster to second order. During the
+flight, the thruster adds 45.94 J. The energy of the block differs from the
+accumulated discrete work by at most 0.0080 J at $h = 0.02$ s and by 0.0020 J
+at $h = 0.01$ s. The mismatch divides by four, as it did for the damped
+pendulum in [Chapter 7](chapter07.md).
 
-(chapter13-eq-saddle)=
-$$
-\begin{gathered}
-\begin{bmatrix} Z & -J_k^\top \\ J_{k+1} & 0 \end{bmatrix}
-\begin{bmatrix} e \\ \Delta\lambda \end{bmatrix}
-= \begin{bmatrix} r \\ -\phi(q_{k+1}) \end{bmatrix}, \\[4pt]
-r = p_k + J_k^\top \lambda_k + D_1 L_d(q_k, q_{k+1}) + f_d^-(q_k, q_{k+1}) .
-\end{gathered}
-$$
+## 5. Failure modes and trade-offs
 
-The matrix $Z$ is minus the derivative of $D_1 L_d + f_d^-$ along
-$q_{k+1} \exp(e)$. Solving the first row for $e$ and substituting the result
-into the second gives [](#chapter13-eq-schur). The matrix
-$J_{k+1} Z^{-1} J_k^\top$ is the Schur complement of $Z$. A factor graph
-solver performs the same elimination when it removes the poses and keeps the
-multipliers.
+The experiments so far used steps in which the block turns by at most 0.2
+rad. We now look for the conditions under which the integrators fail and for
+the tasks in which another method is better.
 
-Up to a factor $h$, the matrix of the impulses is the **Delassus operator**:
+First, the angle that a body turns in one step limits the step size. For the
+block spinning near its long axis, 12 Newton iterations solve the step of the
+exponential map up to 3 rad per step and that of the Cayley map up to 2 rad.
+At 3 rad, the Cayley step has a residual of 4%, and at 4 rad the exponential
+step fails as well. The fixed iteration count does not report the failure,
+so a simulator should check the residual. A body at 100 rad/s with
+$h = 0.01$ s turns by 1 rad per step and is within the limit.
 
-(chapter13-eq-delassus)=
-$$
-W = J M^{-1} J^\top .
-$$
+Second, a method of higher order is more accurate for a while. After 10 s with
+$h = 0.01$ s, the rotation matrix of the Runge-Kutta method differs from the
+exact one by $1.3 \times 10^{-4}$, and that of the exponential map by
+$6.8 \times 10^{-3}$. A planner that simulates one second ahead and then
+discards the result can use either. [Chapter 27](chapter27.md) constructs
+variational integrators of higher order.
 
-It maps impulses at the constraints to the change of velocity that they cause
-along the constraints. For one equation, $1 / W$ is the mass that the
-constraint has to move. For the rod, $W = 1 / m$. The same matrix appeared on
-the left of [](#chapter13-eq-acceleration), and it returns in Part IV, where
-it couples the contacts of a grasp.
+Third, the errors of a variational integrator concentrate in the phase of the
+motion. All three reproduce the shape of the tumbling motion and its flips
+for any length of time, yet the instant of the hundredth flip is wrong by a
+hundred times the error in the table of Section 3. A comparison with a
+recorded motion should therefore use the exponential map or a smaller step.
 
-The impulses are unique exactly when the rows of $J$ are independent. The
-matrix $W$ is symmetric, and
-$\lambda \cdot W \lambda = (J^\top \lambda) \cdot M^{-1} (J^\top \lambda)$ is
-positive unless $J^\top \lambda = 0$. When the rows of $J$ are dependent, some
-nonzero $\lambda$ produces no impulse at all, and adding it to a solution
-gives another solution.
-
-A door on two hinges has dependent constraints. A ball joint at each hinge
-gives six equations, but the door can still turn, so $J$ has rank 5. The
-distance between the two hinges is the same on the rigid door and on the rigid
-frame, and both joints fix it. In the notebook, the smallest eigenvalue of $W$
-is zero to 15 digits. The motion of the door is unique. How the two hinges
-share its weight is not, because equal and opposite forces along the line
-between them cancel on the door.
-
-A small **compliance** makes the impulses unique:
-
-(chapter13-eq-compliance)=
-$$
-\phi(q_{k+1}) + \Gamma \lambda_k = 0, \qquad
-\Gamma = \frac{1}{h\, k} .
-$$
-
-The joint may now open by $\Gamma \lambda_k$, as a real joint does under
-load. In force units, the equation reads $\lambda_k / h = -k\, \phi(q_{k+1})$,
-the law of a spring of stiffness $k$. The compliance replaces the block of
-zeros in [](#chapter13-eq-saddle), and the matrix of the impulses becomes
-$J_{k+1} Z^{-1} J_k^\top + \Gamma$, which is invertible for every joint. For a
-door of 20 kg, 0.8 m wide, with hinges 1.6 m apart and $k = 10^8$ N/m, each
-hinge carries half of the weight, 98.1 N. The upper hinge pulls the door
-toward the frame with 49.05 N, and the lower one pushes it away with the same
-force. Several joints have one stiffness each, and $\Gamma$ is then a
-diagonal matrix.
-
-The linear system of an iteration now has one solution for every mechanism.
-Solving it is the main cost of a step, and [Chapter 16](chapter16.md) exploits
-its zeros. Whether the step deserves the effort depends on how well it
-keeps momentum and energy, which Section 5 examines.
-
-## 5. Momentum, energy and velocity under constraints
-
-A constraint that holds at every step is only one of the properties that a
-simulation needs. In Parts I and II, a variational step conserved the momentum
-exactly and kept the energy error bounded. We want to know which of these
-properties survive the impulses.
-
-An impulse conserves every momentum whose symmetry leaves the constraint
-unchanged:
-
-(chapter13-eq-noether)=
-$$
-\phi\big( \exp(s\, \zeta)\, q \big) = \phi(q)
-\quad \Longrightarrow \quad
-J(q)\, \xi(q) = 0
-\quad \Longrightarrow \quad
-J(q)^\top \lambda \cdot \xi(q) = 0 .
-$$
-
-Here $\zeta$ is a fixed motion of the world, as in [](#chapter08-eq-noether),
-and $\xi(q) = \mathrm{Ad}_{q^{-1}} \zeta$ is the displacement that it causes
-in the body frame. Below, we apply the statement to joints between bodies,
-compare the energy with its exact value, and explain why the velocity of the
-step needs a correction before it is reported. Readers who need only the
-algorithm can skip to the summary.
-
-Joints between bodies do not change the total momentum. A closed joint stays
-closed when the whole mechanism is translated or rotated, so $\phi$ stays zero
-and the impulses drop out of the balance of the total momentum. By the
-discrete Noether theorem of Chapter 2, the total linear and angular momentum
-are constant. In the notebook, masses of 1 kg and 3 kg fly through empty
-space, joined by a rod of 1 m that pulls with 4.2 N. Over 1,000 steps, the
-total momentum changes by less than $10^{-11}$, which is the rounding error of
-the arithmetic. A joint to the world changes the momentum, as the pivot of a
-pendulum does.
-
-The energy error stays bounded because the step is variational on the
-constraint set. By [](#chapter13-eq-restricted), the step is a discrete
-Euler-Lagrange map on $\mathcal{N}$, and such a map is symplectic
-[\[2\]](#ch13-marsden2001), [\[3\]](#ch13-leyendecker2008). For the pendulum
-on its rod, the largest energy error over 1,000 s is $5.4 \times 10^{-3}$ J at
-$h = 0.02$ s and $1.4 \times 10^{-3}$ J at $h = 0.01$ s. The first half of the
-run reaches the same maximum as the whole run. The factor of four between the
-two steps, which the position error at 1 s repeats, shows order two.
-
-A configuration on the constraint also restricts the velocity:
-
-(chapter13-eq-hidden)=
-$$
-\frac{d}{dt}\, \phi(q(t)) = J(q)\, v = 0 .
-$$
-
-The momentum $p_{k+1}$ of the step violates this equation by a small amount,
-because the impulse at $q_{k+1}$ is not known until the next step. The mass of
-the pendulum then appears to move slightly outward along its rod.
-
-A projection adds the missing impulse when the velocity is needed:
-
-(chapter13-eq-projection)=
-$$
-\bar{p}_k = p_k + J(q_k)^\top \mu_k, \qquad
-J(q_k)\, M^{-1} \bar{p}_k = 0 .
-$$
-
-The second equation is a linear system with the matrix $W$ for the $m$
-numbers $\mu_k$. Without compliance, the projection does not change the
-trajectory. The next step contains $p_k$ only in the sum
-$p_k + J_k^\top \lambda_k$, so replacing $p_k$ by $\bar{p}_k$ changes
-$\lambda_k$ to $\lambda_k - \mu_k$ and leaves every configuration as it was.
-
-The projected momentum serves as output, for a sensor model or an energy test.
-The simulation itself carries on with $p_k$. If it carried on with
-$\bar{p}_k$, the impulse $\lambda_k - \mu_k$ would no longer measure the load.
-For the pendulum, the largest value of $-\lambda_k / h$ would drop from 18.8 N
-to 9.4 N. A joint with compliance would yield to the smaller impulse only and
-behave like a spring of twice the stiffness.
-
-A step now imposes joints exactly, on any configuration group and for any
-discrete Lagrangian. [Chapter 14](chapter14.md) chooses the ingredients.
+Fourth, each step solves a small nonlinear system. A Newton iteration for
+$\mathrm{SO}(3) \times \mathbb{R}^3$ in the generic code factors a
+$6 \times 6$ matrix, although the translation is explicit. The generic code
+favours clarity, and [Chapter 25](chapter25.md) replaces it by the closed form
+of the Cayley step for simulations of many bodies.
 
 ## 6. Summary
 
 Three things carry forward from this chapter.
 
-- An ideal constraint $\phi(q) = 0$ contributes the force $J(q)^\top \lambda$
-  to the Lagrange-d'Alembert principle [](#chapter13-eq-principle). The
-  geometry gives the directions $J^\top$, and the motion determines the
-  multipliers $\lambda$.
-- The constrained step [](#chapter13-eq-step) solves for $q_{k+1}$ and the
-  impulses $\lambda_k$ together, with $\phi(q_{k+1}) = 0$ as one of its
-  equations. It equals the discrete Euler-Lagrange step restricted to the
-  constraint set, so it conserves the total momentum and bounds the energy
-  error.
-- The impulses solve a linear system with the matrix
-  $J_{k+1} Z^{-1} J_k^\top + \Gamma \approx h\, W + \Gamma$. The compliance
-  $\Gamma = 1 / (h k)$ makes them unique when joints are redundant.
+- Over 100,000 steps, the variational integrators keep the energy error at
+  its first maximum and the world momentum to $10^{-9}$, whereas the errors
+  of the Runge-Kutta method grow in proportion to the time.
+- The accuracy of the motion depends on the retraction. The exponential map
+  flips the block at the exact rate to within 0.05 ms, and the Cayley map is
+  54 ms late at $h = 0.02$ s.
+- With gravity and thrust, the momentum changes by exactly the discrete
+  impulses, and $\mathrm{SO}(3) \times \mathbb{R}^3$ is about fifty times more
+  accurate than $\mathrm{SE}(3)$ for the same step.
 
-**Where this leads.** In [Chapter 14](chapter14.md), choices of $L_d$, $\phi$
-and $\Gamma$ produce the SHAKE and RATTLE methods, the joints of a robot and
-soft constraints. In [Chapter 15](chapter15.md), we parametrize the constraint
-set, which removes the multipliers. In [Chapter 16](chapter16.md), the step
-becomes code whose cost grows linearly with the number of bodies in a chain.
-In Part IV, a contact replaces the equation $\phi = 0$ by the inequality
-$\phi \geq 0$, and its impulses may push but not pull.
+**Where this leads.** A robot consists of several bodies that joints hold
+together. In [Chapter 14](chapter14.md), we add to the discrete principle the
+constraints that joints impose and the impulses that enforce them.
 
-(chapter13-references)=
+(chapter14-references)=
 ## 7. References
 
-(ch13-baumgarte1972)=
-\[1\] J. Baumgarte,
-[Stabilization of constraints and integrals of motion in dynamical
-systems](https://doi.org/10.1016/0045-7825(72)90018-7), *Computer Methods in
-Applied Mechanics and Engineering*, 1(1):1-16, 1972. The feedback terms for
-constraints on the acceleration.
-
-(ch13-marsden2001)=
-\[2\] J. E. Marsden and M. West,
-[Discrete mechanics and variational
-integrators](https://doi.org/10.1017/S096249290100006X), *Acta Numerica*,
-10:357-514, 2001. Part 3 derives the constrained discrete Euler-Lagrange
-equations and proves that the constrained map is symplectic.
-
-(ch13-leyendecker2008)=
-\[3\] S. Leyendecker, J. E. Marsden, and M. Ortiz,
-[Variational integrators for constrained dynamical
-systems](https://doi.org/10.1002/zamm.200700173), *ZAMM*, 88(9):677-708, 2008.
-Constrained variational integrators for multibody systems, and their reduction
-by a discrete null space.
+(ch13-landau1976)=
+\[1\] L. D. Landau and E. M. Lifshitz, *Mechanics*, 3rd ed., Course of
+Theoretical Physics, vol. 1, Butterworth-Heinemann, 1976. Section 37 solves
+the free motion of an asymmetrical top in elliptic functions.
 
 ---
 
-Previous: [Chapter 12: A tumbling block and a body with thrust](chapter12.md).
-Next: [Chapter 14: Constraint methods and joints as special cases](chapter14.md).
+Previous: [Chapter 12: Lie groups and retractions in code](chapter12.md).
+Next: [Chapter 14: Constraints and Lagrange multipliers](chapter14.md).

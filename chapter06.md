@@ -2,258 +2,402 @@
 numbering:
   enumerator: 6.%s
 ---
-# Chapter 6: Pendulum and double pendulum
+# Chapter 6: The action as a factor graph
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-The conservation theorems of [Chapter 2](chapter02.md) and quadrature
-rules of [Chapter 4](chapter04.md) must appear in the simulator output of
-[Chapter 5](chapter05.md). Without quantitative tests against standard
-ODE solvers, those theoretical guarantees remain unchecked.
+A simulator rewritten from scratch for every robot and every integrator
+cannot be verified cleanly against the general theory. Hand-deriving mass
+matrices, Coriolis terms, and integrator updates for each mechanism also
+duplicates work that automatic differentiation can perform once.
 
-This chapter runs the `dmech` simulator on the simple pendulum and the
-planar double pendulum. It compares the variational integrators of Chapter
-4 against explicit Euler and fourth-order Runge-Kutta on energy stability,
-phase-space area, and symmetry momentum, then tests joint damping, motor
-torque, and practical failure modes. The chapter assumes Chapters 2, 4 and
-5, and the companion notebook
-[chapter06_examples.ipynb](chapter06_examples.ipynb) asserts every number
-quoted here.
+This chapter maps each mathematical object of Chapters 1 to 4 to a Python
+protocol and implements the time step once. It then interprets the
+discrete action as a chain of factors whose stationarity condition is the
+forced discrete Euler-Lagrange equation. The chapter assumes Chapters 2
+and 4, Python with NumPy, and Newton's method. The code lives in the
+`dmech` package of this repository, and the companion notebook
+[chapter06_examples.ipynb](chapter06_examples.ipynb) runs every listing.
 
-## 1. Systems and parameters
+## 1. From mathematical objects to protocols
 
-A fair comparison requires identical physical models, initial states and
-diagnostics across every integrator. This section fixes the parameters of
-both benchmark systems, defines the two non-symplectic ODE baselines, and
-states how continuous energy is evaluated from discrete states.
+Naive simulator code mixes the system model, quadrature rule and
+time-stepping solver together even though Chapters 1 to 4 separate them.
+This section maps each mathematical object to a Python **protocol** and
+explains how JAX compiles generic protocol-based functions with zero
+runtime overhead.
 
-Both systems use the `dmech` classes of Chapter 5 with their default SI
-parameters:
+A protocol specifies the operations that an algorithm may call on an
+object without requiring inheritance. Python's `typing.Protocol` checks a
+class structurally by its methods. Because the step [](#chapter04-eq-pm)
+needs only to evaluate $L_d$ at two configurations, any class providing
+that operation works as an argument to the step.
 
-| System | Class | Coordinates | Parameters |
+Part I defines five protocols that mirror the objects of Chapters 1 to 4:
+
+| Mathematical object | Protocol | Operation | Classes |
 |---|---|---|---|
-| Pendulum | `Pendulum` | Angle $\theta$ from the downward vertical | $m = 1$, $\ell = 1$, $g = 9.81$ |
-| Double pendulum | `DoublePendulum` | Joint angles $q = (q^1, q^2)$ | $m_1 = m_2 = 1$, $\ell_1 = \ell_2 = 1$, $g = 9.81$ |
+| Lagrangian $L(q, \dot{q})$ | `Lagrangian` | `L(q, v)` | `HarmonicOscillator`, `Pendulum`, `DoublePendulum` |
+| Quadrature rule | `Quadrature` | `rule(L, q0, q1, h)` | `LeftRectangle`, `RightRectangle`, `Midpoint`, `Trapezoid` |
+| Discrete Lagrangian $L_d(q_k, q_{k+1})$ | `DiscreteLagrangian` | `Ld(q0, q1, h)` | `Discretized` |
+| Force $f(q, \dot{q}, u)$ | `Force` | `f(q, v, u)` | `JointDamping`, `JointTorque`, `SumOfForces` |
+| Discrete forces $f_d^-, f_d^+$ | `DiscreteForce` | `left`, `right` | `NoForce`, `MidpointForce` |
 
-The second joint angle $q^2$ is measured relative to the first rod.
+The concrete classes implement the quadrature rules of
+[Chapter 5](chapter05.md) and the running examples of Part I.
 
-Two non-symplectic integrators that discretize the Euler-Lagrange
-equations directly serve as baselines. Both advance configuration and
-velocity using the acceleration defined by [](#chapter01-eq-el), obtained
-from the Lagrangian by automatic differentiation. Explicit Euler has order
-one, whereas classical Runge-Kutta has order four and evaluates the
-acceleration four times per step. Neither method is symplectic.
+JAX compiles a specialized version of each generic function for every
+combination of concrete classes. When `jax.jit` first traces `step` with a
+`Pendulum` and a `Midpoint`, it inlines the method calls and compiles raw
+array operations, leaving no Python dispatch overhead. The decorator
+`dmech.model` turns a class into a frozen dataclass registered as a JAX
+pytree, so model objects pass directly into compiled, differentiated, or
+batched functions.
 
-Every experiment measures energy with the continuous formula
-[](#chapter01-eq-energy). For a variational integrator, the simulator
-recovers the velocity at step $k$ from the discrete momentum via
-$\dot{q}_k = M(q_k)^{-1} p_k$.
+## 2. Lagrangian
 
-## 2. Energy of the pendulum
+Every mechanical system enters the theory of Chapter 1 through one scalar
+function $L(q, \dot{q})$. Here we define the `Lagrangian` protocol,
+implement `Pendulum` and `DoublePendulum`, and derive conjugate momentum
+and energy generically via automatic differentiation.
 
-Backward error analysis in Chapter 2 predicts that a symplectic step keeps
-energy error bounded over long runs while non-symplectic methods drift.
-Here we test that prediction on 20,000 steps of the simple pendulum and
-compare the first half of the run against the second.
+The `Lagrangian` protocol requires a single call method:
 
-All three variational integrators maintain the exact same energy error
-bound across both halves of a 375-period run, whereas fourth-order
-Runge-Kutta drifts linearly. The pendulum starts from rest at
-$\theta_0 = 2$ with energy $E_0 = 4.0824$ and advances for 20,000 steps of
-$h = 0.05$:
+```python
+@runtime_checkable
+class Lagrangian(Protocol):
+    """A Lagrangian L(q, v): configuration and velocity to a scalar."""
 
-| Integrator | Order | First half | Second half |
-|---|---|---|---|
-| `Midpoint` | 2 | 0.0201 | 0.0201 |
-| `Trapezoid` (Störmer-Verlet) | 2 | 0.0651 | 0.0651 |
-| `LeftRectangle` (symplectic Euler) | 1 | 0.938 | 0.938 |
-| Runge-Kutta, order 4 | 4 | 0.0147 | 0.0295 |
+    def __call__(self, q: Array, v: Array) -> Array: ...
+```
 
-Under `Midpoint`, `Trapezoid` and `LeftRectangle`, the energy oscillates
-within each swing and returns without accumulating error, matching
-backward error analysis [\[1\]](#ch06-hairer2006).
+Both `q` and `v` are one-dimensional arrays of shape `(n,)`, and the return
+value is a scalar array.
 
-By contrast, the non-symplectic baselines accumulate energy error from the
-very first step. Runge-Kutta loses energy at a steady rate: its error
-doubles from $-0.0147$ after 10,000 steps to $-0.0295$ after 20,000 steps,
-surrendering its short-term accuracy advantage to the second-order
-midpoint rule after about 14,000 steps. Explicit Euler diverges far
-faster: after just 200 steps, its energy reaches 26.87, or 6.58 times the
-initial energy.
+The `Pendulum` class stores its physical parameters as fields and
+evaluates its Lagrangian directly:
 
-## 3. Phase-space area
+```python
+@model
+class Pendulum:
+    """L = m l^2 v^2 / 2 + m g l cos(q), with q the angle from the vertical."""
+    m: float = 1.0
+    l: float = 1.0
+    g: float = 9.81
 
-Section 2 observed bounded energy under variational steps and steady
-energy loss under Runge-Kutta, which Chapter 2 attributed to whether the
-step preserves phase-space area. To verify that geometric mechanism
-directly, we differentiate a single pendulum step with `jax.jacfwd` and
-inspect its Jacobian determinant.
+    def __call__(self, q: Array, v: Array) -> Array:
+        kinetic = 0.5 * self.m * self.l ** 2 * jnp.sum(v ** 2)
+        return kinetic + self.m * self.g * self.l * jnp.sum(jnp.cos(q))
+```
 
-Every variational integrator preserves phase-space area to machine
-precision, whereas both baselines shrink it on every step. Evaluating the
-Jacobian of one step at $(\theta, p) = (2, 0.3)$ yields a determinant
-within $10^{-13}$ of 1 for `LeftRectangle`, `Midpoint` and `Trapezoid`, as
-[](#chapter02-eq-symplectic) guarantees for $n = 1$.
+This method implements $L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g
+\ell \cos\theta$ from [Chapter 1](chapter01.md).
 
-Both non-symplectic baselines contract phase-space area systematically.
-The Jacobian determinant of one explicit Euler step is $1 - 0.0102$, and
-the determinant of one Runge-Kutta step is $1 - 2.76 \times 10^{-9}$.
-Repeatedly shrinking every set of initial states in phase space is the
-geometric signature of the energy drift measured in Section 2.
+The `DoublePendulum` class specifies only forward kinematics and delegates
+the mass matrix to automatic differentiation:
 
-## 4. Momentum of the double pendulum without gravity
+```python
+@model
+class DoublePendulum:
+    m1: float = 1.0
+    m2: float = 1.0
+    l1: float = 1.0
+    l2: float = 1.0
+    g: float = 9.81
 
-Chapter 2 proved that a variational integrator conserves the momentum of
-any symmetry of $L_d$ exactly, independent of the time step $h$. This
-section removes gravity from the double pendulum to create a rotational
-symmetry and tests whether `Midpoint` conserves the resulting angular
-momentum better than fourth-order Runge-Kutta.
+    def positions(self, q: Array) -> Array:
+        """Cartesian positions of the two masses, one per row."""
+        a, b = q[0], q[0] + q[1]
+        x1 = self.l1 * jnp.array([jnp.sin(a), -jnp.cos(a)])
+        x2 = x1 + self.l2 * jnp.array([jnp.sin(b), -jnp.cos(b)])
+        return jnp.stack([x1, x2])
 
-With gravity turned off, shifting the first joint angle $q^1$ rotates the
-entire mechanism about the pivot without changing the Lagrangian. The
-symmetry generator is $\xi = (1, 0)$, so [](#chapter01-eq-noether)
-identifies the conserved quantity as the pivot angular momentum $p \cdot
-\xi = p_1$. Because `Midpoint` inherits this affine symmetry, the discrete
-Noether theorem [](#chapter02-eq-noether) predicts exact conservation of
-$p_1$ at every step.
+    def __call__(self, q: Array, v: Array) -> Array:
+        x, xdot = jax.jvp(self.positions, (q,), (v,))
+        masses = jnp.array([self.m1, self.m2])
+        kinetic = 0.5 * jnp.sum(masses * jnp.sum(xdot ** 2, axis=1))
+        potential = self.g * jnp.sum(masses * x[:, 1])
+        return kinetic - potential
+```
 
-Over 4,000 steps of $h = 0.05$, `Midpoint` conserves $p_1$ to solver
-precision while both baselines drift. The system starts at $q_0 = (0.5,
-1)$ with $p_0 = (4, 2)$:
+Here `positions` is the constraint-surface map $\varphi$ of
+[](#chapter05-eq-embedding), and `jax.jvp` computes $\varphi(q)$ together
+with $D\varphi(q)\, \dot{q}$. The method evaluates the restricted
+Lagrangian [](#chapter05-eq-reduced) without hand-coding any rod force,
+mass matrix, or Coriolis term.
 
-| Integrator | Largest deviation of $p_1$ |
-|---|---|
-| `Midpoint` | $2.2 \times 10^{-11}$ |
-| Runge-Kutta, order 4 | $1.6 \times 10^{-5}$ |
-| Explicit Euler | $4.8$ |
+Conjugate momentum and energy are generic functions written against the
+`Lagrangian` protocol:
 
-The tiny deviation of `Midpoint` comes solely from accumulated round-off
-across 4,000 Newton solves. Meanwhile, the second momentum $p_2$ has no
-associated symmetry and varies freely over $[1.00, 2.12]$ during the same
-run.
+```python
+def momentum(lagrangian: Lagrangian, q: Array, v: Array) -> Array:
+    """The conjugate momentum p = dL/dv."""
+    return jax.grad(lagrangian, argnums=1)(q, v)
 
-## 5. Energy of the double pendulum
 
-Because the simple pendulum is periodic and integrable, we also test
-bounded energy error on a chaotic system with varying inertia. Here we
-integrate the double pendulum under gravity for 100,000 steps and compare
-the energy error of `Midpoint` against fourth-order Runge-Kutta.
+def energy(lagrangian: Lagrangian, q: Array, v: Array) -> Array:
+    """The energy E = p . v - L."""
+    return jnp.dot(momentum(lagrangian, q, v), v) - lagrangian(q, v)
+```
 
-The double pendulum stays tightly energy-bounded under `Midpoint` despite
-chaotic motion. Starting from rest at $q_0 = (2, 1)$ with $E_0 = 17.877$
-and step $h = 0.01$, the rods flip repeatedly and nearby trajectories
-separate exponentially. Across the five equal fifths of this 100,000-step
-run, the largest energy error of `Midpoint` lies between 0.206 and 0.213,
-about 1.2% of $E_0$.
+These functions implement [](#chapter02-eq-momentum) and
+[](#chapter02-eq-energy) for every class satisfying `Lagrangian`.
 
-Runge-Kutta again exhibits steady linear energy drift that eventually
-overtakes `Midpoint`. At the ends of the five fifths, its energy error is
-$-0.058$, $-0.111$, $-0.169$, $-0.227$ and $-0.276$, crossing the
-variational bound about three quarters of the way through the run
-([](#fig-double-pendulum-energy)).
+## 3. Quadrature and DiscreteLagrangian
 
-:::{figure} figures/DoublePendulumEnergy.svg
-:label: fig-double-pendulum-energy
-:alt: Two curves of energy error against time from 0 to 1000. The curve of the midpoint discrete Lagrangian stays near 0.21. The curve of the Runge-Kutta method rises linearly from 0 to 0.28 and crosses the first curve near time 750.
+The position-momentum update of Chapter 3 operates on a discrete
+Lagrangian $L_d(q_k, q_{k+1})$ rather than directly on $L(q, \dot{q})$.
+This section defines `DiscreteLagrangian` and `Quadrature`, composes them
+through `Discretized`, and obtains $D_1 L_d$ and $D_2 L_d$ automatically.
 
-Energy error of the double pendulum over 100,000 steps of $h = 0.01$: the
-largest error in each window of 10 time units. The error of the variational
-integrator is bounded; the error of the Runge-Kutta method accumulates.
-:::
+A `DiscreteLagrangian` maps two consecutive configurations and a time step
+to a scalar:
 
-Because the motion is chaotic, neither integrator tracks the exact
-individual path over 1,000 time units. The variational integrator still
-reproduces the long-time invariants of the dynamics—bounded energy and, by
-Section 3, exact phase-space volume.
+```python
+@runtime_checkable
+class DiscreteLagrangian(Protocol):
+    """A discrete Lagrangian L_d(q0, q1, h): two configurations to a scalar."""
 
-## 6. Damping and a motor torque
+    def __call__(self, q0: Array, q1: Array, h: float) -> Array: ...
+```
 
-Joint friction and motor torques break energy conservation on real robots,
-requiring forced variational steps to track mechanical work accurately.
-This section adds viscous damping and a constant motor torque to the
-pendulum using `MidpointForce` and checks energy decay, work balance, and
-static equilibrium.
+Because the time step depends only on this protocol, discrete Lagrangians
+that do not arise from flat quadrature—such as the Lie group discrete
+Lagrangians of Part II—plug into the same solver.
 
-The damped pendulum loses energy monotonically under `MidpointForce`. The
-force is $f = -c\, \dot{\theta}$ with $c = 0.2$, discretized by
-[](#chapter04-eq-force), and the run covers 100 time units at $h = 0.05$
-from rest at $\theta_0 = 2$. Energy decreases at every step from $4.082$
-to $-9.810$, the rest energy at the bottom equilibrium.
+A `Quadrature` rule turns any `Lagrangian` into a discrete action over one
+step:
 
-The mismatch between energy change and accumulated discrete work shrinks
-at second order in $h$. Over one step, the discrete work of the damper is
-$-c\, (q_{k+1} - q_k)^2 / h$. The largest discrepancy between total energy
-change and summed work drops from 0.0187 at $h = 0.05$ to 0.0047 at
-$h = 0.025$, a ratio of 3.98, confirming the discrete counterpart of
-[](#chapter01-eq-energy).
+```python
+@model
+class Midpoint:
+    """h L((q0 + q1) / 2, (q1 - q0) / h)."""
 
-Adding a constant motor torque $u = 1$ alongside damping drives the
-pendulum to its exact static equilibrium. The simulated pendulum settles
-at $\theta = 0.1022$, matching the analytic torque-gravity balance
-$\sin\theta = u / (m g \ell)$, which gives $\theta = 0.1021$.
+    def __call__(self, lagrangian: Lagrangian, q0: Array, q1: Array,
+                 h: float) -> Array:
+        return h * lagrangian(0.5 * (q0 + q1), (q1 - q0) / h)
+```
 
-## 7. Failure modes and trade-offs
+This implements $L_d^{1/2}$ from [](#chapter06-eq-alpha). The companion
+classes `LeftRectangle`, `RightRectangle`, and `Trapezoid` differ by one
+line each.
 
-Every practical simulator faces accuracy, solver and time-step trade-offs
-alongside the conservation gains measured above. This final section
-catalogs four limitations of the Part I integrator and points to the
-chapters that address them.
+The `Discretized` wrapper binds a `Lagrangian` and a `Quadrature` into a
+`DiscreteLagrangian`:
 
-First, symplecticity bounds the energy error without making it zero. The
-error scales as $O(h^r)$ for an order-$r$ rule, so first-order
-`LeftRectangle` still shows an error of 0.938 on $E_0 = 4.08$ at
-$h = 0.05$—23% of the total energy. Choosing an adequate order matters as
-much as symplecticity.
+```python
+@model
+class Discretized:
+    """The discrete Lagrangian of a Lagrangian under a quadrature rule."""
+    lagrangian: Lagrangian
+    quadrature: Quadrature
 
-Second, a higher-order non-symplectic method can win on short horizons. On
-the pendulum, fourth-order Runge-Kutta achieves a smaller energy error
-than `Midpoint` for the first 14,000 steps. Tasks that run only a few
-hundred steps without strict conservation requirements may prefer it.
+    def __call__(self, q0: Array, q1: Array, h: float) -> Array:
+        return self.quadrature(self.lagrangian, q0, q1, h)
+```
 
-Third, implicit variational steps can fail to converge when $h$ is too
-large. The `step` function of Chapter 5 runs a fixed 12 Newton iterations
-from `q1 = q0`, each forming and solving an $n \times n$ linear system.
-For overly large steps, the residual equation may have multiple roots or
-none near $q_k$, and the fixed loop does not detect divergence;
-[Chapter 21](chapter21.md) adds convergence checks and line searches.
+For example, `Discretized(Pendulum(), Trapezoid())` builds the
+Störmer-Verlet discrete Lagrangian for the pendulum. Together, the three
+Lagrangians and four quadrature rules of Part I yield twelve integrators
+from seven small classes and `Discretized`.
 
-Fourth, bounded energy error requires a fixed time step $h$. Backward
-error analysis assumes constant $h$, so adaptive time stepping destroys
-the modified Hamiltonian and reintroduces drift. [Chapter 28](chapter28.md)
-addresses the variational time adaptation needed for collisions.
+Automatic differentiation supplies the endpoint derivatives $D_1 L_d$ and
+$D_2 L_d$:
 
-## 8. Summary
+```python
+def D1(Ld: DiscreteLagrangian, q0: Array, q1: Array, h: float) -> Array:
+    """The derivative of L_d with respect to its first argument."""
+    return jax.grad(Ld, argnums=0)(q0, q1, h)
+
+
+def D2(Ld: DiscreteLagrangian, q0: Array, q1: Array, h: float) -> Array:
+    """The derivative of L_d with respect to its second argument."""
+    return jax.grad(Ld, argnums=1)(q0, q1, h)
+```
+
+For the pendulum under the midpoint rule, the companion notebook asserts
+that `D1` and `D2` match the hand-derived formulas of Section 4 of
+Chapter 5.
+
+## 4. DiscreteForce
+
+Non-conservative forces such as motor torques and joint damping enter the
+variational principle through the left and right discrete forces of
+[](#chapter04-eq-fd). To keep force models interchangeable, we define the
+`DiscreteForce` protocol and discretize continuous forces with
+`MidpointForce`.
+
+The `DiscreteForce` protocol provides one method for each endpoint impulse:
+
+```python
+@runtime_checkable
+class DiscreteForce(Protocol):
+    """The left and right discrete forces of one step."""
+
+    def left(self, q0: Array, q1: Array, h: float, u: Array) -> Array: ...
+
+    def right(self, q0: Array, q1: Array, h: float, u: Array) -> Array: ...
+```
+
+The argument `u` passes the control input held constant over the step.
+
+The `MidpointForce` class applies the midpoint rule
+[](#chapter06-eq-force) to any continuous `Force`:
+
+```python
+@model
+class MidpointForce:
+    """Both discrete forces equal (h / 2) f at the midpoint of the step."""
+    force: Force
+
+    def _half(self, q0: Array, q1: Array, h: float, u: Array) -> Array:
+        return 0.5 * h * self.force(0.5 * (q0 + q1), (q1 - q0) / h, u)
+
+    def left(self, q0: Array, q1: Array, h: float, u: Array) -> Array:
+        return self._half(q0, q1, h, u)
+
+    def right(self, q0: Array, q1: Array, h: float, u: Array) -> Array:
+        return self._half(q0, q1, h, u)
+```
+
+A `Force` is a callable `f(q, v, u)`: `JointDamping(c)` returns
+$-c\, \dot{q}$, and `JointTorque()` returns $u$. The default `NoForce`
+class returns zero from both methods for conservative systems.
+
+## 5. Solving a step
+
+With `DiscreteLagrangian` and `DiscreteForce` defined, we can implement
+the position-momentum update [](#chapter04-eq-pm) once for every system
+and quadrature rule in Part I. This section writes the generic `step`
+function using a fixed-iteration Newton solver and explains how fixed
+iterations keep **rollouts** compilable and batchable.
+
+The `step` function solves the first line of [](#chapter04-eq-pm) for
+`q1` and evaluates the second line for `p1`:
+
+```python
+def step(Ld: DiscreteLagrangian, q0: Array, p0: Array, h: float,
+         force: DiscreteForce = NoForce(), u: Array = 0.0,
+         iterations: int = NEWTON_ITERATIONS) -> tuple[Array, Array]:
+    def residual(q1):
+        return p0 + D1(Ld, q0, q1, h) + force.left(q0, q1, h, u)
+
+    def newton(q1, _):
+        jacobian = jax.jacfwd(residual)(q1)
+        return q1 - jnp.linalg.solve(jacobian, residual(q1)), None
+
+    q1, _ = jax.lax.scan(newton, q0, None, length=iterations)
+    p1 = D2(Ld, q0, q1, h) + force.right(q0, q1, h, u)
+    return q1, p1
+```
+
+Here `residual` moves all terms of the first line of [](#chapter04-eq-pm)
+to one side. Newton's method initializes at `q1 = q0` and calls
+`jax.jacfwd` for the exact Jacobian $D_2 D_1 L_d + D_2 f_d^-$. Once `q1`
+is found, the final line evaluates $p_1$ directly.
+
+Fixing the Newton iteration count keeps the compiled loop uniform across
+batched trajectories. A compiled JAX function cannot exit a loop early for
+some batch elements while continuing others, so a fixed count of 12
+iterations preserves full compatibility with `jax.vmap`. For the double
+pendulum at $h = 0.01$, the notebook asserts a residual below $10^{-11}$
+after one step. Section 7 of [Chapter 7](chapter07.md) examines regimes
+where a fixed count fails.
+
+One `step` function advances every system of Part I and composes directly
+into batched trajectories. The notebook compiles `jax.jit(dmech.step)` and
+runs it on both `Pendulum` and `DoublePendulum`, with JAX specializing one
+kernel for each. Chaining `step` with `jax.lax.scan` over a control
+sequence produces a rollout, and `jax.vmap` maps that rollout across 1,000
+initial angles without modifying `step`.
+
+## 6. The action as a factor graph
+
+Advancing one configuration at a time hides the global structure that
+connects every configuration along a trajectory. Viewing the discrete
+action as a **factor graph** exposes why forward stepping works on a
+chain, why trajectories are saddle points rather than minima, and how
+Parts III and IV add joints and contacts to the same graph.
+
+The discrete action sums factors that each couple two consecutive
+configurations:
+
+(chapter07-eq-chain)=
+$$
+S_d(q_0, \dots, q_N) = L_d(q_0, q_1) + L_d(q_1, q_2) + \dots + L_d(q_{N-1}, q_N) .
+$$
+
+In factor-graph terminology [\[1\]](#ch06-dellaert2017), the configurations
+$q_k$ are variables and each term $L_d(q_k, q_{k+1})$ is a binary factor
+linking adjacent variables. The resulting graph is a chain identical to a
+smoothing graph in state estimation, and evaluating $S_d$ in JAX takes one
+`jax.vmap` over consecutive pairs followed by a sum.
+
+Differentiating the discrete action at any interior variable recovers the
+discrete Euler-Lagrange residual:
+
+(chapter07-eq-gradient)=
+$$
+\frac{\partial S_d}{\partial q_k}
+ = D_2 L_d(q_{k-1}, q_k) + D_1 L_d(q_k, q_{k+1}) .
+$$
+
+Only the two factors incident to $q_k$ contribute to this derivative. A
+discrete path is a conservative trajectory if and only if
+[](#chapter07-eq-gradient) vanishes at every interior node; at the two
+endpoints, the gradient equals $-p_0$ and $p_N$ by [](#chapter04-eq-pm).
+The notebook simulates 200 steps of the double pendulum and applies
+`jax.grad` to $S_d$: the largest interior gradient component is $1.1
+\times 10^{-13}$, and the boundary gradients match $-p_0$ and $p_N$.
+
+The factor graph of mechanics differs from an estimation factor graph in
+two critical respects. First, a physical trajectory is a stationary point
+of $S_d$ and **NOT** a minimum: the Hessian of the 200-step double
+pendulum action has 2 negative and 396 positive eigenvalues, so solvers
+that assume positive definiteness, such as Gauss-Newton, do not apply.
+Second, non-conservative forces do not come from the gradient of a scalar
+factor; they add directly to [](#chapter07-eq-gradient) to produce
+[](#chapter04-eq-del).
+
+Forward simulation exploits the chain structure to solve stationarity one
+variable at a time. Each interior condition links $(q_{k-1}, q_k,
+q_{k+1})$, introducing a single new unknown $q_{k+1}$ once the previous
+two are known; the `step` function of Section 5 performs that local solve.
+Parts III and IV attach joint and contact factors between multiple bodies
+at the same time step, turning each step into a sparse linear-algebra
+problem on that single-step graph.
+
+## 7. Summary
 
 Three things carry forward from this chapter.
 
-- The energy error of a variational integrator stays bounded: 0.0201 on
-  the pendulum over 20,000 steps and near 0.21 on the chaotic double
-  pendulum over 100,000 steps. The error of the Runge-Kutta method grows
-  linearly and overtakes both.
-- A variational integrator preserves phase-space area to round-off and
-  conserves the momentum of a symmetry to the accuracy of the Newton
-  solve.
-- With forces, the energy follows the work of the discrete forces to
-  second order.
+- The objects of Part I are five protocols: `Lagrangian`, `Quadrature`,
+  `DiscreteLagrangian`, `Force` and `DiscreteForce`. A special case is a
+  class that satisfies one of them.
+- The function `step` implements the position-momentum form
+  [](#chapter04-eq-pm) once, for every discrete Lagrangian and discrete
+  force, with derivatives from automatic differentiation.
+- The discrete action is a chain of factors, and a trajectory is a
+  stationary point of it that is not a minimum.
 
-**Where this leads.** Part II replaces the joint angles by rotations and
-rigid transformations. [Chapter 7](chapter07.md) describes their velocity and
-momentum, and [Chapter 8](chapter08.md) states the variational principle for
-a configuration on a Lie group.
+**Where this leads.** [Chapter 7](chapter07.md) runs the code on the
+pendulum and the double pendulum and measures energy, momentum and
+phase-space area. [Chapter 12](chapter12.md) adds the `LieGroup` protocol,
+with which the same step advances a rigid body.
 
-(chapter06-references)=
-## 9. References
+(chapter07-references)=
+## 8. References
 
-(ch06-hairer2006)=
-\[1\] E. Hairer, C. Lubich, and G. Wanner,
-[*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8),
-2nd ed., Springer, 2006. Long-time energy behaviour of symplectic and
-non-symplectic integrators.
+(ch06-dellaert2017)=
+\[1\] F. Dellaert and M. Kaess,
+[Factor graphs for robot perception](https://doi.org/10.1561/2300000043),
+*Foundations and Trends in Robotics*, 6(1-2):1-139, 2017. Factor graphs,
+their chain-structured special cases and their solution by elimination.
 
 ---
 
-Previous: [Chapter 5: The action as a factor graph](chapter05.md).
-Next: [Chapter 7: Velocity and momentum on a Lie group](chapter07.md).
+Previous: [Chapter 5: Integrators as choices of discrete Lagrangian](chapter05.md).
+Next: [Chapter 7: Pendulum and double pendulum](chapter07.md).

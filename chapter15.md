@@ -2,430 +2,495 @@
 numbering:
   enumerator: 15.%s
 ---
-# Chapter 15: Minimal coordinates and the null-space method
+# Chapter 15: Constraint methods and joints as special cases
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-To advance a robot arm with seven hinges, the constrained step solves for 77
-numbers. Of these, 42 determine the poses of its links and 35 the impulses in
-its joints. Seven joint angles describe the same arm. Libraries for robotics
-compute with the seven angles, whereas physics engines compute with the poses.
-They report different speeds and different failures, and their simulated
-motions differ. A user who has to choose a formulation needs to know which of
-these differences are essential.
+Two well-known methods simulate a pendulum on a rod and disagree. Released at
+57 degrees, the pendulum still swings to 57 degrees after 20 s with SHAKE, a
+method of molecular dynamics. With position-based dynamics, a method of
+computer graphics, it swings to 19 degrees only. Both methods keep the rod at
+its length to 14 digits. Papers on robotics add a list of joint types, and
+physics engines add two parameters called ERP and CFM. A reader who compares
+these methods finds a different derivation for each.
 
-In this chapter, we remove the multipliers of [Chapter 13](chapter13.md) by
-describing the constraint set with coordinates. The step in joint angles and
-the step in poses turn out to be the same map: for the same discrete
-Lagrangian, they produce the same motion to the last digit. Differences appear
-only when the two formulations are discretized differently. We also treat
-joints without good coordinates, robots with a free base, and closed loops. We
-assume Chapter 13 and [Section 5 of Chapter 3](chapter03.md). Readers who want
-only the comparison can read the two tables, in Sections 1 and 6, then proceed
-to [Chapter 16](chapter16.md).
+In this chapter, we recover all of them from the constrained step of
+[Chapter 14](chapter14.md). Each method follows from one choice: the discrete
+Lagrangian, the point at which the impulse direction is evaluated, the
+constraint function, or the compliance. The comparison explains why one
+pendulum keeps its energy and the other loses it, and it supplies the joints
+from which later chapters build robots. We assume Chapter 14. Readers who know
+these methods can read the table in Section 1 and Section 3, then proceed to
+[Chapter 16](chapter16.md).
 
 ## 1. The general result and its free choices
 
-Chapter 13 showed that the constrained step is a discrete Euler-Lagrange step
-on the set of allowed configurations. The multipliers entered only because the
-variations were taken in the larger group $Q$. We recall this result and list
-the ways to work on the smaller set directly.
+Chapter 14 derived one time step for every system with ideal constraints. We
+recall it, extend its constraint by a compliance and a target, and name the
+method that each choice produces.
 
-The constrained step makes the discrete action stationary among the paths on
-the constraint set:
+The step advances the configuration $q_k$ and the momentum $p_k$ and returns
+the impulses $\lambda_k$:
 
+(chapter16-eq-step)=
 $$
 \begin{aligned}
-&\delta \sum_{k=0}^{N-1} L_d(q_k, q_{k+1})
- + \sum_{k=0}^{N-1} \Big( f_d^- \cdot \eta_k + f_d^+ \cdot \eta_{k+1} \Big) = 0, \\
-&q_k \in \mathcal{N} = \{\, q \in Q : \phi(q) = 0 \,\},
-\qquad J(q_k)\, \eta_k = 0 .
+p_k + J(q_k)^\top \lambda_k
+ &= -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \\
+\phi(q_{k+1}) + \Gamma \lambda_k &= b_k, \\
+p_{k+1} &= D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
 \end{aligned}
 $$
 
-This is [](#chapter13-eq-restricted) with the work of the applied impulses
-written out. When the $m$ equations are independent, the set $\mathcal{N}$ has
-dimension $n = d - m$, the number of degrees of freedom. The free choices are
-the description of $\mathcal{N}$ and the moment at which the restriction takes
-place.
+With $\Gamma = 0$ and $b_k = 0$, it is [](#chapter15-eq-step). The free
+choices are the discrete Lagrangian $L_d$, the constraint $\phi$, the
+compliance $\Gamma$ and the target $b_k$.
 
 Each row of the table fixes one choice and names the method that results:
 
 | Choice | Result | Section |
 |---|---|---|
-| Coordinates $q = \varphi(r)$ on $\mathcal{N}$ | Reduced step in joint angles | 2, 3 |
-| $\varphi$ applied to $L$ before discretizing | The step of Part I | 4 |
-| A basis of the null space of $J$ instead of coordinates | Discrete null-space method | 5 |
-| $\varphi$ with a free base pose | Free-flying and walking robots | 6 |
-| $\varphi$ for a tree, one joint kept as a constraint | Closed loops | 6 |
+| $L_d$ from the trapezoidal rule | SHAKE | 2 |
+| The same, with projected momenta | RATTLE | 2 |
+| Impulse direction $J(q_{k+1})$ instead of $J(q_k)$ | Implicit Euler, position-based dynamics | 3 |
+| $\phi$ a function of two poses | Rod, ball joint, hinge, slider, weld | 4 |
+| $\phi$ with a prescribed angle | Servo motor | 5 |
+| $\Gamma > 0$, $b_k = 0$ | Spring, evaluated at the end of the step | 6 |
+| $\Gamma > 0$, $b_k \neq 0$ | Spring with damper, ERP and CFM | 6 |
 
-The companion notebook [chapter15_examples.ipynb](chapter15_examples.ipynb)
-runs each row beside the constrained step of Chapter 13.
+The third row changes the step itself, so it lies outside the variational
+family. It is in the table because the comparison shows what the family
+guarantees. The companion notebook
+[chapter15_examples.ipynb](chapter15_examples.ipynb) runs the published form
+of each method beside the general step and asserts that they agree.
 
-## 2. Forward kinematics as coordinates of the constraint set
+## 2. SHAKE and RATTLE
 
-To replace poses by joint angles, a simulator needs the poses as functions of
-the angles. It also needs the relation between the rates of the two. Robotics
-calls the first function forward kinematics. We want to show that it has
-exactly the two properties that remove the multipliers.
+Molecular dynamics met the problem of Chapter 14 in the 1970s. The bonds of a
+molecule vibrate so fast that a simulation cannot resolve them, and the usual
+remedy replaces each bond by a rod of fixed length. The method that enforces
+these lengths is the first constrained variational step in wide use.
 
-The forward kinematics of a mechanism satisfies its constraints for all joint
-coordinates:
+**SHAKE** [\[1\]](#ch15-ryckaert1977) adds constraint forces to the two-step
+form of the Störmer-Verlet method:
 
-(chapter15-eq-varphi)=
+(chapter16-eq-shake)=
 $$
-q = \varphi(r), \qquad
-\phi\big( \varphi(r) \big) = 0 \ \text{ for all } r, \qquad
-J\big( \varphi(r) \big)\, P(r) = 0 .
-$$
-
-Here $r \in \mathbb{R}^n$ contains the joint coordinates, such as the angles
-of hinges, and $P(r)$ is the $d \times n$ derivative of $\varphi$ along the
-group. Below, we give $\varphi$ for hinges, define $P$, and derive the third
-equation. Readers who know the body Jacobian of a robot arm can skip to
-Section 3.
-
-For a chain of hinges, forward kinematics places one link after the other:
-
-(chapter15-eq-chain)=
-$$
-R_i = R_{i-1} \exp( r^i\, \hat{s}_i ), \qquad
-x_i = x_{i-1} + R_{i-1} a_i - R_i b_i .
+M\, \frac{q_{k+1} - 2 q_k + q_{k-1}}{h^2}
+ = - \nabla V(q_k) + \tfrac{1}{h}\, J(q_k)^\top \lambda_k,
+\qquad \phi(q_{k+1}) = 0 .
 $$
 
-Hinge $i$ has the axis $s_i$ and sits at the point $a_i$ of link $i - 1$ and
-at the point $b_i$ of link $i$. The first equation turns link $i$ by the angle
-$r^i$ about the axis, and the second makes the two points coincide. Both
-constraints of a hinge in the table of [Chapter 14](chapter14.md) hold for
-every angle.
+Here $q \in \mathbb{R}^n$ collects the positions of the particles, and $V$ is
+the potential. Below, we identify SHAKE with the general step and then relate
+it to RATTLE, its form with velocities. Readers who know both methods can skip
+to Section 3.
 
-The derivative of $\varphi$ along the group relates joint rates to body
-velocities:
+The trapezoidal discrete Lagrangian of [Chapter 5](chapter05.md) turns the
+general step into SHAKE. With it, every step ends with the momentum
+$p_k = M (q_k - q_{k-1}) / h - \tfrac{h}{2} \nabla V(q_k)$, which contains no
+impulse at $q_k$. The first line of [](#chapter16-eq-step) reads $p_k +
+J(q_k)^\top \lambda_k = M (q_{k+1} - q_k) / h + \tfrac{h}{2} \nabla
+V(q_k)$. Eliminating $p_k$ yields [](#chapter16-eq-shake). The published
+algorithm corrects one bond after the other along its old direction and
+repeats the sweep until all lengths hold. This iteration is a Gauss-Seidel
+solver for the system [](#chapter15-eq-schur), and [Chapter 22](chapter22.md)
+compares it with others.
 
-(chapter15-eq-p)=
-$$
-\varphi(r + \rho) = \varphi(r) \exp\big( P(r)\, \rho + \dots \big), \qquad
-v = P(r)\, \dot{r} .
-$$
+**RATTLE** [\[2\]](#ch15-andersen1983) writes the same step in one-step form,
+with velocities that satisfy the constraint:
 
-The dots stand for terms of second order in $\rho$. Column $i$ of $P$ contains
-the velocities of all bodies when joint $i$ turns at 1 rad/s and the others
-rest. The six rows of the last link give its angular velocity in body axes and
-the velocity of its centre in world axes. Multiplying the second part by
-$R^\top$ turns them into the body Jacobian of the arm in robotics.
-
-The columns of $P$ span the null space of $J$. Differentiating
-$\phi(\varphi(r + s \rho)) = 0$ with respect to $s$ gives $J P \rho = 0$ for
-every $\rho$. For independent equations, the null space of $J$ has dimension
-$d - m = n$, and the $n$ columns of $P$ are independent when different joint
-rates produce different velocities. Every velocity that the joints allow is
-therefore $P \dot{r}$ for exactly one $\dot{r}$. For an arm of seven links in
-the notebook, $J$ is a $35 \times 42$ matrix, $P$ is a $42 \times 7$ matrix,
-and the entries of $J P$ are below $10^{-14}$.
-
-An impulse $J^\top \lambda$ produces no work on any velocity $P \dot{r}$.
-Multiplying a momentum balance by $P^\top$ hence removes the multipliers from
-it, which Section 3 applies to the time step.
-
-## 3. The reduced time step
-
-Section 2 provides coordinates for which the constraint holds automatically.
-The constrained step still contains the momentum balance of every body, and
-$m$ of its equations only determine the impulses. We want the $n$ equations
-that determine the motion.
-
-The reduced step is the step of [Chapter 2](chapter02.md) for the discrete
-Lagrangian in joint coordinates:
-
-(chapter15-eq-reduced)=
+(chapter16-eq-rattle)=
 $$
 \begin{aligned}
-\tilde{L}_d(r_k, r_{k+1}) &= L_d\big( \varphi(r_k), \varphi(r_{k+1}) \big), \\
-\tilde{p}_k &= -D_1 \tilde{L}_d(r_k, r_{k+1}) - \tilde{f}_d^-(r_k, r_{k+1}), \\
-\tilde{p}_{k+1} &= D_2 \tilde{L}_d(r_k, r_{k+1}) + \tilde{f}_d^+(r_k, r_{k+1}) .
+p_{k+\frac{1}{2}} &= \bar{p}_k - \tfrac{h}{2} \nabla V(q_k)
+ + J(q_k)^\top \bar{\lambda}_k, \\
+q_{k+1} &= q_k + h\, M^{-1} p_{k+\frac{1}{2}}, &
+\phi(q_{k+1}) &= 0, \\
+\bar{p}_{k+1} &= p_{k+\frac{1}{2}} - \tfrac{h}{2} \nabla V(q_{k+1})
+ + J(q_{k+1})^\top \mu_{k+1}, &
+J(q_{k+1})\, M^{-1} \bar{p}_{k+1} &= 0 .
 \end{aligned}
 $$
 
-The momentum and the impulses of the applied forces are $\tilde{p} = P^\top p$
-and $\tilde{f}_d^\pm = P^\top f_d^\pm$. The second line is a system of $n$
-equations for $r_{k+1}$. Below, we derive it from the constrained step,
-compare the two numerically, and recover the joint loads from it. Readers who
-accept the equivalence can skip to Section 4.
+The first line is a kick, and the second is a drift that ends on the
+constraint. The third line is the other half of the kick, followed by the
+projection [](#chapter15-eq-projection) onto the velocities that the
+constraint allows.
 
-Multiplying the constrained step by $P^\top$ gives the reduced step. The chain
-rule yields $D_1 \tilde{L}_d = P(r_k)^\top D_1 L_d$, and the first line of
-[](#chapter13-eq-step) becomes
+SHAKE and RATTLE produce the same positions. The next step contains the
+momentum only in the sum $p_k + J_k^\top \lambda_k$, so the impulse of SHAKE
+is the sum of the two impulses of RATTLE,
+$\lambda_k = \mu_k + \bar{\lambda}_k$. In the notebook, a double pendulum of
+two masses of 1 kg on rods of 1 m runs for 500 steps with the published form
+of each method and with the general step. The positions agree to
+$2 \times 10^{-12}$ m. The momentum of SHAKE differs from that of RATTLE by up
+to 0.17 kg m/s before the projection and by less than $10^{-11}$ after it.
+Leimkuhler and Skeel [\[3\]](#ch15-leimkuhler1994) proved that both methods
+are symplectic, which now follows from the discrete principle of Chapter 14.
 
-$$
-P(r_k)^\top p_k + \underbrace{P(r_k)^\top J(q_k)^\top}_{=\,0} \lambda_k
- = - P(r_k)^\top \big( D_1 L_d + f_d^- \big) .
-$$
+The same choice of $L_d$ on $\mathrm{SO}(3) \times \mathbb{R}^3$ extends SHAKE
+and RATTLE to rigid bodies. The kick, drift and kick become those of
+[](#chapter11-eq-kick), and nothing else changes. Both methods evaluate the
+direction of the impulse at the start of the step. Position-based dynamics
+makes a different choice, which Section 3 examines.
 
-The second line, $\phi(q_{k+1}) = 0$, holds for every $r_{k+1}$. No
-approximation enters, so a configuration $r_{k+1}$ solves the reduced step
-exactly when $\varphi(r_{k+1})$ solves the constrained step.
+## 3. Implicit Euler and position-based dynamics
 
-The two steps produce the same motion to rounding error. The arm of seven
-links takes one step of 0.01 s with motor torques of up to 8 N m, once with 77
-unknowns and once with 7, and the poses differ by less than $10^{-14}$. A
-double pendulum of two rods of 1 m and 1 kg differs by $3 \times 10^{-16}$
-after one step and by $2 \times 10^{-13}$ after 100 steps. After 1,000 steps,
-the difference is $10^{-7}$, because the motion is chaotic and amplifies the
-rounding errors of the two computations. A trajectory that differs earlier or
-more strongly points to a mistake in one of the two programs.
-[Chapter 17](chapter17.md) uses this comparison as a test.
+Computer graphics prefers another step, because it returns a valid pose for
+every step size. It moves every body as if there were no joints and then
+moves the bodies back onto the constraints. We want to relate this step to the
+general one and to find out what it costs.
 
-A motor torque becomes the simplest possible force in joint coordinates. The
-torque $u_i$ of [](#chapter14-eq-torque) acts on the child and the parent of
-joint $i$, and its power is $u_i\, \dot{r}^i$. Pairing $\tilde{f} = P^\top f$
-with $\dot{r}$ gives the same power, so $\tilde{f} = u$.
+**Position-based dynamics** [\[4\]](#ch15-mueller2007) projects the free
+configuration $\tilde{q}$ onto the constraint:
 
-The impulses in the joints follow from a second linear solve:
-
-(chapter15-eq-recover)=
-$$
-J_k^\top \lambda_k
- = - \big( p_k + D_1 L_d(q_k, q_{k+1}) + f_d^-(q_k, q_{k+1}) \big) .
-$$
-
-The right-hand side is known after the step, and the equation has exactly one
-solution when $J_k$ has full rank. The momentum $p_k$ of the bodies is
-$D_2 L_d(q_{k-1}, q_k)$ plus the applied impulse of the previous step. For the
-arm, the largest component of a joint load is 89 N. Since this is the first
-step, the load is $2 \lambda_0 / h$, as Chapter 13 explained. The recovered
-loads agree with those of the constrained step to $10^{-9}$ N.
-
-The reduced step uses the discrete Lagrangian of the bodies. Part I used
-another discrete Lagrangian for the double pendulum, one that knew nothing of
-bodies. Section 4 relates the two.
-
-## 4. Restriction before and after discretization
-
-Part I wrote the Lagrangian of the double pendulum in joint angles and then
-applied a quadrature rule. The step of Section 3 applies the quadrature rule
-to the bodies and then inserts the joint angles. Two simulators that differ in
-this order disagree, although both are correct. We want to know how much.
-
-The two orders define two discrete Lagrangians for the same mechanism:
-
-(chapter15-eq-orders)=
+(chapter16-eq-pbd)=
 $$
 \begin{aligned}
-&h\, \tilde{L}\Big( r, \frac{r_{k+1} - r_k}{h} \Big)
-\quad \text{with} \quad
-\tilde{L}(r, \dot{r}) = L\big( \varphi(r), P(r)\, \dot{r} \big), \\
-&L_d\big( \varphi(r_k), \varphi(r_{k+1}) \big) .
+\tilde{q} &= q_k + h\, v_k + h^2 M^{-1} F, \\
+q_{k+1} &= \arg\min_{\phi(q) = 0}\; \tfrac{1}{2} (q - \tilde{q})^\top M (q - \tilde{q}),
+\qquad
+v_{k+1} = \frac{q_{k+1} - q_k}{h} .
 \end{aligned}
 $$
 
-In the first line, $r$ stands for the nodes of the quadrature rule on the
-straight line from $r_k$ to $r_{k+1}$. This is the discrete Lagrangian of
-[](#chapter04-eq-alpha). The second line is the discrete Lagrangian of Section
-3.
-Below, we describe the difference and measure it. Readers who need only the
-result can take from this section that both have order two.
+Here $F$ is the applied force. Below, we write the projection as a constrained
+step, locate the one place where it differs, and measure the effect. Readers
+who know that implicit Euler dissipates energy can skip to Section 4.
 
-The two discrete Lagrangians assume different motions between the ends of a
-step ([](#fig-step-paths)). When the joint angles move uniformly, each link
-swings on an arc about its hinge. When the bodies move uniformly on
-$\mathrm{SO}(3) \times \mathbb{R}^3$, each centre of mass follows a straight
-line, and the hinge opens slightly inside the step. The hinge is closed at
-both ends of every step in either case, which is all that the simulator
-reports.
+The projection is a step of the implicit Euler method with an impulse whose
+direction is evaluated at the end of the step:
 
-:::{figure} figures/StepPaths.svg
-:label: fig-step-paths
-:alt: Two drawings of a link that turns about a pivot during one step. Left: the centre of mass moves along an arc and the upper end of the link stays at the pivot. Right: the centre of mass moves along the straight chord, and the upper end of the link leaves the pivot between the two ends of the step.
+(chapter16-eq-implicit)=
+$$
+M (v_{k+1} - v_k) = h\, F + J(q_{k+1})^\top \lambda_k, \qquad
+q_{k+1} = q_k + h\, v_{k+1}, \qquad \phi(q_{k+1}) = 0 .
+$$
 
-The two orders of restriction and discretization assume different motions
-inside a step and agree on the constraint at its ends.
+At the minimum, the gradient $M (q_{k+1} - \tilde{q})$ is a combination of the
+rows of $J(q_{k+1})$, and dividing by $h$ gives the first equation. The
+semi-implicit Euler form of the variational step differs from
+[](#chapter16-eq-implicit) in one index: its impulse has the direction
+$J(q_k)$. No discrete Lagrangian produces the direction $J(q_{k+1})$. The
+published algorithm approximates the minimum by sweeps over the constraints.
+
+The direction at the end of the step removes energy whenever the rod pulls
+([](#fig-impulse-direction)). Consider a mass that moves on a circle from
+$x_{k-1}$ over $x_k$ to $x_{k+1}$ along two chords. The impulse of the
+variational step acts along the radius at $x_k$. It has opposite components
+along the two chords, so its work cancels when the chords are equally long.
+The radius at $x_{k+1}$ makes an acute angle with both chords, and a pull
+toward the centre along this radius opposes both. The pendulum of Chapter 14
+loses two thirds of its amplitude in 20 s, although no force in the model
+dissipates energy. A rod that pushes, as it does near the top of a slow full
+turn, adds energy by the same argument.
+
+:::{figure} figures/ImpulseDirection.svg
+:label: fig-impulse-direction
+:alt: The angle of a pendulum over 20 seconds. The blue curve, for the impulse direction at the start of the step, swings between plus and minus 57 degrees throughout. The red curve, for the direction at the end of the step, decays to 19 degrees.
+
+The direction of the impulse at the start of the step keeps the amplitude of
+the pendulum, whereas the direction at the end damps it.
 :::
 
-The two choices have the same order and errors of similar size:
+The damping depends on the step size and not on a physical parameter. In a
+game, it hides unwanted vibrations. In a model of a robot, it acts like
+friction that the robot does not have, and a controller tuned on the model
+overshoots on the hardware. The minimization form has an advantage that Part
+IV uses: a minimum exists for every step size. Adding a compliance to
+position-based dynamics gives XPBD [\[5\]](#ch15-macklin2016), which relates
+to [](#chapter16-eq-implicit) as Section 6 relates to Section 2.
 
-| Double pendulum from (0.5, 0.3) rad, $h = 0.01$ s | Restrict, then discretize | Discretize, then restrict |
-|---|---|---|
-| Error of the angles after 1 s | $5.3 \times 10^{-5}$ rad | $6.6 \times 10^{-5}$ rad |
-| Largest energy error in 60 s | $8.1 \times 10^{-4}$ J | $9.1 \times 10^{-4}$ J |
+The remaining choices concern the constraint function $\phi$ and apply to
+either step. Section 4 lists the functions for the joints of a robot.
 
-Halving the step divides the error of the angles by four in both columns, and
-the energy error does not grow. Which choice has the smaller error, and by how
-much, depends on the motion. A comparison between two simulators should
-therefore expect a difference of order $h^2$ unless both use the same discrete
-Lagrangian.
+## 4. Joints between two bodies
 
-The order matters for the structure of the equations. In body coordinates, the
-kinetic energy has a constant mass matrix. In joint angles, the mass matrix
-$M(r) = P^\top M P$ depends on the configuration, and its derivatives are the
-Coriolis terms of [](#chapter03-eq-manipulator). A simulator that discretizes
-first never forms them. Both columns assume that joint coordinates exist
-everywhere on $\mathcal{N}$, which fails for some joints.
+Sections 2 and 3 used rods, whereas a robot has hinges and sliders. A
+simulator needs one function $\phi$ for each joint type, its Jacobian, and the
+meaning of its multipliers. We want functions that depend only on the poses of
+the two bodies, so that one mechanism can combine them freely.
 
-## 5. The discrete null-space method
+Five functions of the two poses describe the common joints
+([](#fig-joint-types)):
 
-Some mechanisms have no joint coordinates that a simulator can use everywhere.
-No three angles describe all rotations of a ball joint without a singularity,
-and a closed loop has no forward kinematics in closed form. The multipliers
-can be removed for these mechanisms as well, because Section 3 used only one
-property of $P$, that $J P = 0$.
-
-The **discrete null-space method** [\[1\]](#ch15-betsch2006),
-[\[2\]](#ch15-leyendecker2008) keeps the poses and removes the impulses:
-
-(chapter15-eq-null-space)=
-$$
-P_k^\top \Big( p_k + D_1 L_d(q_k, q_{k+1}) + f_d^-(q_k, q_{k+1}) \Big) = 0,
-\quad \phi(q_{k+1}) = 0, \quad J(q_k)\, P_k = 0 .
-$$
-
-Here $P_k$ is any $d \times n$ matrix whose columns form a basis of the null
-space of $J(q_k)$. The first equation has $n$ components and the second has
-$m$, so the system has $d$ equations for the $d$ unknowns of $q_{k+1}$. Below,
-we explain where $P_k$ comes from and mention a second remedy for ball joints.
-Readers who simulate hinges only can skip to Section 6.
-
-The basis is computed once per step at a known configuration. A QR
-factorization of $J_k^\top$ yields one: its last $n$ columns are perpendicular
-to the rows of $J_k$. No derivative of $P_k$ is needed, because $q_k$ does not
-change during the Newton iterations. For the arm of seven links, the
-null-space step has 42 unknowns instead of 77 and reproduces the constrained
-step to $10^{-14}$. For special mechanisms, $P_k$ is known in closed form, and
-Betsch and Leyendecker [\[1\]](#ch15-betsch2006) list it for the common
-joints.
-
-A ball joint also has good coordinates when the coordinates form a group. The
-relative rotation $R \in \mathrm{SO}(3)$ of the two bodies describes every
-position of the joint, and $\varphi(R)$ is defined everywhere. The derivations
-of Sections 2 and 3 carry over when $r + \rho$ is replaced by
-$r \exp(\hat{\rho})$ and the reduced step is a step on a group, as in
-[Chapter 9](chapter09.md). The joint coordinates of a mechanism are then an
-element of a product of groups, one factor per joint. Section 6 uses this for
-a robot that is not attached to the world.
-
-## 6. Free bases, closed loops and the choice of coordinates
-
-The arm of Section 3 is bolted to a table and forms a chain. A satellite with
-an arm floats freely, a humanoid touches the ground only at times, and a
-gripper with linkages contains loops. We want to extend the reduced step to
-these mechanisms and then decide which formulation the simulator of this book
-uses.
-
-A robot with a free base has the pose of the base among its coordinates:
-
-(chapter15-eq-free-base)=
-$$
-r = (q_{\text{base}},\, r^1, \dots, r^n) \in
-\mathrm{SO}(3) \times \mathbb{R}^3 \times \mathbb{R}^n .
-$$
-
-Forward kinematics starts from $q_{\text{base}}$ instead of the world, and the
-reduced step runs on this product group. In the notebook, a base of 10 kg
-carries an arm of two links of 2 kg each in empty space. Motor torques turn
-the shoulder by 156 degrees relative to the base, and the base turns back by
-59 degrees. The torques are internal and $\tilde{L}_d$ does not change when
-the whole robot moves, so the total momentum stays at zero. The simulation
-keeps it below $10^{-12}$. The attitude controller of a satellite has to
-compensate for this reaction.
-
-A closed loop is a tree with one additional joint ([](#fig-four-bar)):
-
-(chapter15-eq-loop)=
-$$
-q = \varphi(r) \ \text{ for the tree}, \qquad
-\phi_{\text{cut}}\big( \varphi(r) \big) = 0 \ \text{ for the joint that was cut} .
-$$
-
-Cutting one joint of the loop leaves a tree, whose joint angles are free
-coordinates. The cut joint remains as a constraint on these angles, with the
-Jacobian $J_{\text{cut}}\, P$. The step is the constrained step of Chapter 13
-for the discrete Lagrangian $\tilde{L}_d$. A four-bar linkage has three angles
-and two equations in the plane, compared with 18 pose variables and 17
-equations without angles. Over 5 s, the two simulations agree to $10^{-11}$.
-Four complete hinges would give 20 equations of rank 17, and the compliance of
-[](#chapter13-eq-compliance) would have to resolve the redundancy.
-
-:::{figure} figures/FourBar.svg
-:label: fig-four-bar
-:alt: Left: crank, coupler and rocker form a closed loop with the ground. Right: the joint between coupler and rocker is cut. The crank carries the coupler and the rocker stands alone, and a dashed red line marks the gap that the constraint has to close.
-
-Cutting one joint turns a closed loop into a tree, and the gap at the cut
-becomes a constraint on the joint angles.
+:::{div}
+:class: keys-2
+| Joint | $\phi(q_a, q_b)$ | Equations | Free motions |
+|---|---|---|---|
+| Rod | $\lVert d \rVert - \ell$ | 1 | 5 |
+| Ball joint | $d$ | 3 | 3 |
+| Hinge | $\big( d,\; N \Delta\, s \big)$ | 5 | 1 |
+| Slider | $\big( N R_a^\top d,\; \tfrac{1}{2} (\Delta - \Delta^\top)^\vee \big)$ | 5 | 1 |
+| Weld | $\big( d,\; \tfrac{1}{2} (\Delta - \Delta^\top)^\vee \big)$ | 6 | 0 |
 :::
 
-The two formulations differ in cost and convenience and not in the motion:
+The parent body has the pose $q_a = (R_a, x_a)$ and the child body
+$q_b = (R_b, x_b)$. The vector $d = (x_b + R_b\, r_b) - (x_a + R_a\, r_a)$
+points from the joint position $r_a$ on the parent to the joint position $r_b$
+on the child, and $\Delta = R_a^\top R_b$ is the relative rotation. The unit
+vector $s$ is the axis of the joint, the rows of the $2 \times 3$ matrix $N$
+are two unit vectors perpendicular to $s$, and $^\vee$ turns a skew-symmetric
+matrix into a vector. Below, we explain the entries, differentiate them, and
+interpret their multipliers. Readers who have built such a table can skip to
+Section 5.
 
-| | Poses and impulses | Joint coordinates |
-|---|---|---|
-| Unknowns for a chain of $n$ hinges | $11 n$ | $n$ |
-| Matrix of a Newton iteration | Sparse, follows the joints | Dense |
-| Closed loop | One more joint | One joint kept as a constraint |
-| Impulse of a contact | Acts on two bodies | Acts on all joints up to the base |
-| Joint loads | Part of the solution | A second linear solve |
-| Constraint error | Tolerance of Newton's method | Zero by construction |
+:::{figure} figures/JointTypes.svg
+:label: fig-joint-types
+:alt: Five drawings of a parent body and a child body. Rod: 1 equation, 5 free motions. Ball joint: 3 equations, 3 free motions. Hinge: 5 equations, 1 free motion. Slider: 5 equations, 1 free motion. Weld: 6 equations, no free motion.
 
-Robotics algorithms such as those of Featherstone
-[\[3\]](#ch15-featherstone2008) and the variational integrators of Johnson and
-Murphey [\[4\]](#ch15-johnson2009) use the right column. The simulator of this
-book uses the left column. Its bodies are objects that touch each other,
-whereas joints are few, and a contact that acts on two bodies only keeps the
-equations uniform. The sparse matrix makes the cost of a chain proportional to
-$n$, as [Chapter 16](chapter16.md) shows.
+Each joint removes as many of the six relative motions of two bodies as its
+function $\phi$ has equations.
+:::
+
+Each function sets the forbidden relative motions to zero. The ball joint
+keeps two points together. The hinge adds that the axis $s$ of the child,
+seen from the parent, has no component perpendicular to the axis of the
+parent. The slider lets $d$ grow along $s$ and forbids relative rotation,
+because the skew-symmetric part of $\Delta$ vanishes for $\Delta = I$. It also
+vanishes for a rotation by 180 degrees. Newton's method starts from the
+previous configuration and therefore stays at $\Delta = I$. Dropping rows
+gives more joints: with one row of $N$ instead of two, the hinge becomes a
+universal joint.
+
+The Jacobian of a joint has one block for each body:
+
+(chapter16-eq-joint-jacobian)=
+$$
+J_{\text{ball}} =
+\begin{bmatrix} R_a \hat{r}_a & -I & -R_b \hat{r}_b & I \end{bmatrix},
+\qquad
+J_{\text{tilt}} = N \hat{s}
+\begin{bmatrix} I & 0 & -\Delta & 0 \end{bmatrix} .
+$$
+
+The columns belong to
+$(\eta_{\omega,a}, \eta_{\nu,a}, \eta_{\omega,b}, \eta_{\nu,b})$, the
+displacements of the two bodies in $\mathrm{SO}(3) \times \mathbb{R}^3$. The
+first matrix follows from
+$R \exp(\hat{\eta})\, r = R r - R \hat{r}\, \eta + \dots$. The second is the
+derivative of $N \Delta s$ at a configuration where the hinge is closed, and
+it says that the relative angular velocity $\Delta\, \omega_b - \omega_a$ is
+parallel to $s$. The code obtains both by automatic differentiation, and the
+notebook asserts that they agree.
+
+The multipliers of a joint are the loads that it carries. For a hinge,
+$\lambda_k / h$ consists of the three components of the force between the
+bodies and of two torques that keep the axes aligned. A force sensor in the
+wrist of a robot measures the same numbers. Every joint of the table gives the
+pair of bodies zero total momentum, because a closed joint stays closed when
+both bodies move together. The notebook verifies $J\, \xi = 0$ for all six
+motions of the world and all five joints.
+
+The step does not depend on how a joint is written. Two functions with the
+same zero set and full rank have Jacobians whose rows span the same space, so
+the same impulses are available and the same configurations are allowed. The
+notebook replaces $\lVert x \rVert - \ell$ by
+$\tfrac{1}{2} (\lVert x \rVert^2 - \ell^2)$, and the pendulum moves on the
+same path to $10^{-13}$ m. Only the numerical value of $\lambda$ changes. With
+a compliance, the choice matters, because $\Gamma$ relates $\lambda$ to the
+size of $\phi$.
+
+These joints are passive, whereas a robot drives its joints. Section 5 adds
+the motor.
+
+## 5. Motors: prescribed angles and applied torques
+
+A robot arm moves because motors turn its hinges. The five functions of
+Section 4 leave the angle of a hinge free, so the motor must either determine
+the angle or push it. The two options correspond to the two kinds of commands
+that robots accept, position commands and torque commands.
+
+A servo that follows a position command adds one row to the hinge:
+
+(chapter16-eq-servo)=
+$$
+\phi_{\text{servo}}(q_a, q_b, t) = \theta(q_a, q_b) - \theta_d(t), \qquad
+\phi_{\text{servo}}(q_{k+1}, t_{k+1}) = 0 .
+$$
+
+Here $\theta$ is the joint angle as a function of the two poses, and
+$\theta_d$ is the command. The target shifts $\phi$ by a number that is known
+in advance, so the Jacobian and the step stay the same. A servo adds energy to
+the system, because the target moves while the impulse acts.
+
+The multiplier of the servo is the torque of the motor. A uniform link of 1 kg
+and 1 m hangs from a hinge, and the servo raises it from rest to the
+horizontal in 1 s with $\theta_d(t) = \tfrac{\pi}{4} (1 - \cos \pi t)$. The
+torque that this motion requires is the inertia times $\ddot{\theta}_d$ plus
+the moment of gravity, and its maximum is 3.473 N m. The simulated
+$\lambda_k / h$ reaches the same maximum. The first impulse covers half an
+interval and gives half of the torque, as in Chapter 14. From the second step
+on, the error is below $1.4 \times 10^{-3}$ N m at $h = 0.02$ s and below
+$3.6 \times 10^{-4}$ N m at $h = 0.01$ s, which is order two. A simulator with
+servo constraints thus computes the inverse dynamics of a mechanism.
+
+A motor that follows a torque command is an applied force:
+
+(chapter16-eq-torque)=
+$$
+f_{\omega,b} = u\, R_b^\top R_a\, s, \qquad f_{\omega,a} = -u\, s .
+$$
+
+The torque $u$ turns the child about the axis $s$ of the parent, and the
+opposite torque acts on the parent. Both enter the step through $f_d^-$ and
+$f_d^+$, and no constraint is added. The two torques cancel in the world
+frame, so a motor inside a mechanism leaves the total angular momentum
+unchanged.
+
+Servos and joints were exact so far. Real ones give way under load, and a
+simulator can represent this with the compliance $\Gamma$.
+
+## 6. Soft constraints: springs, ERP and CFM
+
+A rubber bushing, a gear train and a tendon all resist a displacement without
+forbidding it. A spring models them, but an explicit spring limits the step
+size: a mass of 1 kg on a spring of $10^6$ N/m needs $h < 2$ ms. We want to
+represent a spring and a damper of any stiffness at the step size of the
+simulation.
+
+A compliance and a target turn a constraint into a spring with a damper:
+
+(chapter16-eq-soft)=
+$$
+\phi(q_{k+1}) + \Gamma \lambda_k = b_k, \qquad
+\Gamma = \frac{1}{h\, k + d}, \qquad
+b_k = \frac{d}{h\, k + d}\, \phi(q_k) .
+$$
+
+Here $k$ is the stiffness, in N/m for a constraint on a length, and $d$ is the
+damping, in N s/m. Below, we derive the two parameters, translate them into
+the parameters of physics engines, and check that the step stays stable.
+Readers who know implicit springs can skip to the summary.
+
+The parameters follow from the law of the spring and the damper at the end of
+the step:
+
+$$
+\frac{\lambda_k}{h} = -k\, \phi(q_{k+1})
+ - d\, \frac{\phi(q_{k+1}) - \phi(q_k)}{h} .
+$$
+
+Collecting $\phi(q_{k+1})$ and dividing by $h k + d$ gives
+[](#chapter16-eq-soft). For $d = 0$, it is the compliance
+[](#chapter15-eq-compliance). For $k \to \infty$, $\Gamma$ and $b_k$ vanish
+and the constraint becomes exact.
+
+Physics engines state the same law for the velocity and call its parameters
+**ERP** and **CFM** [\[6\]](#ch15-ode):
+
+(chapter16-eq-erp)=
+$$
+J v_{k+1} = - \frac{\mathrm{ERP}}{h}\, \phi(q_k)
+ - \mathrm{CFM}\, \frac{\lambda_k}{h}, \quad
+\mathrm{ERP} = \frac{h\, k}{h\, k + d}, \quad
+\mathrm{CFM} = \frac{1}{h\, k + d} .
+$$
+
+The names stand for error reduction parameter and constraint force mixing.
+Replacing $\phi(q_{k+1})$ in [](#chapter16-eq-soft) by the linear
+approximation $\phi(q_k) + h\, J v_{k+1}$ gives this form, and for a linear
+constraint the two agree to rounding error in the notebook. A user who sets
+ERP and CFM by hand therefore sets a stiffness and a damping that change when
+the step size changes. Setting $k$ and $d$ and computing the two parameters
+from them avoids this. The table of Chapter 14 contains the case
+$\mathrm{ERP} = 0.2$ and $\mathrm{CFM} = 0$, which no spring and damper of
+finite size produce.
+
+The soft constraint is stable for every stiffness. A mass of 1 kg on
+$k = 10^6$ N/m settles at the exact elongation $m g / k = 9.81$ µm with
+$h = 10$ ms, five times the limit of the explicit spring. The step does not
+resolve the vibration of such a spring, whose period is 6 ms. It damps the
+vibration instead, because the force is evaluated at the end of the step, as
+in Section 3. To see the vibration, a user must choose a step that resolves it
+and move the spring into the potential $V$.
+
+A soft joint conserves the angular momentum only if a common rotation of the
+two bodies leaves its function $\phi$ unchanged. The gap $d$ of the ball
+joint, the hinge and the weld is expressed in world axes and turns with the
+bodies. As long as the joint is closed, $d$ is zero and this makes no
+difference. An open gap lets the two opposite impulses exert a small torque on
+the pair. Two free bodies on a ball joint of $10^3$ N/m, with an angular
+momentum of 0.18 kg m²/s, change it by $1.1 \times 10^{-4}$ kg m²/s in 1,000
+steps. With the gap in the axes of the parent, $R_a^\top d$, the change is
+below $10^{-12}$.
+
+The general step now covers rigid joints, driven joints and soft joints. In
+all of them, the simulator stores six numbers per body and one multiplier per
+equation. A serial arm of seven links has seven degrees of freedom and
+seventy-seven unknowns in this form, which raises the question of whether the
+multipliers can be avoided.
 
 ## 7. Summary
 
 Three things carry forward from this chapter.
 
-- Forward kinematics $q = \varphi(r)$ parametrizes the constraint set, and its
-  derivative $P(r)$ spans the null space of the constraint Jacobian,
-  $J P = 0$. Multiplying the momentum balance by $P^\top$ removes the
-  multipliers.
-- The reduced step [](#chapter15-eq-reduced), with the discrete Lagrangian
-  $L_d(\varphi(r_k), \varphi(r_{k+1}))$, and the constrained step
-  [](#chapter13-eq-step) are the same map. Discretizing in joint angles, as in
-  Part I, is a different integrator of the same order.
-- The discrete null-space method [](#chapter15-eq-null-space) removes the
-  multipliers without coordinates. Free bases add a pose to the coordinates,
-  and a closed loop keeps one joint as a constraint.
+- SHAKE [](#chapter16-eq-shake) and RATTLE [](#chapter16-eq-rattle) are the
+  constrained step with the trapezoidal discrete Lagrangian. They produce the
+  same positions, and RATTLE also projects the momentum.
+- Evaluating the impulse direction at $q_{k+1}$ gives implicit Euler and
+  position-based dynamics [](#chapter16-eq-implicit). The constraint still
+  holds, but the step is no longer variational and damps the motion while the
+  joints pull.
+- A joint is a function $\phi(q_a, q_b)$ of two poses, a servo adds the row
+  $\theta - \theta_d(t)$, and the pair $\Gamma = 1 / (h k + d)$ and
+  $b_k = d\, \Gamma\, \phi(q_k)$ softens either into a spring with a damper.
 
-**Where this leads.** In [Chapter 16](chapter16.md), the constrained step
-becomes code. It consists of a protocol for constraints, one class per joint,
-and a solver that follows the tree of the mechanism. In [Chapter
-17](chapter17.md), the double pendulum of Part I runs as two bodies with
-hinges, and the equality of Section 3 tests the implementation.
+**Where this leads.** In [Chapter 16](chapter16.md), the free motions of the
+joints become coordinates, which removes the multipliers. In
+[Chapter 17](chapter17.md), each joint of the table becomes a class. In
+Part IV, a contact between two bodies uses the same Jacobian as a ball joint,
+with an impulse restricted to a cone, and the compliance
+[](#chapter16-eq-soft) turns into the contact models of physics engines.
 
-(chapter15-references)=
+(chapter16-references)=
 ## 8. References
 
-(ch15-betsch2006)=
-\[1\] P. Betsch and S. Leyendecker,
-[The discrete null space method for the energy consistent integration of
-constrained mechanical systems. Part II: multibody
-dynamics](https://doi.org/10.1002/nme.1639), *International Journal for
-Numerical Methods in Engineering*, 67(4):499-552, 2006. Null-space matrices
-for joints and multibody systems.
+(ch15-ryckaert1977)=
+\[1\] J.-P. Ryckaert, G. Ciccotti, and H. J. C. Berendsen,
+[Numerical integration of the Cartesian equations of motion of a system with
+constraints: molecular dynamics of
+n-alkanes](https://doi.org/10.1016/0021-9991(77)90098-5), *Journal of
+Computational Physics*, 23(3):327-341, 1977. The SHAKE method.
 
-(ch15-leyendecker2008)=
-\[2\] S. Leyendecker, J. E. Marsden, and M. Ortiz,
-[Variational integrators for constrained dynamical
-systems](https://doi.org/10.1002/zamm.200700173), *ZAMM*, 88(9):677-708, 2008.
-The null-space method for variational integrators.
+(ch15-andersen1983)=
+\[2\] H. C. Andersen,
+[Rattle: a "velocity" version of the Shake algorithm for molecular dynamics
+calculations](https://doi.org/10.1016/0021-9991(83)90014-1), *Journal of
+Computational Physics*, 52(1):24-34, 1983. The one-step form with velocities
+on the constraint.
 
-(ch15-featherstone2008)=
-\[3\] R. Featherstone, [*Rigid Body Dynamics
-Algorithms*](https://doi.org/10.1007/978-1-4899-7560-7), Springer, 2008.
-Recursive algorithms for mechanisms in joint coordinates.
+(ch15-leimkuhler1994)=
+\[3\] B. J. Leimkuhler and R. D. Skeel,
+[Symplectic numerical integrators in constrained Hamiltonian
+systems](https://doi.org/10.1006/jcph.1994.1085), *Journal of Computational
+Physics*, 112(1):117-125, 1994. The proof that SHAKE and RATTLE are equivalent
+and symplectic.
 
-(ch15-johnson2009)=
-\[4\] E. R. Johnson and T. D. Murphey,
-[Scalable variational integrators for constrained mechanical systems in
-generalized coordinates](https://doi.org/10.1109/TRO.2009.2032955), *IEEE
-Transactions on Robotics*, 25(6):1249-1261, 2009. Variational integrators for
-trees and loops in joint coordinates.
+(ch15-mueller2007)=
+\[4\] M. Müller, B. Heidelberger, M. Hennix, and J. Ratcliff,
+[Position based dynamics](https://doi.org/10.1016/j.jvcir.2007.01.005),
+*Journal of Visual Communication and Image Representation*, 18(2):109-118,
+2007. Projection of positions onto constraints for interactive simulation.
+
+(ch15-macklin2016)=
+\[5\] M. Macklin, M. Müller, and N. Chentanez,
+[XPBD: position-based simulation of compliant constrained
+dynamics](https://doi.org/10.1145/2994258.2994272), *Proceedings of the 9th
+International Conference on Motion in Games*, 49-54, 2016. Compliance in
+position-based dynamics.
+
+(ch15-ode)=
+\[6\] R. Smith,
+[Open Dynamics Engine user guide](https://ode.org/ode-latest-userguide.html),
+Section 3.8, 2006. The parameters ERP and CFM and their relation to a spring
+and a damper.
 
 ---
 
-Previous: [Chapter 14: Constraint methods and joints as special cases](chapter14.md).
-Next: [Chapter 16: Constraints and joints in code](chapter16.md).
+Previous: [Chapter 14: Constraints and Lagrange multipliers](chapter14.md).
+Next: [Chapter 16: Minimal coordinates and the null-space method](chapter16.md).

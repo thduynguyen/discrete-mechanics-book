@@ -2,419 +2,463 @@
 numbering:
   enumerator: 28.%s
 ---
-# Chapter 28: Impact times as variables of the action
+# Chapter 28: Rolling without slipping
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-The rocking block of [Chapter 23](chapter23.md) comes to rest too early,
-because each impact falls between two nodes of its trajectory. With a step of
-10 ms, the block swings back to 0.081 rad after the first impact, whereas the
-exact tilt is 0.123 rad. A step of 1.25 ms still leaves an error of 4 percent,
-because the error only halves with the step. The better integrators of
-[Chapter 26](chapter26.md) do not help. The error comes from the time of the
-impact, which no node represents.
+A skate that turns on a slope never reaches the bottom. Released at rest on a
+slope of 30 degrees with a slow rotation of 2 rad/s, it glides downhill,
+curves, and climbs back to its starting height. It repeats this forever, moves
+across the slope at 1.2 m/s on average, and never glides more than 0.61 m down
+the slope. A simulator that forbids the sideways motion of the blade in the
+most obvious way loses this property. With a step of 10 ms, its skate slides
+down by 25 mm in every second.
 
-In this chapter, we let the action vary over the time of an impact. The
-variation gives the missing equation, a balance of energy, and with it the law
-of elastic impact. We then place a node at the impact, add friction and the
-loss of energy from Part IV, and recover order two for the rocking block. We
-assume Chapters 2, 14, 18 to 20, 23 and 27. Every number comes from the
-companion notebook [chapter28_examples.ipynb](chapter28_examples.ipynb), which
-asserts it. Readers who only want the algorithm can go to Section 4 after
-[](#chapter28-eq-impact).
+In this chapter, we extend the discrete principle to constraints on
+velocities, such as those of a blade, a wheel and a rolling ball. We show why
+Part III does not cover them, state the rule for their variations, and derive
+a time step. A sticking contact of Part IV turns out to be such a constraint,
+and the theory removes the slip that Chapter 24 observed. We assume Chapters
+9, 13 and 19. Every number comes from the companion notebook
+[chapter28_examples.ipynb](chapter28_examples.ipynb), which asserts it.
+Readers who only want to remove the slip of a contact can go to Section 4.
 
-## 1. Variation of the time of an impact
+## 1. Constraints on velocities
 
-Every variation so far kept the times of the nodes fixed. The configurations
-$q_k$ varied, and the times $t_k = k h$ did not. An impact has a time of its
-own, which depends on the motion. We want the principle to determine this time
-and the velocities after the impact.
+A car reaches every parking space although it cannot move sideways. Its wheels
+forbid one direction of motion at every instant, and yet no position and no
+heading is out of reach. The joints of Part III work differently. A function
+$\phi(q) = 0$ removes configurations. For the car, we need a constraint that
+removes velocities and leaves all configurations.
 
-A variation of the time of an event gives one more equation, the balance of
-energy:
+A **velocity constraint** is a linear equation for the body velocity:
 
-(chapter28-eq-energy)=
+(chapter29-eq-constraint)=
 $$
-\frac{\partial S}{\partial t_c} = E(t_c^{+}) - E(t_c^{-}) = 0 .
-$$
-
-Here $S$ is the action of a path that passes through the configuration $q_c$
-at the time $t_c$, and the superscripts mark the values just before and just
-after this time. Below, we derive the equation and combine it with the
-condition for the configuration. Readers who know the Hamilton-Jacobi equation
-can skip the next paragraph.
-
-The action of a motion between two fixed configurations decreases with the
-available time at the rate $E$. Along the motion itself, the action grows at
-the rate $L$. This rate consists of $p \cdot \dot{q}$, because the final
-configuration moves, and of $\partial S / \partial T$, because the duration
-$T$ grows. Hence $\partial S / \partial T = L - p \cdot \dot{q} = -E$. The
-event ends one piece of the path and begins another. A later event lengthens
-the first piece and shortens the second, which gives [](#chapter28-eq-energy).
-
-At an impact, the configuration may vary only along the surface of contact:
-
-(chapter28-eq-jump)=
-$$
-\phi(q_c) = 0, \qquad
-p^{+} - p^{-} = J(q_c)^\top \lambda, \qquad E^{+} = E^{-} .
+A(q)\, v = c(q) .
 $$
 
-The variation at $t_c$ satisfies $J(q_c)\, \eta_c = 0$, since the path has to
-touch the floor. The boundary terms of the two pieces leave
-$(p^{-} - p^{+}) \cdot \eta_c = 0$ for all these $\eta_c$, so the momentum
-jumps by a multiple of the row $J(q_c)$. The factor $\lambda$ is the impulse
-of the impact.
+Here the rows of the matrix $A(q)$ are the forbidden directions of motion, and
+$c(q)$ is the velocity of the support, zero for a floor at rest. For a skate
+at the position $(x, y)$ with the heading $\theta$, the only row is
+$A = (-\sin\theta, \cos\theta, 0)$. For a ball on a turntable that turns with
+the angular velocity $\Omega$, $c$ is the velocity of the table under the
+ball. Below, we show how to tell such a constraint from a joint. Readers who
+know nonholonomic constraints can skip to Section 2.
 
-These conditions are the law of elastic impact. With $W = J M^{-1} J^\top$ and
-the approach velocity $u^{-} = J M^{-1} p^{-}$, the balance of energy reads
-$\lambda\, (u^{-} + \tfrac{1}{2} W \lambda) = 0$. The solution $\lambda = 0$
-lets the body pass through the floor, which the gap excludes. The other
-solution $\lambda = -2 u^{-} / W$ reverses the normal velocity and leaves the
-tangential momentum unchanged. This is the coefficient of restitution $e = 1$
-of [Chapter 18](chapter18.md) without friction.
+Some velocity constraints are derivatives of joints. The equation
+$\phi(q) = 0$ has the derivative $J(q)\, v = 0$, which has the form
+[](#chapter29-eq-constraint) with $c = 0$. If a function $\phi$ exists whose
+Jacobian $J$ admits the same velocities as $A$, the constraint is a joint, and
+Part III applies. If no such function exists, the constraint is
+**nonholonomic**.
 
-The continuous principle thus contains an impact law. The discrete principle
-needs a node at the time $t_c$.
+Two admissible motions reveal the difference. Let the car drive forward by a
+small $\varepsilon$, turn by $\varepsilon$, drive back and turn back. Every
+part of this motion is admissible, and at the end the car has moved sideways
+by $\varepsilon^2$. In the axes of the car, both velocities are the same
+vectors at every pose, and the bracket of Chapter 8 measures the displacement,
+$[\text{drive}, \text{turn}] = \pm\, \text{sideways}$. If $A$ changes with $q$
+in body axes, the bracket of two velocity fields takes its place. If the
+brackets of all admissible velocities are admissible, a function $\phi$
+exists. If one of them is not, the constraint is nonholonomic. This is the
+theorem of Frobenius, which Bloch explains with many examples
+[\[1\]](#ch28-bloch2015).
 
-## 2. The discrete action with an impact node
+A nonholonomic constraint has no function whose value a simulator could keep
+at zero. We have to put the velocity constraint into the principle itself.
 
-The time of an impact lies strictly inside a step in almost every case. The
-step has to be divided there, and the lengths of the two parts are unknown. We
-want a discrete action in which this division is a variable like any other.
+## 2. The principle for velocity constraints
 
-The step that contains the impact is split into two parts of the lengths
-$\alpha h$ and $(1 - \alpha) h$:
+The principle of Part I needs a rule for the variations. It compares the
+motion with neighbouring paths, and the constraint restricts either the
+neighbouring paths or the variations that lead to them. For a joint, both
+rules describe the same comparison. For a skate, they do not. We have to
+decide which rule describes a real skate.
 
-(chapter28-eq-action)=
+The variations satisfy the same linear condition as the velocities:
+
+(chapter29-eq-principle)=
 $$
-S_d = \dots + L_d(q_k, q_c, \alpha h)
- + L_d\big( q_c, q_{k+1}, (1 - \alpha) h \big) + \dots,
-\qquad \phi(q_c) = 0 .
+\delta \int_{t_0}^{t_1} L(q, v)\, dt = 0
+\quad \text{for all } \eta \text{ with } A(q)\, \eta = 0,
+\qquad A(q)\, v = c(q) .
 $$
 
-Here the length of the step has become an argument of the discrete Lagrangian,
-and $0 < \alpha < 1$. The new variables are the **impact node** $q_c$ and the
-fraction $\alpha$. Fetecau, Marsden, Ortiz and West introduced this action
-[\[1\]](#ch28-fetecau2003). Below, we derive its equations and then change one
-of them. Readers who only need the final method can skip to Section 3.
+Here $\eta = q^{-1} \delta q$ is the variation of Chapter 8, zero at both
+ends. The rule states what the blade can do. It pushes sideways, so its
+virtual work vanishes for every variation along the blade and for every
+rotation of the skate. The velocity $c$ of the support does not appear in the
+condition for $\eta$, because a variation compares two positions at the same
+time. Below, we derive the equation of motion and compare the rule with the
+alternative. Readers who accept [](#chapter29-eq-motion) can skip to Section
+3.
 
-The equations of the impact node follow from the variations of $q_c$ and
-$\alpha$:
+The principle is equivalent to an equation of motion with constraint forces:
 
-(chapter28-eq-discrete-jump)=
+(chapter29-eq-motion)=
+$$
+\dot{p} = \mathrm{ad}_v^\top p + \frac{\partial L}{\partial q}
+ + A(q)^\top \lambda, \qquad A(q)\, v = c(q) .
+$$
+
+The derivation is that of Chapter 14. The variation of the action pairs the
+residual $\dot{p} - \mathrm{ad}_v^\top p - \frac{\partial L}{\partial q}$ with
+$\eta$. The pairing vanishes for every $\eta$ in the null space of $A$, so the
+residual is a combination $A^\top \lambda$ of the rows of $A$. The multiplier
+$\lambda$ is the force of the blade.
+
+Varying only admissible paths gives another motion. One could restrict the
+paths to those with $A(q)\, v = c(q)$ and make the action stationary among
+them. The resulting equations contain the rate of $\lambda$ and predict other
+trajectories. Lewis and Murray measured a ball that rolls on a rotating table
+[\[2\]](#ch28-lewis1995). With friction added, the equations
+[](#chapter29-eq-motion) reproduced the measurement, and no solution of the
+other equations resembled it. The other principle answers a different
+question: it yields the cheapest path of a car that a controller steers.
+
+The constraint forces do no work on a support at rest. Their power is
+$(A^\top \lambda) \cdot v = \lambda \cdot c$, which vanishes for $c = 0$. The
+energy of the skate is therefore constant. A turntable does work on the ball,
+and its motor supplies the power $\lambda \cdot c$.
+
+## 3. The discrete principle
+
+A path of configurations contains no velocity at a node. Each configuration
+$q_k$ lies between two steps with two velocities, and the condition
+$A(q)\, v = c(q)$ needs one configuration and one velocity. We have to choose
+where within a step the constraint holds. This choice decides whether the
+skate slides down the slope.
+
+A discrete step combines the momentum balance at $q_k$ with a constraint in
+the middle of the step:
+
+(chapter29-eq-step)=
 $$
 \begin{aligned}
-D_2 L_d(q_k, q_c, \alpha h) + D_1 L_d\big( q_c, q_{k+1}, (1 - \alpha) h \big)
- + J(q_c)^\top \lambda &= 0, \\
-E_d(q_k, q_c, \alpha h) - E_d\big( q_c, q_{k+1}, (1 - \alpha) h \big) &= 0, \\
-E_d &= -\frac{\partial L_d}{\partial h} .
+p_k + A(q_k)^\top \lambda_k &= -D_1 L_d(q_k, q_{k+1}), \\
+A(q_{k+1/2})\, v_k &= c(q_{k+1/2}), \qquad
+ q_{k+1/2} = q_k\, \psi\big( \tfrac{h}{2} v_k \big), \\
+p_{k+1} &= D_2 L_d(q_k, q_{k+1}) .
 \end{aligned}
 $$
 
-The momentum balance at $q_k$ and the condition $\phi(q_c) = 0$ determine
-$q_c$ and $\alpha$. The first two lines then determine $q_{k+1}$ and
-$\lambda$. The **discrete energy** $E_d$ is the discrete counterpart of
-$E = -\partial S / \partial T$. The map from $(q_k, p_k)$ to
-$(q_{k+1}, p_{k+1})$ is symplectic. The bound on the energy error in Chapter 2
-does not follow from this property, because it needs the same smooth map in
-every step, and $\alpha$ changes from impact to impact.
+Here $v_k$ is the velocity of the step [](#chapter11-eq-velocity), and
+$\lambda_k$ is the impulse of the constraint at $q_k$. The first line follows
+from the discrete principle, whose variations at $q_k$ satisfy
+$A(q_k)\, \eta_k = 0$. Cortés and Martínez introduced this kind of step
+[\[3\]](#ch28-cortes2001). Compared with the constrained step
+[](#chapter15-eq-step) of Part III, only the second line is new. Below, we
+compare two places for the constraint and list what the step conserves.
+Readers who only want to use the step can skip to Section 5.
 
-The discrete energy lets the true energy wander. It differs from the energy of
-the system by a term proportional to the square of the step, and the two parts
-have different lengths. Each impact therefore changes the true energy by an
-amount of order $h^2$, whose sign depends on where the impact falls within the
-step. In the notebook, a pendulum starts at 1.5 rad and hits a wall at $-0.3$
-rad elastically. After 6,100 impacts with $h = 20$ ms, its energy is wrong by
-3 percent on average.
+The middle of the step keeps the symmetry of the discrete Lagrangian. When the
+two ends of a step change places and $h$ changes its sign, the middle stays
+where it is, so the step has order two. This holds for the exponential map.
+With the Cayley map, the middle moves by a term of order $h^3$, which leaves
+the order at two. The start of the step would be more convenient, because
+$A(q_k)$ is known before the step. This choice breaks the symmetry, and the
+order is one.
 
-The momentum at the node gives a better balance of energy. The node knows its
-configuration $q_c$ and the arriving momentum
-$p_c = D_2 L_d(q_k, q_c, \alpha h)$, and both sides of the impact can be
-evaluated there:
+A skate creeps down the slope if the constraint acts at the start of the step:
 
-(chapter28-eq-node)=
+(chapter29-eq-skate)=
 $$
-p_c^{+} = p_c + J(q_c)^\top \lambda, \qquad
-E(q_c, p_c^{+}) = E(q_c, p_c) .
-$$
-
-This is the law of Section 1 with $\lambda = -2 u^{-} / W$. The next part of
-the step starts from $(q_c, p_c^{+})$. A step with this law is symplectic only
-up to a term of order $h^2$. The energy error of the pendulum still
-stays below $8.3 \times 10^{-4}$ during all 15,000 impacts, as in a swing
-without a wall. A particle in a plane, which hits a slanted wall 6,900 times,
-shows the same difference between the two laws.
-
-The impact at the node has become a separate event with its own equation. This
-makes room for other impact laws.
-
-## 3. Impacts with friction and loss of energy
-
-Real impacts lose energy. A robot foot lands without a bounce, and a block
-that hits the floor with one edge also meets friction. The balance of energy
-[](#chapter28-eq-node) describes neither. Part IV has a law for such impacts,
-and we want to apply it at the node.
-
-The contact law of Part IV replaces the balance of energy at the node:
-
-(chapter28-eq-impact)=
-$$
-\begin{aligned}
-p_c^{-} &= p_c + J_{\mathrm{old}}^\top \lambda^{-}, \\
-p_c^{+} &= p_c^{-} + J^\top \lambda .
-\end{aligned}
+x(t) = \frac{g'}{2 \omega^2}\, \sin^2 \omega t, \qquad
+x_k = \frac{g'}{2 \omega^2} \Big( \frac{\omega h}{\sin \omega h} \Big)^{\!2}
+ \sin^2 \omega t_k, \qquad
+\overline{\dot{x}} = \tfrac{h}{2}\, g' .
 $$
 
-Here $J_{\mathrm{old}}$ contains the contacts that were closed before the
-impact, and $J$ contains these and the new one. Each impulse solves a contact
-problem [](#chapter19-eq-problem) for a single instant, in which $W$ is formed
-with $M^{-1}$, all gaps are zero, and the velocities follow from the momentum
-$p_c$ or $p_c^{-}$. A coefficient of restitution enters the second problem as
-in Section 6 of [Chapter 20](chapter20.md). Below, we explain why two problems
-are necessary.
+Here $x$ is the distance down the slope, $\omega$ is the rotation of the
+skate, and $g' = g \sin\alpha$ is the acceleration on a slope with the angle
+$\alpha$. The first formula is the exact motion. The second is the discrete
+motion with the constraint in the middle. Its depth is wrong by the factor
+$1 + \tfrac{1}{3} \omega^2 h^2$, and it returns to zero forever. The third is
+the average velocity down the slope with the constraint at the start of the
+step. This skate loses height in every turn. The derivation is in the
+dropdown.
 
-The first impulse completes the motion before the impact. In this book, $p_k$
-is the momentum before the impulse at $q_k$. The impulse of a contact that
-persists belongs half to the step that ends at $q_k$ and half to the step that
-begins there. An impact separates the two halves. The edge that carried the
-block before the impact releases it, so the missing half would never act.
-Without the first line of [](#chapter28-eq-impact), the block swings back to
-0.104 rad instead of 0.124 rad, and the method has order one. The impulse
-$\lambda^{-}$ restores the momentum at the instant of the impact, as the last
-stage of RATTLE does for a joint [](#chapter14-eq-rattle).
+:::{dropdown} Derivation of the discrete motion of the skate
+The blade exerts no torque, so the heading is $\theta_k = \omega t_k$ in all
+three cases. Let $t(\theta) = (\cos\theta, \sin\theta)$ be the direction of
+the blade. The position moves by $h\, u_k$ along the direction that the
+constraint admits in step $k$.
 
-The second impulse is the impact. It makes the new edge stop and lets the old
-edge lift off, as the contact problem of Chapter 19 did within a step. The
-step that follows starts from $p_c^{+}$ and has the length $(1 - \alpha) h$.
+The momentum balance along the blade at $q_k$ removes the unknown impulse. For
+the constraint in the middle, the steps before and after $q_k$ enclose the
+angle $\omega h / 2$ with the blade at $q_k$, and
 
-The impact node restores the order two of the smooth motion. The error of
-$q_c$ and of the time $\alpha h$ is of order $h^2$, because the step before
-the impact has this accuracy. The impact maps the momentum with the same
-error, and the step after it is again of order two. One further error has to
-be removed. The block turns about an edge that sticks, and the contact step of
-Part IV lets this edge slip with order one. The centred contact
-[](#chapter27-eq-centred) corrects it.
+$$
+(u_k - u_{k-1}) \cos \tfrac{\omega h}{2} = h\, g' \cos \theta_k
+\quad \Longrightarrow \quad
+u_k = \frac{h\, g'}{\sin \omega h}\, \sin \theta_{k+1/2} .
+$$
 
-## 4. Realization
+The solution satisfies the initial condition, because half of an impulse acts
+at $q_0$ and gives $u_0 = h g' / (2 \cos \tfrac{\omega h}{2})$. The sum of
+$h\, u_k \cos \theta_{k+1/2} = \tfrac{h}{2} \tfrac{h g'}{\sin \omega h} \sin 2
+\theta_{k+1/2}$ over the steps is the second formula of
+[](#chapter29-eq-skate).
 
-A step with an impact calls functions that Part IV already has. The contact
-step moves the block with the closed contacts, and the contact problem gives
-the impulses at the node. Only the search for the time of the impact is new.
+For the constraint at the start, the step before $q_k$ encloses the angle
+$\omega h$ with the blade at $q_k$, and the step after it is parallel to the
+blade:
 
-The function `impact_step` repeats three operations until the step is
-complete:
+$$
+u_k - u_{k-1} \cos \omega h = h\, g' \cos \theta_k
+\quad \Longrightarrow \quad
+u_k = \frac{h\, g'}{\sin \omega h}\, \sin \theta_{k+1} + C \cos^k \omega h .
+$$
 
-1. Move for the remaining time with the closed contacts only. If no open gap
-   becomes negative, the step is complete.
-2. Find the fraction at which the first open gap closes, and move to this
-   point.
-3. Apply the two impulses of [](#chapter28-eq-impact), and update the set of
-   closed contacts.
-
-A contact counts as closed as long as its last impulse is positive and the
-bodies do not separate after it. The gap is an unreliable sign, because an
-edge that has just lifted off is still within a fraction of a millimetre of
-the floor. The search in the second operation is a bracketing secant method on
-the smallest gap as a function of the time, and each evaluation is a contact
-step. For the rocking block with $h = 10$ ms, it finds the time of the first
-impact to rounding error with four evaluations.
-
-The core of the function is one loop:
-
-```python
-for _ in range(events):
-    moved = advance(q, p, left, closed)          # the closed contacts only
-    if not (gap(moved[0]) < 0)[~closed].any():
-        return moved
-    duration = first_closing(q, p, left, closed)
-    q, p, _ = advance(q, p, duration, closed)
-    p, _ = impulse(q, p, closed)                 # completes the old motion
-    p, closed = impulse(q, p, closed | touching(q))  # the impact
-    left = left - duration
-return contact_step(q, p, left)                  # too many events
-```
-
-The functions `advance` and `impulse` return the configuration or the momentum
-together with the contacts that remain closed. The listing omits the arguments
-that stay the same. The library writes the loop with `jax.lax.while_loop`, so
-the function runs under `jax.jit`. The last line hands the rest of the step to
-the ordinary contact step if more than `events` impacts occur. Section 7
-explains why this is needed.
-
-## 5. An elastic pendulum and the rocking block
-
-Two systems test the impact node. The pendulum of Section 2 has an elastic
-wall, so its energy has to stay constant. The rocking block of Chapter 23
-loses energy at every impact, and its impact times are known.
-
-An elastic pendulum keeps its energy for thousands of impacts
-([](#fig-impact-node), left). The two laws of Section 2 differ only in the
-quantity that they balance at the node:
-
-| Balance at the node | Relative energy error, $h = 20$ ms | $h = 10$ ms |
-|---|---|---|
-| discrete energy [](#chapter28-eq-discrete-jump) | $3 \times 10^{-2}$ | $5 \times 10^{-3}$ |
-| energy at the node [](#chapter28-eq-node) | $4.8 \times 10^{-4}$ | $1.2 \times 10^{-4}$ |
-
-Each number is a root mean square over 32 starting angles near 1.5 rad, after
-8,000 s of simulated time and 6,100 impacts. The error in the second row falls
-by a factor of four when the step is halved, and it does not grow during the
-run. The error in the first row grows like the square root of the number of
-impacts, as a random walk does.
-
-The rocking block follows the exact solution with a large step
-([](#fig-impact-node), right):
-
-| | Exact | Chapter 23, 10 ms | 1.25 ms | Impact node, 20 ms | 10 ms | 5 ms |
-|---|---|---|---|---|---|---|
-| Second impact | 0.553 s | 0.477 s | 0.545 s | 0.558 s | 0.554 s | 0.553 s |
-| Tilt before it | 0.123 rad | 0.081 rad | 0.119 rad | 0.126 rad | 0.124 rad | 0.124 rad |
-
-With impact nodes, a step of 20 ms is more accurate than a step of 1.25 ms
-without them. The error of the second impact is 5.7, 1.3 and 0.27 ms for steps
-of 20, 10 and 5 ms, so the order is two. The later impacts converge in the
-same way.
-
-:::{figure} figures/ImpactNode.svg
-:label: fig-impact-node
-:alt: Left: the energy error of a pendulum that hits a wall elastically, against time up to 8000 seconds. Eight red curves for the law that keeps the discrete energy wander to errors of about 5 percent, some up and some down. The blue curve for the law that keeps the energy at the node stays at zero. Right: the tilt of the rocking block against time. Blue points for impact nodes with a step of 20 milliseconds lie on the exact black curve, which swings between both sides with falling amplitude. The red curve of the contact step with 10 milliseconds has smaller amplitudes and comes to rest after 0.7 seconds.
-
-An impact node that keeps the energy of the system avoids the random walk of
-the energy, and it brings the rocking block close to the exact motion.
+The last term dies out. The position moves down the slope by
+$h\, u_k \cos\theta_k$, and the average of $\sin \theta_{k+1} \cos \theta_k$
+is $\tfrac{1}{2} \sin \omega h$. The average velocity is $\tfrac{h}{2} g'$.
 :::
 
-The variation of a time has repaired the impacts. It is tempting to treat all
-other nodes in the same way.
+The energy error has no general bound any more. The theorem of Chapter 3
+requires a symplectic step, and the motion [](#chapter29-eq-motion) itself
+does not preserve the symplectic form. The symmetry under a reversal of time
+takes over a part of its role. The path of the skate runs through the same
+states uphill and downhill, and a symmetric step cannot favour one direction.
+McLachlan and Perlmutter give conditions under which a discrete step is
+reversible [\[4\]](#ch28-mclachlan2006). For a motion that never retraces its
+states, the energy has to be checked by experiment.
 
-## 6. Variable time steps
+A momentum is conserved only if the constraint admits its symmetry. The
+impulse $A(q_k)^\top \lambda_k$ enters the discrete Noether theorem
+[](#chapter04-eq-noether) and vanishes for a symmetry that moves the system in
+an admissible direction. The skate may turn about its centre, so its angular
+momentum is constant. A shift across the slope is a symmetry of the Lagrangian
+as well. The blade forbids it for most headings, and the momentum across the
+slope changes.
 
-A simulator would like to change its step during a run. A satellite needs
-short steps near a planet and long ones far away. A step that is computed from
-the current state changes the discrete Lagrangian at every step, and the bound
-on the energy error of Chapter 2 is lost. We want to know whether the
-variation of all node times provides a better way.
+## 4. Sticking contact as a velocity constraint
 
-Stationarity with respect to every node time makes the discrete energy
-constant:
+A contact that sticks is a velocity constraint. The law of Coulomb sets the
+tangential velocity to zero as long as the impulse stays inside the friction
+cone. The matrix $A$ is then the tangential part $J_t$ of the contact
+Jacobian, and $c$ is the velocity of the supporting body. A ball that rolls
+and a finger that holds a cube obey the same equation. The constraint is
+nonholonomic if the bodies roll on each other, as the ball does on a table.
+The solver of Chapter 22 decides in every step whether a contact rolls or
+slides, so a wheel needs no code of its own.
 
-(chapter28-eq-variable)=
+The step of Part IV imposes this constraint at the start of the step. It
+evaluates the Jacobian at $q_k$, because the contact problem has to be linear.
+Section 3 therefore predicts an error of order one that adds up in one
+direction. Chapter 24 measured this error for a cube that swings about two
+fingers and slips away from them at the rate [](#chapter25-eq-drift). A
+ball on a turntable spirals outward for the same reason.
+
+One term in the offset moves the constraint to the middle of the step:
+
+(chapter29-eq-centred)=
 $$
-E_d(q_{k-1}, q_k, h_{k-1}) = E_d(q_k, q_{k+1}, h_k) .
+b_t \leftarrow b_t + \big( J_t(q_{k+1/2}) - J_t(q_k) \big)\, v_{k-1},
+\qquad q_{k+1/2} = q_k\, \psi\big( \tfrac{h}{2} v_{k-1} \big) .
 $$
 
-The equation determines the length $h_k$ of the next step. Kane, Marsden and
-Ortiz derived this method [\[2\]](#ch28-kane1999). It conserves the discrete
-energy, the momentum and a symplectic form at the same time. A method with a
-constant step cannot do this in general. The Moser-Veselov step of
-[Chapter 10](chapter10.md) is an exception, because the motion of a free body
-is integrable.
+Here $v_{k-1}$ is the velocity of the previous step, and $b_t$ is the
+tangential part of the offset in the contact problem
+[](#chapter21-eq-problem). The matrix $W$ remains symmetric, and every solver
+works as before. For a contact that persists, the velocities of two successive
+steps differ by a term of order $h$, and the error of the correction is of
+order $h^2$. The velocity $v^*$ of the step without contact would serve less
+well. It contains a step of free fall, which moves the ball into the table and
+shortens its lever arm.
 
-The equation for the length does not always have a solution. For the pendulum
-of Chapter 4 with a first step of 20 ms, the length varies between 18 and 25
-ms, and after 20 steps no positive length satisfies the equation. The discrete
-energy exceeds the energy of the system by $h^2$ times a function of the
-state. This function changes its sign during a swing, and near a zero no step
-length can keep the product constant. The steps also follow the energy, not
-the difficulty of the motion.
+The momentum supplies the velocity of the previous step. The momentum $p_k$
+does not contain the contact impulse at $q_k$, so $M^{-1} p_k$ is the mean of
+$v_{k-1}$ and of the velocity $v^*$ without contact. The code uses
+$v_{k-1} = 2 M^{-1} p_k - v^*$ and stores nothing from the previous step.
 
-Two other methods are in practical use. Hairer multiplies the energy minus its
-initial value by a function of the state [\[3\]](#ch28-hairer1997). The result
-is again the energy of a Hamiltonian system, which follows the same path in a
-new time variable. Constant steps in this variable are variable steps in time.
-An asynchronous integrator gives every part of a body its own constant step
-[\[4\]](#ch28-lew2003). Harmon and coauthors simulate contact in this way,
-with shorter steps for the contacts that are closer [\[5\]](#ch28-harmon2009).
+The correction removes the slip of the swinging cube. With $h = 10$ ms, the
+cube of Chapter 24 slipped by 8 mm in the first second and fell out of the
+grasp after 1.26 s. With [](#chapter29-eq-centred), its distance from the
+fingers changes from 20 mm to 20.26 mm in 2 s. With steps of 5 and 2.5 ms, it
+changes to 20.05 and 20.01 mm. The price is a second evaluation of the contact
+geometry.
 
-## 7. Limits of event handling
+A simulator can now treat a wheel as a constraint or as a contact. Both need
+code.
 
-Each impact node costs several contact steps. The examples of this chapter had
-one impact at a time, and nothing bounds this number in general. We close with
-the situations in which the step of Part IV is the better choice.
+## 5. Realization
 
-Infinitely many impacts can occur within a finite time. The ball of Chapter 18
-bounces ever faster and comes to rest after a finite sum of infinitely many
-flights. The rocking block does the same. A method that resolves every impact
-never reaches the state of rest. The function `impact_step` therefore handles
-a limited number of impacts per step and leaves the remaining time to the
-contact step, which needs no events.
+A velocity constraint is a function of the configuration and the velocity. The
+protocol `VelocityConstraint` asks for the function $A(q)\, v - c(q)$ and for
+the number of its rows:
 
-A pile of blocks has an impact in almost every step. Each event divides the
-step for all bodies, because they share one time. With a hundred blocks, the
-parts of a step become so short that the advantage of the order two is lost.
-The contact step of Part IV advances all contacts at once with one problem.
+```python
+@dm.model
+class Blade:
+    """A skate at (x, y) with heading q[2] that cannot move sideways."""
+    dim: int = dm.static(1)
 
-The two approaches complement each other:
+    def __call__(self, q, v):
+        return jnp.array([jnp.cos(q[2]) * v[1] - jnp.sin(q[2]) * v[0]])
+```
 
-| Situation | Method |
-|---|---|
-| Few impacts that decide the outcome: a foot that lands, a ball that is struck, a block that rocks | impact nodes |
-| Contacts that persist: grasps, stacks, sliding | contact step of Part IV, centred if the contacts stick |
-| Many impacts of many bodies | contact step of Part IV |
-| Bounces that end at rest | impact nodes with a limit per step, then the contact step |
+The matrix $A(q)$ is the derivative with respect to $v$, which JAX supplies.
+On a Lie group, $v$ is the body velocity.
 
-## 8. Summary
+The step differs from the constrained step of Chapter 14 in one line:
+
+```python
+def residual(q1, lam):
+    v = psi.inverse(between(group, q0, q1)) / h
+    middle = group.compose(q0, psi(0.5 * h * v))
+    return jnp.concatenate([
+        p0 + group_D1(group, Ld, q0, q1, h) + A.T @ lam,
+        rolling(middle, v)])                 # Chapter 14: phi(q1)
+```
+
+Newton's method solves this system for $q_{k+1}$ and $\lambda_k$ in the
+function `rolling_step`. Joints and velocity constraints can appear in the
+same step, since each contributes its own rows.
+
+The contact step has a switch for the correction. The functions
+`contact_step` and `contact_rollout` accept `centred=True` and then add the
+term of [](#chapter29-eq-centred) to the offset. The default remains the
+Jacobian at $q_k$, which suffices for contacts that slide or last for a short
+time.
+
+## 6. A skate on a slope and a ball on a turntable
+
+Two systems with exact solutions test the step. The skate tests the constraint
+with a support at rest. The ball adds a moving support and a rotation in three
+dimensions, and it can be simulated as a constraint and as a contact.
+
+The skate follows a cycloid across the slope ([](#fig-skate), left):
+
+| Step $h$ | Constraint | Error after 1 s | Lowest point in 100 s | Average descent |
+|---|---|---|---|---|
+| exact | | | 0.613 m | 0 |
+| 20 ms | middle | 0.45 mm | 0.613 m | 0 |
+| 10 ms | middle | 0.11 mm | 0.613 m | 0 |
+| 20 ms | start | 34 mm | 5.5 m | 49 mm/s |
+| 10 ms | start | 17 mm | 3.1 m | 25 mm/s |
+
+The numbers agree with [](#chapter29-eq-skate). The measured depth for the
+middle deviates from the exact one by the predicted factor, 1.00013 for 10 ms.
+The descent for the start is $\tfrac{h}{2} g'$ to 0.1 percent. Halving the
+step halves this error, and it never disappears.
+
+:::{figure} figures/SkateAndBall.svg
+:label: fig-skate
+:alt: Left: two paths of a skate on a slope. The blue path consists of equal arches that return to the upper edge. The red path has the same arches but moves down the slope by about 0.3 metres within 8 metres. Right: the radius of the circle of a ball against time. With the contact velocity at the start of the step, it grows from 0.350 to 0.363 metres in 22 seconds. With the velocity in the middle and with the velocity constraint, it stays at 0.350 metres.
+
+With the constraint in the middle of the step, the skate returns to its height
+and the ball stays on its circle.
+:::
+
+A ball on a turntable moves on a circle:
+
+(chapter29-eq-turntable)=
+$$
+\dot{\nu} = \tfrac{2}{7}\, \Omega\; e_3 \times \nu .
+$$
+
+Here $\nu$ is the velocity of the centre of a homogeneous ball, and $\Omega$
+is the angular velocity of the table. The ball needs $\tfrac{7}{2}$ turns of
+the table for one round, whatever its size, its mass and the radius of its
+circle. Weltner describes experiments with such orbits
+[\[5\]](#ch28-weltner1979). The derivation is in the dropdown.
+
+:::{dropdown} Derivation of the circular motion
+Let $a$ be the radius of the ball, $F$ the friction force and
+$\mathcal{I} = \tfrac{2}{5} m a^2$ the moment of inertia. The contact point of
+the ball moves with the table,
+$\nu + \omega \times (-a e_3) = \Omega\, e_3 \times x$, where $\omega$ is the
+angular velocity in the world. The balances of momentum are $m \dot{\nu} = F$
+and $\mathcal{I} \dot{\omega} = -a\, e_3 \times F$. The derivative of the
+constraint is
+
+$$
+\dot{\nu} - a\, \dot{\omega} \times e_3 = \Omega\, e_3 \times \nu,
+\qquad
+-a\, \dot{\omega} \times e_3 = \frac{m a^2}{\mathcal{I}}\, \dot{\nu}
+ = \tfrac{5}{2}\, \dot{\nu} .
+$$
+
+The sum gives $\tfrac{7}{2}\, \dot{\nu} = \Omega\, e_3 \times \nu$.
+:::
+
+The constraint and the contact find the same circle ([](#fig-skate), right).
+The table turns at 2 rad/s, and the ball starts with 0.2 m/s on a circle of
+0.35 m. The step [](#chapter29-eq-step) with $h = 10$ ms keeps this radius to
+rounding error over two rounds, 22 s. The contact step of Part IV keeps the
+ball rolling without being told that it rolls. With the Jacobian at $q_k$, the
+radius grows from 0.350 m to 0.363 m, at the rate $\tfrac{h}{2} \omega_b^2$
+with $\omega_b = \tfrac{2}{7} \Omega$. With [](#chapter29-eq-centred), it
+changes by less than a micrometre.
+
+A contact can do more than the constraint. When the table turns faster, the
+friction force $m\, \omega_b \lVert \nu \rVert$ of the circle exceeds
+$\mu m g$, and the ball slides. At 2 rad/s, this force is 1.2 percent of the
+weight. With $\mu = 0.01$, the simulated ball leaves its circle. The
+constraint would supply any force. For a wheel that may lose its grip, the
+contact is therefore the better model, and for a wheel that is known to roll,
+the constraint saves the contact problem. Kobilarov, Crane and Desbrun build
+steps of this kind for whole vehicles [\[6\]](#ch28-kobilarov2009).
+
+## 7. Summary
 
 Three things carry forward from this chapter.
 
-- The variation of the time of an impact gives a balance of energy
-  [](#chapter28-eq-energy). Together with the jump of the momentum
-  [](#chapter28-eq-jump), it is the law of elastic impact.
-- An impact node divides the step at the time of the impact. The contact law
-  acts there on the completed momentum [](#chapter28-eq-impact), and the
-  method keeps the order two.
-- Impact nodes suit a few impacts that decide the outcome. The contact step of
-  Part IV remains the method for persistent contacts and for many bodies.
+- A nonholonomic constraint $A(q)\, v = c(q)$ restricts velocities and leaves
+  all configurations. The variations of the principle satisfy
+  $A(q)\, \eta = 0$ [](#chapter29-eq-principle).
+- The discrete constraint belongs in the middle of the step
+  [](#chapter29-eq-step). At the start of the step, it causes an error of
+  order one that adds up in one direction.
+- A sticking contact is a velocity constraint. The offset
+  [](#chapter29-eq-centred) evaluates it in the middle of the step and removes
+  the slip of Chapter 24.
 
-**Where the book ends.** One principle has produced every method of this book.
-A discrete action is stationary for all admissible variations, up to the work
-of the forces. Its variables were configurations in flat space in Part I and
-on Lie groups in Part II. The variations respected joints in Part III, the
-friction cone supplied the impulses of contacts in Part IV, and Part VI added
-inner points, velocity constraints and times. A new kind of system enters the
-simulator by the same questions. What is its configuration, what is its
-Lagrangian, and which variations does it admit? The classes of the companion
-code answer these questions one at a time, and [Appendix C](appendix_c.md)
-lists them.
+**Where this leads.** One error of order one remains in the simulator. An
+impact happens between two nodes, and the step notices it too early or too
+late. In [Chapter 29](chapter29.md), the time of the impact becomes a variable
+of the action.
 
-(chapter28-references)=
-## 9. References
+(chapter29-references)=
+## 8. References
 
-(ch28-fetecau2003)=
-\[1\] R. C. Fetecau, J. E. Marsden, M. Ortiz, and M. West, [Nonsmooth
-Lagrangian mechanics and variational collision
-integrators](https://doi.org/10.1137/S1111111102406038), *SIAM Journal on
-Applied Dynamical Systems*, 2(3):381-416, 2003. The impact time as a variable
-of the discrete action.
+(ch28-bloch2015)=
+\[1\] A. M. Bloch, [*Nonholonomic Mechanics and Control*](https://doi.org/10.1007/978-1-4939-3017-3), 2nd ed., Springer, 2015. Nonholonomic constraints, the theorem of Frobenius and both principles, with the skate and the rolling ball as examples.
 
-(ch28-kane1999)=
-\[2\] C. Kane, J. E. Marsden, and M. Ortiz, [Symplectic-energy-momentum
-preserving variational integrators](https://doi.org/10.1063/1.532892),
-*Journal of Mathematical Physics*, 40(7):3353-3371, 1999. Time steps that
-conserve the discrete energy.
+(ch28-lewis1995)=
+\[2\] A. D. Lewis and R. M. Murray, [Variational principles for constrained
+systems: Theory and experiment](https://doi.org/10.1016/0020-7462(95)00024-0),
+*International Journal of Non-Linear Mechanics*, 30(6):793-815, 1995.
+Comparison of the two principles with a ball on a rotating table.
 
-(ch28-hairer1997)=
-\[3\] E. Hairer, [Variable time step integration with symplectic
-methods](https://doi.org/10.1016/S0168-9274(97)00061-5), *Applied Numerical
-Mathematics*, 25(2-3):219-227, 1997. Variable steps through a change of the
-time variable.
+(ch28-cortes2001)=
+\[3\] J. Cortés and S. Martínez, [Non-holonomic
+integrators](https://doi.org/10.1088/0951-7715/14/5/322), *Nonlinearity*,
+14(5):1365-1392, 2001. The discrete Lagrange-d'Alembert principle for velocity
+constraints.
 
-(ch28-lew2003)=
-\[4\] A. Lew, J. E. Marsden, M. Ortiz, and M. West, [Asynchronous variational
-integrators](https://doi.org/10.1007/s00205-002-0212-y), *Archive for Rational
-Mechanics and Analysis*, 167(2):85-146, 2003. A separate time step for every
-element of a body.
+(ch28-mclachlan2006)=
+\[4\] R. McLachlan and M. Perlmutter, [Integrators for nonholonomic mechanical
+systems](https://doi.org/10.1007/s00332-005-0698-1), *Journal of Nonlinear
+Science*, 16(4):283-328, 2006. Conditions for reversible discrete steps.
 
-(ch28-harmon2009)=
-\[5\] D. Harmon, E. Vouga, B. Smith, R. Tamstorf, and E. Grinspun,
-[Asynchronous contact mechanics](https://doi.org/10.1145/1531326.1531393),
-*ACM Transactions on Graphics*, 28(3), 2009. Contact with a hierarchy of time
-steps.
+(ch28-weltner1979)=
+\[5\] K. Weltner, [Stable circular orbits of freely moving balls on rotating
+discs](https://doi.org/10.1119/1.11602), *American Journal of Physics*,
+47(11):984-986, 1979. Balls that circle on a turntable.
+
+(ch28-kobilarov2009)=
+\[6\] M. Kobilarov, K. Crane, and M. Desbrun, [Lie group integrators for
+animation and control of vehicles](https://doi.org/10.1145/1516522.1516527),
+*ACM Transactions on Graphics*, 28(2):16, 2009. Discrete steps for cars and
+boats with nonholonomic constraints.
 
 ---
 
-Previous: [Chapter 27: Rolling without slipping](chapter27.md).
-Next: [Appendix A: Notation](appendix_a.md).
+Previous: [Chapter 27: Integrators of higher order](chapter27.md).
+Next: [Chapter 29: Impact times as variables of the action](chapter29.md).

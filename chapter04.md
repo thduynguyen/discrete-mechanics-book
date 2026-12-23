@@ -2,291 +2,292 @@
 numbering:
   enumerator: 4.%s
 ---
-# Chapter 4: Integrators as choices of discrete Lagrangian
+# Chapter 4: Newton's law and the Euler-Lagrange equations
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-Chapter 2 built a variational simulator around an abstract discrete
-Lagrangian $L_d$, leaving open how to construct $L_d$ and $f_d^\pm$ in
-practice. Without a systematic recipe for choosing $L_d$, every integrator
-would have to be invented and proved symplectic by hand.
+Chapter 3 derived a discrete time-stepping law from an abstract discrete
+Lagrangian without yet connecting it to continuous mechanics. Every
+familiar formulation of classical mechanics and robotics must emerge from
+that discrete equation when the time step shrinks to zero.
 
-This chapter constructs discrete Lagrangians from numerical quadrature
-rules to recover four classical integrators. Those rules reproduce both
-symplectic Euler methods, the Störmer-Verlet method, and the implicit
-midpoint rule. Every method therefore inherits the exact momentum
-conservation and symplecticity proved in [Chapter 2](chapter02.md). The
-chapter assumes Chapter 2, and the companion notebook
-[chapter04_examples.ipynb](chapter04_examples.ipynb) checks every
-identification step for step.
+This chapter recovers four continuous equations from the forced discrete
+Euler-Lagrange equations of [Chapter 3](chapter03.md). It derives the
+forced Euler-Lagrange equations as $h \to 0$, Newton's second law in
+Cartesian coordinates, the manipulator equation in joint coordinates, and
+the reduced equations on an ideal constraint surface without constraint
+forces. The chapter assumes Chapters 1 and 2. Readers who already accept
+these identifications can go straight to [Chapter 5](chapter05.md).
 
 ## 1. The general result and its free choices
 
-While [Chapter 3](chapter03.md) took $h \to 0$ to recover continuous
-mechanics, a simulator must keep $h$ finite and approximate the action
-integral over one step. This section recalls the position-momentum update
-from Chapter 2, introduces a family of quadrature rules for $L_d$ and
-$f_d^\pm$, and maps out the four integrators recovered in Sections 2 to 4.
+The discrete variational principle of Chapter 3 leaves three modeling
+choices open before it yields a specific equation of motion. This section
+recalls the forced discrete Euler-Lagrange equations and tabulates the
+four continuous special cases that Sections 2 to 5 recover.
 
-The starting point is the position-momentum form [](#chapter02-eq-pm) of
-the forced discrete Euler-Lagrange equations:
+The starting point is the forced discrete Euler-Lagrange equation
+[](#chapter04-eq-del):
 
 $$
-p_k = -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \qquad
-p_{k+1} = D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
+D_2 L_d(q_{k-1}, q_k) + D_1 L_d(q_k, q_{k+1})
+ + f_d^+(q_{k-1}, q_k) + f_d^-(q_k, q_{k+1}) = 0 .
 $$
 
-To make this update concrete, $L_d$ must approximate the action integral
-over one step ([](#chapter02-eq-ld)), and $f_d^\pm$ must approximate the
-virtual work of applied forces over one step ([](#chapter02-eq-fd)).
+Three choices remain free: the time step $h$, the continuous Lagrangian
+$L$ that $L_d$ approximates, and the coordinate representation $q$.
 
-A **quadrature rule** turns any continuous Lagrangian $L$ into a discrete
-Lagrangian by approximating the path over one step as a straight line:
+Taking $h \to 0$ with four choices of $L$ and $q$ produces four classical
+equations:
 
-(chapter04-eq-alpha)=
+| Choice | Result | Section |
+|---|---|---|
+| $h \to 0$ | Forced Euler-Lagrange equations | 2 |
+| $h \to 0$, particles in Cartesian coordinates | Newton's second law | 3 |
+| $h \to 0$, $L = \tfrac{1}{2} \dot{q}^\top M(q)\, \dot{q} - V(q)$ | Manipulator equation | 4 |
+| $h \to 0$, coordinates on a constraint surface | Equations without constraint forces | 5 |
+
+[Chapter 5](chapter05.md) keeps $h$ finite instead and varies the discrete
+Lagrangian to recover known numerical integrators.
+
+## 2. The limit of a small time step
+
+Equation [](#chapter04-eq-del) couples three discrete configurations at a
+finite time step, whereas continuous mechanics describes smooth motion by
+differential equations. To bridge the two, we pick a consistent discrete
+Lagrangian and discrete force, divide [](#chapter04-eq-del) by $h$, and
+take the limit $h \to 0$.
+
+Dividing [](#chapter04-eq-del) by $h$ produces a finite-difference
+approximation of the forced Euler-Lagrange equations:
+
+(chapter05-eq-difference)=
 $$
-L_d^\alpha(q_k, q_{k+1}) = h\, L\big( (1 - \alpha)\, q_k + \alpha\, q_{k+1},\; v \big),
-\qquad v = \frac{q_{k+1} - q_k}{h} .
-$$
-
-The straight line from $q_k$ to $q_{k+1}$ has constant velocity $v$, and
-the parameter $\alpha \in [0, 1]$ chooses the evaluation point along the
-segment. Averaging the two endpoint rules defines the trapezoidal rule,
-$L_d^{\mathrm{trap}} = \tfrac{1}{2} L_d^0 + \tfrac{1}{2} L_d^1$.
-
-The same midpoint quadrature discretizes an applied force $f(q, \dot{q},
-u)$:
-
-(chapter04-eq-force)=
-$$
-f_d^-(q_k, q_{k+1}) = f_d^+(q_k, q_{k+1})
- = \frac{h}{2}\, f\!\left( \frac{q_k + q_{k+1}}{2},\; v,\; u_k \right) .
-$$
-
-The force is evaluated at the midpoint of the step, and each endpoint
-receives half of the resulting impulse. The forced examples of Part I use
-this rule for joint damping and motor torques.
-
-Sections 2 to 4 specialize to a mechanical Lagrangian with a constant mass
-matrix $M$:
-
-(chapter04-eq-separable)=
-$$
-L(q, \dot{q}) = \tfrac{1}{2}\, \dot{q}^\top M \dot{q} - V(q) .
+-\frac{1}{h} \left[ \frac{\partial L}{\partial \dot{q}}(q_k, v_{k+1/2})
+ - \frac{\partial L}{\partial \dot{q}}(q_{k-1}, v_{k-1/2}) \right]
+ + \frac{\partial L}{\partial q}(q_k, v_{k+1/2}) + f = 0 .
 $$
 
-A constant $M$ lets the classical explicit and implicit update formulas
-appear in closed form. Each quadrature rule then yields one known method:
+Here $v_{k+1/2} = (q_{k+1} - q_k)/h$ is the finite-difference velocity on
+step $k$. As $h \to 0$ along a smooth path $q_k = q(t_k)$, this difference
+equation converges to the forced Euler-Lagrange equations
+[](#chapter02-eq-el). Readers who accept this continuum limit can skip to
+Section 3.
 
-| Quadrature rule | $L_d$ | Integrator | Order | Section |
-|---|---|---|---|---|
-| Left rectangle | $L_d^0$ | Symplectic Euler, momentum first | 1 | 2 |
-| Right rectangle | $L_d^1$ | Symplectic Euler, position first | 1 | 2 |
-| Trapezoid | $\tfrac{1}{2} L_d^0 + \tfrac{1}{2} L_d^1$ | Störmer-Verlet, velocity Verlet, explicit Newmark | 2 | 3 |
-| Midpoint | $L_d^{1/2}$ | Implicit midpoint rule | 2 | 4 |
+Taking the limit requires a concrete discrete Lagrangian and discrete
+force that are consistent with $L$ and $f$:
 
-When the mass matrix $M(q)$ depends on configuration, the same quadrature
-rules still define valid variational integrators whose steps are implicit.
-
-## 2. Rectangle rules: the symplectic Euler methods
-
-Evaluating the action integral at one endpoint of the step is the simplest
-quadrature choice. In this section, we substitute $\alpha = 0$ and
-$\alpha = 1$ into [](#chapter04-eq-alpha) to recover both explicit
-first-order **symplectic Euler** methods.
-
-The left rectangle rule ($\alpha = 0$) evaluates the potential at the
-start of the step and updates momentum before position:
-
-(chapter04-eq-left)=
+(chapter05-eq-consistent)=
 $$
-L_d^0 = \tfrac{h}{2}\, v^\top M v - h\, V(q_k)
-\quad \Longrightarrow \quad
-p_{k+1} = p_k - h\, \nabla V(q_k), \qquad
-q_{k+1} = q_k + h\, M^{-1} p_{k+1} .
+L_d(q_k, q_{k+1}) = h\, L\!\left(q_k, \frac{q_{k+1} - q_k}{h}\right), \qquad
+f_d^-(q_k, q_{k+1}) = f_d^+(q_k, q_{k+1}) = \frac{h}{2}\, f .
 $$
 
-Differentiating $L_d^0$ gives $D_1 L_d^0 = -M v - h \nabla V(q_k)$ and
-$D_2 L_d^0 = M v$. Substituting into [](#chapter02-eq-pm) gives
-$p_{k+1} = M v$ from the second line and $p_k = p_{k+1} + h \nabla V(q_k)$
-from the first. Solving for $p_{k+1}$ and then $q_{k+1}$ yields
-[](#chapter04-eq-left).
+This discrete Lagrangian applies the rectangle rule to the action integral
+[](#chapter04-eq-ld) using the difference quotient $v_{k+1/2}$ for the
+velocity, and evaluates $f$ at $q_k$. Applying the chain rule to
+[](#chapter05-eq-consistent) yields $D_2 L_d(q_{k-1}, q_k) =
+\frac{\partial L}{\partial \dot{q}}(q_{k-1}, v_{k-1/2})$ and
+$D_1 L_d(q_k, q_{k+1}) = h \frac{\partial L}{\partial q}(q_k, v_{k+1/2}) -
+\frac{\partial L}{\partial \dot{q}}(q_k, v_{k+1/2})$. Substituting both
+derivatives and $f_d^\pm$ into [](#chapter04-eq-del) and dividing by $h$
+gives [](#chapter05-eq-difference). Along a smooth path, the bracketed
+difference quotient converges to $\frac{d}{dt}\frac{\partial L}{\partial
+\dot{q}}$ as $h \to 0$, and any other consistent quadrature rule gives the
+same limit.
 
-The right rectangle rule ($\alpha = 1$) evaluates the potential at the end
-of the step and updates position before momentum:
+## 3. Newton's second law
 
-(chapter04-eq-right)=
+The forced Euler-Lagrange equations [](#chapter02-eq-el) hold for any
+Lagrangian and must reproduce Newton's second law for unconstrained
+particles. Evaluating the derivatives of the Cartesian particle Lagrangian
+recovers $F = ma$ directly.
+
+For $N$ particles in Cartesian coordinates, the Euler-Lagrange equations
+reduce to Newton's second law:
+
+(chapter05-eq-newton)=
 $$
-L_d^1 = \tfrac{h}{2}\, v^\top M v - h\, V(q_{k+1})
-\quad \Longrightarrow \quad
-q_{k+1} = q_k + h\, M^{-1} p_k, \qquad
-p_{k+1} = p_k - h\, \nabla V(q_{k+1}) .
-$$
-
-Here $D_1 L_d^1 = -M v$ and $D_2 L_d^1 = M v - h \nabla V(q_{k+1})$, so
-the first line of [](#chapter02-eq-pm) gives $q_{k+1}$ directly from $p_k$
-and the second line updates $p_{k+1}$ with the force at the new position.
-
-Both rectangle rules yield explicit first-order symplectic integrators.
-They are the two variants of the symplectic Euler (or semi-implicit Euler)
-method [\[1\]](#ch04-hairer2006). Each differs from unstable explicit
-Euler only by using the newly updated variable in the second half of the
-step, yet that change makes the step symplectic by
-[](#chapter02-eq-symplectic). For the pendulum with $h = 0.05$, the
-companion notebook asserts that each rule agrees with its classical update
-formula to $10^{-13}$ after one step.
-
-## 3. The trapezoidal rule: the Störmer-Verlet method
-
-The rectangle rules achieve only first-order accuracy because they bias
-the potential toward one end of the step. Averaging both endpoints with
-the trapezoidal rule removes that bias and yields the second-order
-**Störmer-Verlet** method while remaining explicit for constant $M$.
-
-The trapezoidal rule evaluates the potential at both endpoints and splits
-the momentum update into two half-steps:
-
-(chapter04-eq-verlet)=
-$$
-\begin{aligned}
-p_{k+1/2} &= p_k - \tfrac{h}{2}\, \nabla V(q_k), \\
-q_{k+1} &= q_k + h\, M^{-1} p_{k+1/2}, \\
-p_{k+1} &= p_{k+1/2} - \tfrac{h}{2}\, \nabla V(q_{k+1}) .
-\end{aligned}
+m_i \ddot{x}_i = -\frac{\partial V}{\partial x_i} + f_i .
 $$
 
-The discrete Lagrangian is $L_d^{\mathrm{trap}} = \tfrac{h}{2}\, v^\top M
-v - \tfrac{h}{2} \big( V(q_k) + V(q_{k+1}) \big)$, whose derivatives are
-$D_1 L_d^{\mathrm{trap}} = -M v - \tfrac{h}{2} \nabla V(q_k)$ and
-$D_2 L_d^{\mathrm{trap}} = M v - \tfrac{h}{2} \nabla V(q_{k+1})$. The
-first line of [](#chapter02-eq-pm) gives $M v = p_k - \tfrac{h}{2} \nabla
-V(q_k)$, which [](#chapter04-eq-verlet) labels $p_{k+1/2}$. The method is
-explicit, second-order, and evaluates $\nabla V$ once per step when the
-final gradient is reused at the start of the next step.
+Here $x_i \in \mathbb{R}^3$ and $m_i$ are the position and mass of
+particle $i$, $V(x)$ is the potential energy, and $f_i$ is the
+non-conservative applied force on particle $i$.
 
-Three other widely used names refer to this exact same integrator. Written
-in positions and velocities, [](#chapter04-eq-verlet) is the **velocity
-Verlet** method of molecular dynamics. Written with momenta stored only at
-half-steps, it is the **leapfrog** method. With parameters $\beta = 0$ and
-$\gamma = \tfrac{1}{2}$, the **Newmark** method of structural dynamics
-takes the same steps; Kane, Marsden, Ortiz and West
-[\[2\]](#ch04-kane2000) show that all Newmark methods with $\gamma =
-\tfrac{1}{2}$ are variational. In two-step form [](#chapter02-eq-del), the
-rule becomes $M (q_{k+1} - 2 q_k + q_{k-1}) = -h^2 \nabla V(q_k)$, the
-central difference scheme of Störmer and Verlet [\[1\]](#ch04-hairer2006).
+The Cartesian particle Lagrangian subtracts the potential energy from the
+sum of particle kinetic energies:
 
-## 4. The midpoint rule: the implicit midpoint rule
-
-When a robot's mass matrix $M(q)$ depends on configuration, even the
-trapezoidal rule becomes implicit and evaluates the Lagrangian twice per
-step. Evaluating the Lagrangian once at the step midpoint ($\alpha =
-\tfrac{1}{2}$) keeps second-order accuracy while halving the number of
-Lagrangian evaluations per step.
-
-The midpoint rule evaluates the potential at $\bar{q} = \tfrac{1}{2}(q_k +
-q_{k+1})$ and produces the **implicit midpoint rule**:
-
-(chapter04-eq-midpoint)=
+(chapter05-eq-particles)=
 $$
-q_{k+1} = q_k + h\, M^{-1}\, \frac{p_k + p_{k+1}}{2}, \qquad
-p_{k+1} = p_k - h\, \nabla V(\bar{q}) .
+L(x, \dot{x}) = \sum_{i=1}^{N} \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2 - V(x) .
 $$
 
-The discrete Lagrangian is $L_d^{1/2} = \tfrac{h}{2}\, v^\top M v - h\,
-V(\bar{q})$, with derivatives $D_1 L_d^{1/2} = -M v - \tfrac{h}{2} \nabla
-V(\bar{q})$ and $D_2 L_d^{1/2} = M v - \tfrac{h}{2} \nabla V(\bar{q})$.
-Subtracting the two lines of [](#chapter02-eq-pm) gives the momentum
-update, and adding them gives $M v = \tfrac{1}{2}(p_k + p_{k+1})$. Because
-$q_{k+1}$ appears inside $\nabla V(\bar{q})$, each step solves a nonlinear
-system; the method is implicit and second-order.
+Differentiating [](#chapter05-eq-particles) gives the conjugate momentum
+$\frac{\partial L}{\partial \dot{x}_i} = m_i \dot{x}_i$ and the potential
+force $\frac{\partial L}{\partial x_i} = -\frac{\partial V}{\partial x_i}$.
+Substituting both into [](#chapter02-eq-el) yields [](#chapter05-eq-newton).
+In these coordinates, conjugate momentum equals linear momentum, and the
+energy [](#chapter02-eq-energy) equals kinetic plus potential energy.
 
-The examples of Part I default to the midpoint rule. For an articulated
-system in joint coordinates, $M(q)$ varies with $q$, so every quadrature
-rule of this chapter produces an implicit step and the explicit advantage
-of [](#chapter04-eq-verlet) disappears. Between the two second-order
-rules, the midpoint rule requires only one evaluation of $L$ per step.
+## 4. The manipulator equation
 
-## 5. Order of accuracy
+Articulated robots move in joint angles whose kinetic energy has a
+configuration-dependent mass matrix rather than constant particle masses.
+Here we evaluate the Euler-Lagrange equations for a varying mass matrix
+$M(q)$ to obtain the standard equation of motion in robotics.
 
-Sections 2 to 4 stated that the rectangle rules are first-order while the
-trapezoidal and midpoint rules are second-order without explaining the
-cause. Here we connect time-reversal symmetry of $L_d$ to even-order
-accuracy and verify the convergence rates of all four rules numerically on
-the pendulum.
+For a mechanical system with configuration-dependent mass matrix $M(q)$,
+the Euler-Lagrange equations take the form of the **manipulator equation**:
 
-A discrete Lagrangian is **symmetric** when swapping its arguments and
-reversing the sign of the time step flips its sign:
-
-(chapter04-eq-symmetric)=
+(chapter05-eq-manipulator)=
 $$
-L_d(q_k, q_{k+1}, h) = -L_d(q_{k+1}, q_k, -h) .
+M(q)\, \ddot{q} + C(q, \dot{q})\, \dot{q} + \nabla V(q) = f, \qquad
+C_{ij} = \sum_{k=1}^{n} \tfrac{1}{2} \left(
+ \frac{\partial M_{ij}}{\partial q^k} + \frac{\partial M_{ik}}{\partial q^j}
+ - \frac{\partial M_{jk}}{\partial q^i} \right) \dot{q}^k .
 $$
 
-Running the step of a symmetric $L_d$ backward with $-h$ from $(q_{k+1},
-p_{k+1})$ recovers $(q_k, p_k)$ exactly. Any time-reversible integrator
-necessarily has even order [\[3\]](#ch04-marsden2001). Both the midpoint
-and trapezoidal rules satisfy [](#chapter04-eq-symmetric), so they achieve
-order two. The rectangle rules break symmetry because swapping arguments
-maps $L_d^0$ to $L_d^1$, leaving them at order one.
+The term $C(q, \dot{q})\, \dot{q}$ collects the **Coriolis and centrifugal
+forces**, and $f$ is the vector of generalized applied forces such as
+motor torques and damping [\[1\]](#ch04-murray1994). Readers familiar with
+this standard robotics equation can skip to Section 5.
 
-Measured convergence rates on the pendulum match the table of Section 1.
-The companion notebook integrates the pendulum from rest at $\theta_0 = 2$
-to $t = 1$ and compares the final angle against a reference solution:
+A robot in joint coordinates has a quadratic kinetic energy whose mass
+matrix varies with configuration:
 
-| Quadrature rule | Error, $h = 1/200$ | Error, $h = 1/400$ | Observed order |
-|---|---|---|---|
-| Left rectangle | $7.78 \times 10^{-3}$ | $3.90 \times 10^{-3}$ | 0.999 |
-| Right rectangle | $7.81 \times 10^{-3}$ | $3.90 \times 10^{-3}$ | 1.001 |
-| Midpoint | $9.23 \times 10^{-6}$ | $2.31 \times 10^{-6}$ | 2.000 |
-| Trapezoid | $2.25 \times 10^{-5}$ | $5.62 \times 10^{-6}$ | 2.000 |
+(chapter05-eq-mechanical)=
+$$
+L(q, \dot{q}) = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q} - V(q) .
+$$
 
-The observed order is $\log_2$ of the ratio of the two errors.
-[Chapter 26](chapter26.md) constructs higher-order discrete Lagrangians from
-curved paths and multi-point quadrature rules.
+The mass matrix $M(q)$ is symmetric and positive definite, and it depends
+on $q$ because the effective inertia felt by a joint changes with the pose
+of the links beyond it. Differentiating [](#chapter05-eq-mechanical) gives
+momentum $p = M(q)\, \dot{q}$, time derivative $\dot{p} = M\ddot{q} +
+\dot{M}\dot{q}$, and $\frac{\partial L}{\partial q^i} = \tfrac{1}{2}\,
+\dot{q}^\top \frac{\partial M}{\partial q^i}\, \dot{q} - \frac{\partial
+V}{\partial q^i}$. Collecting the velocity-quadratic terms into a matrix
+$C$ linear in $\dot{q}$ yields [](#chapter05-eq-manipulator). A simulator
+built on the discrete position-momentum form [](#chapter04-eq-pm) never
+assembles $C$ explicitly: the derivatives $D_1 L_d$ and $D_2 L_d$ already
+include its full effect.
+
+## 5. Constraint forces
+
+Both Newton's law and the manipulator equation assume unconstrained
+coordinates, yet mechanical joints restrict particles to lower-dimensional
+surfaces and introduce unknown reaction forces. Building on the
+ideal-constraint condition from Chapter 1, this section restricts the
+variational principle to an embedded constraint surface $x = \varphi(q)$
+and eliminates constraint forces from the equations of motion.
+
+Generalized coordinates on an ideal constraint surface satisfy the
+Euler-Lagrange equations of the **restricted Lagrangian** with no
+constraint force appearing:
+
+(chapter05-eq-reduced)=
+$$
+\frac{d}{dt} \frac{\partial \tilde{L}}{\partial \dot{q}}
+ - \frac{\partial \tilde{L}}{\partial q} = D\varphi(q)^\top f^a, \qquad
+\tilde{L}(q, \dot{q}) = L\big(\varphi(q), D\varphi(q)\, \dot{q}\big) .
+$$
+
+Here $\varphi$ maps $n$ generalized coordinates $q$ to the $3N$ Cartesian
+particle positions $x$, and $f^a$ collects the applied forces. Readers who
+accept this reduction can proceed to Section 6.
+
+A constrained system of particles moves on a surface parametrized by
+generalized coordinates:
+
+(chapter05-eq-embedding)=
+$$
+x = \varphi(q), \qquad \dot{x} = D\varphi(q)\, \dot{q} .
+$$
+
+Every configuration $x = \varphi(q)$ satisfies the geometric constraints
+automatically. For a planar pendulum of length $\ell$, the map
+$\varphi(\theta) = \ell\, (\sin\theta, -\cos\theta)$ keeps the bob at
+distance $\ell$ from the pivot for every angle $\theta$.
+
+In Cartesian coordinates, Newton's second law includes an unknown
+constraint force $f^c$ alongside the applied force $f^a$:
+
+(chapter05-eq-constrained)=
+$$
+M_x\, \ddot{x} = -\nabla V(x) + f^a + f^c .
+$$
+
+Here $M_x$ is the diagonal matrix of particle masses, and $f^c$ represents
+the reaction forces—such as rod tension or hinge reactions—that hold the
+particles on the surface.
+
+An ideal constraint force does zero virtual work on every variation that
+stays tangent to the constraint surface:
+
+(chapter05-eq-ideal)=
+$$
+D\varphi(q)^\top f^c = 0 .
+$$
+
+Any variation staying on the surface has the form $\delta x = D\varphi(q)\,
+\delta q$, so its virtual work is $f^c \cdot \delta x = (D\varphi^\top
+f^c) \cdot \delta q$. Condition [](#chapter05-eq-ideal) restates
+d'Alembert's principle from Chapter 1 in matrix form: $f^c$ is orthogonal to
+the tangent space of the surface. Rigid rods and frictionless hinges obey
+it; joints with dry friction do not.
+
+Restricting the Lagrange-d'Alembert principle to variations $\delta x =
+D\varphi\, \delta q$ removes $f^c$ and produces [](#chapter05-eq-reduced).
+Newton's law [](#chapter05-eq-constrained) states that $\delta S + \int
+(f^a + f^c) \cdot \delta x\, dt = 0$ for all Cartesian variations
+$\delta x$. When $\delta x = D\varphi\, \delta q$, the work of $f^c$
+vanishes by [](#chapter05-eq-ideal), leaving the Lagrange-d'Alembert
+principle [](#chapter02-eq-principle) for $q(t)$ with Lagrangian
+$\tilde{L}$ and generalized force $D\varphi^\top f^a$. The restricted
+Lagrangian has the mechanical form [](#chapter05-eq-mechanical) with mass
+matrix $M(q) = D\varphi^\top M_x\, D\varphi$. For the pendulum,
+$\tilde{L} = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$,
+and the rod tension never appears.
+
+The same restriction applies directly to the discrete variational
+principle. Building a discrete Lagrangian from $\tilde{L}$ produces a
+minimal-coordinate simulator in $q$ that never solves for constraint
+forces. Part III develops the alternative approach, which retains the
+Cartesian coordinates $x$ and computes constraint forces as Lagrange
+multipliers.
 
 ## 6. Summary
 
 Three things carry forward from this chapter.
 
-- A quadrature rule turns a Lagrangian into a discrete Lagrangian
-  ([](#chapter04-eq-alpha)), and a discrete Lagrangian defines an
-  integrator.
-- The symplectic Euler, Störmer-Verlet and implicit midpoint methods are
-  the integrators of the rectangle, trapezoidal and midpoint rules. They
-  are symplectic and conserve the momenta of symmetries because every
-  variational integrator does.
-- A symmetric discrete Lagrangian gives a method of even order; the
-  midpoint and trapezoidal rules have order two.
+- The forced discrete Euler-Lagrange equations converge to the forced
+  Euler-Lagrange equations as $h \to 0$ ([](#chapter05-eq-difference)).
+- Newton's second law [](#chapter05-eq-newton) and the manipulator equation
+  [](#chapter05-eq-manipulator) are the Euler-Lagrange equations of two
+  Lagrangians.
+- Ideal constraint forces do no virtual work, so a Lagrangian restricted to
+  the constraint surface yields equations of motion without them
+  ([](#chapter05-eq-reduced)).
 
-**Where this leads.** [Chapter 5](chapter05.md) writes the Lagrangian, the
-quadrature rule and the step as code. [Chapter 6](chapter06.md) runs the
-integrators of this chapter on the pendulum and the double pendulum.
+**Where this leads.** [Chapter 5](chapter05.md) keeps the time step finite
+and recovers known integrators from choices of the discrete Lagrangian.
+[Chapter 14](chapter14.md) states the principle with constraints that are
+kept as equations.
 
-(chapter04-references)=
+(chapter05-references)=
 ## 7. References
 
-(ch04-hairer2006)=
-\[1\] E. Hairer, C. Lubich, and G. Wanner,
-[*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8),
-2nd ed., Springer, 2006. The symplectic Euler, Störmer-Verlet and implicit
-midpoint methods.
-
-(ch04-kane2000)=
-\[2\] C. Kane, J. E. Marsden, M. Ortiz, and M. West,
-[Variational integrators and the Newmark algorithm for conservative and dissipative mechanical systems](https://doi.org/10.1002/1097-0207(20001210)49:10<1295::AID-NME993>3.0.CO;2-W),
-*International Journal for Numerical Methods in Engineering*,
-49(10):1295-1325, 2000. The Newmark methods as variational integrators.
-
-(ch04-marsden2001)=
-\[3\] J. E. Marsden and M. West,
-[Discrete mechanics and variational integrators](https://doi.org/10.1017/S096249290100006X),
-*Acta Numerica*, 10:357-514, 2001. Discrete Lagrangians from quadrature,
-adjoint methods and order.
+(ch04-murray1994)=
+\[1\] R. M. Murray, Z. Li, and S. S. Sastry,
+[*A Mathematical Introduction to Robotic Manipulation*](https://www.cds.caltech.edu/~murray/mlswiki/),
+CRC Press, 1994. Lagrangian dynamics of open-chain manipulators and the
+Coriolis matrix.
 
 ---
 
-Previous: [Chapter 3: Newton's law and the Euler-Lagrange equations](chapter03.md).
-Next: [Chapter 5: The action as a factor graph](chapter05.md).
+Previous: [Chapter 3: The discrete variational principle](chapter03.md).
+Next: [Chapter 5: Integrators as choices of discrete Lagrangian](chapter05.md).

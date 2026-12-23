@@ -22,20 +22,20 @@ Each protocol stands for one mathematical object:
 
 | Protocol | Object | Operations and fields | Defined in |
 |---|---|---|---|
-| `Lagrangian` | $L(q, v)$ | call | [Chapter 5](chapter05.md) |
-| `Quadrature` | a rule for $\int L\, dt$ | call | [Chapter 5](chapter05.md) |
-| `DiscreteLagrangian` | $L_d(q_0, q_1, h)$ | call | [Chapter 5](chapter05.md) |
-| `Force` | $f(q, v, u)$ | call | [Chapter 5](chapter05.md) |
-| `DiscreteForce` | $f_d^-$ and $f_d^+$ | `left`, `right` | [Chapter 5](chapter05.md) |
-| `LieGroup` | the configuration space $Q$ | `identity`, `compose`, `inverse`, `exp`, `log`, `Ad`, `dim` | [Chapter 11](chapter11.md) |
-| `Retraction` | $\psi$ and $\psi^{-1}$ | call, `inverse`, `group` | [Chapter 11](chapter11.md) |
-| `Constraint` | $\phi(q) = 0$ | call, `dim` | [Chapter 16](chapter16.md) |
-| `Joint` | $\phi$ between two poses | call, `dim` | [Chapter 16](chapter16.md) |
-| `Cone` | the cone $K$ | `project`, `slip` | [Chapter 22](chapter22.md) |
-| `ContactGeometry` | the gaps $\phi$ and the Jacobian $J$ | call | [Chapter 22](chapter22.md) |
-| `ContactLaw` | the compliance $\Gamma$, the offset $b$, the switch $\beta$ and the cone $K$ | `terms`, `beta`, `cone` | [Chapter 22](chapter22.md) |
-| `ContactSolver` | the solution $\lambda$ of the contact problem | call | [Chapter 22](chapter22.md) |
-| `VelocityConstraint` | $A(q)\, v - c(q) = 0$ | call, `dim` | [Chapter 27](chapter27.md) |
+| `Lagrangian` | $L(q, v)$ | call | [Chapter 6](chapter06.md) |
+| `Quadrature` | a rule for $\int L\, dt$ | call | [Chapter 6](chapter06.md) |
+| `DiscreteLagrangian` | $L_d(q_0, q_1, h)$ | call | [Chapter 6](chapter06.md) |
+| `Force` | $f(q, v, u)$ | call | [Chapter 6](chapter06.md) |
+| `DiscreteForce` | $f_d^-$ and $f_d^+$ | `left`, `right` | [Chapter 6](chapter06.md) |
+| `LieGroup` | the configuration space $Q$ | `identity`, `compose`, `inverse`, `exp`, `log`, `Ad`, `dim` | [Chapter 12](chapter12.md) |
+| `Retraction` | $\psi$ and $\psi^{-1}$ | call, `inverse`, `group` | [Chapter 12](chapter12.md) |
+| `Constraint` | $\phi(q) = 0$ | call, `dim` | [Chapter 17](chapter17.md) |
+| `Joint` | $\phi$ between two poses | call, `dim` | [Chapter 17](chapter17.md) |
+| `Cone` | the cone $K$ | `project`, `slip` | [Chapter 23](chapter23.md) |
+| `ContactGeometry` | the gaps $\phi$ and the Jacobian $J$ | call | [Chapter 23](chapter23.md) |
+| `ContactLaw` | the compliance $\Gamma$, the offset $b$, the switch $\beta$ and the cone $K$ | `terms`, `beta`, `cone` | [Chapter 23](chapter23.md) |
+| `ContactSolver` | the solution $\lambda$ of the contact problem | call | [Chapter 23](chapter23.md) |
+| `VelocityConstraint` | $A(q)\, v - c(q) = 0$ | call, `dim` | [Chapter 28](chapter28.md) |
 
 A check such as `isinstance(group, dm.LieGroup)` tests whether an object has
 the operations and fields. It does not test whether they are correct, which is
@@ -54,18 +54,18 @@ in the first column:
 | `Lagrangian` | `HarmonicOscillator`, `Pendulum`, `DoublePendulum` | systems in joint angles, Part I |
 | | `FreeRotation`, `HeavyTop`, `RigidBody` | one rigid body, Part II |
 | | `Bodies` | several rigid bodies, Part III |
-| | `Restricted` | a mechanism in minimal coordinates, Chapter 15 |
+| | `Restricted` | a mechanism in minimal coordinates, Chapter 16 |
 | `Quadrature` | `LeftRectangle`, `RightRectangle` | symplectic Euler |
 | | `Trapezoid` | Störmer-Verlet |
 | | `Midpoint` | implicit midpoint rule |
 | `DiscreteLagrangian` | `Discretized`, `GroupDiscretized` | a Lagrangian and a rule |
-| | `MoserVeselov` | straight chords between rotations, Chapter 10 |
-| | `Reduced` | restriction after discretization, Chapter 15 |
-| | `Galerkin` | polynomial paths, Chapter 26 |
+| | `MoserVeselov` | straight chords between rotations, Chapter 11 |
+| | `Reduced` | restriction after discretization, Chapter 16 |
+| | `Galerkin` | polynomial paths, Chapter 27 |
 | `Force` | `JointTorque`, `JointDamping`, `SumOfForces` | motors and dampers |
 | `DiscreteForce` | `NoForce`, `MidpointForce`, `EndpointForce`, `JointTorques` | the place in the step where a force acts |
 | `LieGroup` | `Euclidean(n)`, `SO3`, `SE3` | flat coordinates, rotations, rigid motions |
-| | `UnitQuaternion` | rotations as four numbers, Chapter 24 |
+| | `UnitQuaternion` | rotations as four numbers, Chapter 25 |
 | | `Product`, `Power` | several factors that multiply independently |
 | `Retraction` | `Exponential`, `Cayley`, `QuaternionCayley` | the path within a step |
 | | `PairRetraction`, `PowerRetraction` | one retraction for each factor |
@@ -92,16 +92,16 @@ state $(q_k, p_k)$ to $(q_{k+1}, p_{k+1})$, and a **rollout** repeats it:
 
 | Step | Rollout | Equation | Systems |
 |---|---|---|---|
-| `step` | `rollout` | [](#chapter02-eq-pm) | flat coordinates, forces |
-| `group_step` | `group_rollout` | [](#chapter09-eq-step) | any Lie group, forces |
-| `constrained_step` | `constrained_rollout` | [](#chapter13-eq-step) | joints, dense linear system |
-| `tree_step` | | [](#chapter13-eq-step) | joints that form a tree, linear cost |
-| `contact_step` | `contact_rollout` | [](#chapter19-eq-step) | joints and contacts |
-| `batch_step` | `batch_rollout` | [](#chapter24-eq-step) | many simulations of bodies with contacts |
-| `galerkin_step` | | [](#chapter26-eq-stages) | higher order on any Lie group |
-| `composed(step)` | | [](#chapter26-eq-composition) | order four from a symmetric step |
-| `rolling_step` | | [](#chapter27-eq-step) | velocity constraints |
-| `impact_step` | | [](#chapter28-eq-impact) | contacts with impact nodes |
+| `step` | `rollout` | [](#chapter04-eq-pm) | flat coordinates, forces |
+| `group_step` | `group_rollout` | [](#chapter11-eq-step) | any Lie group, forces |
+| `constrained_step` | `constrained_rollout` | [](#chapter15-eq-step) | joints, dense linear system |
+| `tree_step` | | [](#chapter15-eq-step) | joints that form a tree, linear cost |
+| `contact_step` | `contact_rollout` | [](#chapter21-eq-step) | joints and contacts |
+| `batch_step` | `batch_rollout` | [](#chapter26-eq-step) | many simulations of bodies with contacts |
+| `galerkin_step` | | [](#chapter28-eq-stages) | higher order on any Lie group |
+| `composed(step)` | | [](#chapter28-eq-composition) | order four from a symmetric step |
+| `rolling_step` | | [](#chapter29-eq-step) | velocity constraints |
+| `impact_step` | | [](#chapter30-eq-impact) | contacts with impact nodes |
 
 Every step is a pure function of arrays with fixed shapes. The functions
 `jax.jit`, `jax.vmap` and `jax.jacfwd` therefore apply to all of them.

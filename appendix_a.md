@@ -36,9 +36,9 @@ Part I introduces the symbols of the variational principle:
 | $\Phi_s, \xi(q)$ | symmetry map and its infinitesimal generator | [Chapter 1](chapter01.md) |
 | $L_d(q_k, q_{k+1})$ | discrete Lagrangian, which approximates the action over one step | [Chapter 0](chapter00.md) |
 | $D_1 L_d, D_2 L_d$ | derivatives of $L_d$ with respect to its first and second argument | [Chapter 0](chapter00.md) |
-| $f_d^-, f_d^+$ | discrete forces at the start and at the end of a step | [Chapter 2](chapter02.md) |
+| $f_d^-, f_d^+$ | discrete forces at the start and at the end of a step | [Chapter 3](chapter03.md) |
 | $f_k$ | sum of the discrete forces at $q_k$ | [Chapter 0](chapter00.md) |
-| $L_d^E$ | exact discrete Lagrangian, the action along the true motion | [Chapter 2](chapter02.md) |
+| $L_d^E$ | exact discrete Lagrangian, the action along the true motion | [Chapter 3](chapter03.md) |
 
 ## 2. Lie groups and rigid bodies
 
@@ -47,22 +47,22 @@ frame:
 
 | Symbol | Meaning | First introduced |
 |---|---|---|
-| $\mathfrak{g}, \mathfrak{g}^*$ | Lie algebra of $Q$, whose elements have $d$ coordinates, and its dual space | [Chapter 7](chapter07.md) |
-| $R, x$ | rotation from body axes to world axes, and position of the centre of mass | [Chapter 7](chapter07.md) |
-| $\hat{\omega}$ | skew-symmetric matrix with $\hat{\omega}\, x = \omega \times x$ | [Chapter 7](chapter07.md) |
-| $v = (\omega, \nu)$ | body velocity $q^{-1} \dot{q}$, with its angular part first | [Chapter 7](chapter07.md) |
-| $\eta$ | variation $q^{-1} \delta q$ in the body frame | [Chapter 7](chapter07.md) |
-| $\mathrm{Ad}_q, \mathrm{ad}_v$ | adjoint action of the group and of the Lie algebra | [Chapter 7](chapter07.md) |
-| $\mathrm{Ad}_q^\top, \mathrm{ad}_v^\top$ | their transposes, which act on momenta and forces | [Chapter 7](chapter07.md) |
-| $v^{\mathrm{w}}, p^{\mathrm{w}}$ | velocity and momentum in the world frame | [Chapter 7](chapter07.md) |
-| $\Delta_k$ | change of the configuration in one step, $q_k^{-1} q_{k+1}$ | [Chapter 7](chapter07.md) |
-| $\chi, e_3$ | centre of mass in body axes, and the upward direction | [Chapter 7](chapter07.md) |
-| $\mathcal{I}$ | inertia matrix in body axes | [Chapter 7](chapter07.md) |
-| $\zeta$ | fixed motion of the world, the generator of a symmetry | [Chapter 8](chapter08.md) |
-| $\psi, \mathrm{d}\psi_w$ | retraction and its tangent matrix | [Chapter 9](chapter09.md) |
+| $\mathfrak{g}, \mathfrak{g}^*$ | Lie algebra of $Q$, whose elements have $d$ coordinates, and its dual space | [Chapter 8](chapter08.md) |
+| $R, x$ | rotation from body axes to world axes, and position of the centre of mass | [Chapter 8](chapter08.md) |
+| $\hat{\omega}$ | skew-symmetric matrix with $\hat{\omega}\, x = \omega \times x$ | [Chapter 8](chapter08.md) |
+| $v = (\omega, \nu)$ | body velocity $q^{-1} \dot{q}$, with its angular part first | [Chapter 8](chapter08.md) |
+| $\eta$ | variation $q^{-1} \delta q$ in the body frame | [Chapter 8](chapter08.md) |
+| $\mathrm{Ad}_q, \mathrm{ad}_v$ | adjoint action of the group and of the Lie algebra | [Chapter 8](chapter08.md) |
+| $\mathrm{Ad}_q^\top, \mathrm{ad}_v^\top$ | their transposes, which act on momenta and forces | [Chapter 8](chapter08.md) |
+| $v^{\mathrm{w}}, p^{\mathrm{w}}$ | velocity and momentum in the world frame | [Chapter 8](chapter08.md) |
+| $\Delta_k$ | change of the configuration in one step, $q_k^{-1} q_{k+1}$ | [Chapter 8](chapter08.md) |
+| $\chi, e_3$ | centre of mass in body axes, and the upward direction | [Chapter 8](chapter08.md) |
+| $\mathcal{I}$ | inertia matrix in body axes | [Chapter 8](chapter08.md) |
+| $\zeta$ | fixed motion of the world, the generator of a symmetry | [Chapter 9](chapter09.md) |
+| $\psi, \mathrm{d}\psi_w$ | retraction and its tangent matrix | [Chapter 10](chapter10.md) |
 | $\exp, \mathrm{cay}$ | exponential map and Cayley map | Chapters 7 and 9 |
-| $v_k$ | velocity of one step, $\tfrac{1}{h} \psi^{-1}(\Delta_k)$ | [Chapter 9](chapter09.md) |
-| $\tau$ | torque in body axes | [Chapter 10](chapter10.md) |
+| $v_k$ | velocity of one step, $\tfrac{1}{h} \psi^{-1}(\Delta_k)$ | [Chapter 10](chapter10.md) |
+| $\tau$ | torque in body axes | [Chapter 11](chapter11.md) |
 
 ## 3. Constraints and contact
 
@@ -70,24 +70,24 @@ Parts III to VI use one set of symbols for joints and contacts:
 
 | Symbol | Meaning | First introduced |
 |---|---|---|
-| $\phi(q)$ | constraint function of a joint, $\phi(q) = 0$ | [Chapter 13](chapter13.md) |
-| $\phi(q)$ | gap function of a contact, $\phi(q) \ge 0$ | [Chapter 18](chapter18.md) |
-| $J(q), J_k$ | Jacobian of $\phi$, or of the relative velocity at the contacts | [Chapter 13](chapter13.md) |
-| $\lambda, \lambda_k$ | Lagrange multipliers, and the impulses of one step | [Chapter 13](chapter13.md) |
-| $W$ | Delassus operator $J M^{-1} J^\top$ | [Chapter 13](chapter13.md) |
-| $Z$ | minus the derivative of the momentum balance of a step along $q_{k+1}$, close to $M / h$ | [Chapter 13](chapter13.md) |
-| $\Gamma, k, d$ | compliance, and the stiffness and damping that it stands for | [Chapter 13](chapter13.md) |
-| $b$ | offset of a soft constraint or of a contact | [Chapter 14](chapter14.md) |
-| $r, \varphi(r), P(r)$ | joint coordinates, the poses that they determine, and the derivative of the poses | [Chapter 15](chapter15.md) |
-| $w = (w_n, w_t)$ | relative velocity at a contact, with its normal part first | [Chapter 18](chapter18.md) |
-| $\mu$ | friction coefficient | [Chapter 18](chapter18.md) |
-| $e$ | coefficient of restitution | [Chapter 18](chapter18.md) |
-| $K, K^*, K_\mu$ | cone of admissible impulses, its dual cone, and the friction cone | [Chapter 18](chapter18.md) |
-| $\hat{w}$ | corrected velocity, which lies in the dual cone | [Chapter 18](chapter18.md) |
-| $v^*$ | velocity of the step without contact impulses | [Chapter 19](chapter19.md) |
-| $\beta$ | switch of the friction correction, 0 or 1 | [Chapter 19](chapter19.md) |
-| $P_K$ | projection onto the cone $K$ | [Chapter 21](chapter21.md) |
-| $A(q), c(q)$ | matrix of a velocity constraint, and the velocity of its support | [Chapter 27](chapter27.md) |
+| $\phi(q)$ | constraint function of a joint, $\phi(q) = 0$ | [Chapter 14](chapter14.md) |
+| $\phi(q)$ | gap function of a contact, $\phi(q) \ge 0$ | [Chapter 19](chapter19.md) |
+| $J(q), J_k$ | Jacobian of $\phi$, or of the relative velocity at the contacts | [Chapter 14](chapter14.md) |
+| $\lambda, \lambda_k$ | Lagrange multipliers, and the impulses of one step | [Chapter 14](chapter14.md) |
+| $W$ | Delassus operator $J M^{-1} J^\top$ | [Chapter 14](chapter14.md) |
+| $Z$ | minus the derivative of the momentum balance of a step along $q_{k+1}$, close to $M / h$ | [Chapter 14](chapter14.md) |
+| $\Gamma, k, d$ | compliance, and the stiffness and damping that it stands for | [Chapter 14](chapter14.md) |
+| $b$ | offset of a soft constraint or of a contact | [Chapter 15](chapter15.md) |
+| $r, \varphi(r), P(r)$ | joint coordinates, the poses that they determine, and the derivative of the poses | [Chapter 16](chapter16.md) |
+| $w = (w_n, w_t)$ | relative velocity at a contact, with its normal part first | [Chapter 19](chapter19.md) |
+| $\mu$ | friction coefficient | [Chapter 19](chapter19.md) |
+| $e$ | coefficient of restitution | [Chapter 19](chapter19.md) |
+| $K, K^*, K_\mu$ | cone of admissible impulses, its dual cone, and the friction cone | [Chapter 19](chapter19.md) |
+| $\hat{w}$ | corrected velocity, which lies in the dual cone | [Chapter 19](chapter19.md) |
+| $v^*$ | velocity of the step without contact impulses | [Chapter 20](chapter20.md) |
+| $\beta$ | switch of the friction correction, 0 or 1 | [Chapter 20](chapter20.md) |
+| $P_K$ | projection onto the cone $K$ | [Chapter 22](chapter22.md) |
+| $A(q), c(q)$ | matrix of a velocity constraint, and the velocity of its support | [Chapter 28](chapter28.md) |
 
 ## 4. Letters with a second meaning
 
@@ -96,20 +96,20 @@ chapter uses the letter differently:
 
 | Symbol | Second meaning | Where |
 |---|---|---|
-| $A$ | Jacobian of the step map | [Chapter 2](chapter02.md) |
-| $\omega(a, b), \Omega$ | symplectic form and its matrix | [Chapter 2](chapter02.md) |
+| $A$ | Jacobian of the step map | [Chapter 3](chapter03.md) |
+| $\omega(a, b), \Omega$ | symplectic form and its matrix | [Chapter 3](chapter03.md) |
 | $\mu_k$ | multipliers that project the velocity | Chapters 13 and 14 |
 | $e, r$ | increment and residual of a Newton iteration | Chapters 13 and 16 |
 | $t$ | barrier parameter | Chapters 20, 21 and 23 |
 | $S$ | change of the momentum per unit change of the step velocity | Chapters 22 and 24 |
-| $\alpha, R, p, r$ | angle, radius, frequency and velocity ratio of a rocking block | [Chapter 23](chapter23.md) |
-| $J$ | cost of a plan | [Chapter 25](chapter25.md) |
+| $\alpha, R, p, r$ | angle, radius, frequency and velocity ratio of a rocking block | [Chapter 24](chapter24.md) |
+| $J$ | cost of a plan | [Chapter 26](chapter26.md) |
 | $\tau$ | tension of a rod, temperature of a planner, time as a fraction of the step | Chapters 1, 25 and 26 |
-| $\xi, \Phi_h$ | path of a step in the Lie algebra, and the map of one step | [Chapter 26](chapter26.md) |
-| $\Omega$ | angular velocity of a turntable | [Chapter 27](chapter27.md) |
-| $\alpha$ | fraction of a step before an impact | [Chapter 28](chapter28.md) |
+| $\xi, \Phi_h$ | path of a step in the Lie algebra, and the map of one step | [Chapter 27](chapter27.md) |
+| $\Omega$ | angular velocity of a turntable | [Chapter 28](chapter28.md) |
+| $\alpha$ | fraction of a step before an impact | [Chapter 29](chapter29.md) |
 
 ---
 
-Previous: [Chapter 28: Impact times as variables of the action](chapter28.md).
+Previous: [Chapter 29: Impact times as variables of the action](chapter29.md).
 Next: [Appendix B: Formulas for SO(3) and SE(3)](appendix_b.md).

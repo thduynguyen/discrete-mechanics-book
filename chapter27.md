@@ -2,463 +2,466 @@
 numbering:
   enumerator: 27.%s
 ---
-# Chapter 27: Rolling without slipping
+# Chapter 27: Integrators of higher order
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A skate that turns on a slope never reaches the bottom. Released at rest on a
-slope of 30 degrees with a slow rotation of 2 rad/s, it glides downhill,
-curves, and climbs back to its starting height. It repeats this forever, moves
-across the slope at 1.2 m/s on average, and never glides more than 0.61 m down
-the slope. A simulator that forbids the sideways motion of the blade in the
-most obvious way loses this property. With a step of 10 ms, its skate slides
-down by 25 mm in every second.
+A method of order two pays for accuracy with many small steps. The midpoint
+rule of [Chapter 5](chapter05.md) follows a swinging pendulum for one second
+with an error of $1.4 \times 10^{-5}$ rad in 160 steps. An error of $10^{-10}$
+rad would take it 61,000 steps, because halving the step divides the error by
+only four. Such accuracy matters when one simulation serves as the reference
+for another, or when a satellite coasts for months. A method of this chapter
+reaches it with 40 steps.
 
-In this chapter, we extend the discrete principle to constraints on
-velocities, such as those of a blade, a wheel and a rolling ball. We show why
-Part III does not cover them, state the rule for their variations, and derive
-a time step. A sticking contact of Part IV turns out to be such a constraint,
-and the theory removes the slip that Chapter 23 observed. We assume Chapters
-9, 13 and 19. Every number comes from the companion notebook
-[chapter27_examples.ipynb](chapter27_examples.ipynb), which asserts it.
-Readers who only want to remove the slip of a contact can go to Section 4.
+In this chapter, we construct variational integrators of any order. We first
+find out what limits the discrete Lagrangians of Part I to order two. We then
+raise the order in two ways, by curved paths with better quadrature and by a
+composition of steps. Both ways keep the momentum exact and the energy error
+bounded. We assume Chapters 2, 4, 5 and 9. Every number comes from the
+companion notebook [chapter27_examples.ipynb](chapter27_examples.ipynb), which
+asserts it. Readers who want more accuracy from a step that already exists can
+go to Section 3. Contact removes the advantage, as Section 6 shows. Readers
+who simulate contact can continue with Section 4 of [Chapter 28](chapter28.md)
+and with [Chapter 29](chapter29.md).
 
-## 1. Constraints on velocities
+## 1. The exact discrete Lagrangian
 
-A car reaches every parking space although it cannot move sideways. Its wheels
-forbid one direction of motion at every instant, and yet no position and no
-heading is out of reach. The joints of Part III work differently. A function
-$\phi(q) = 0$ removes configurations. For the car, we need a constraint that
-removes velocities and leaves all configurations.
+The order of a variational integrator can be read from its discrete Lagrangian
+alone. Chapter 3 stated this result without a proof. Chapter 5 then measured
+the orders one and two of the rectangle, midpoint and trapezoidal rules, and a
+symmetry explained why these orders are even for symmetric rules. Neither
+chapter says how to reach order four. We want to find the property of the
+discrete Lagrangian that is responsible for the order two.
 
-A **velocity constraint** is a linear equation for the body velocity:
+The exact discrete Lagrangian is the action along the true motion between two
+configurations:
 
-(chapter27-eq-constraint)=
+(chapter28-eq-exact)=
 $$
-A(q)\, v = c(q) .
-$$
-
-Here the rows of the matrix $A(q)$ are the forbidden directions of motion, and
-$c(q)$ is the velocity of the support, zero for a floor at rest. For a skate
-at the position $(x, y)$ with the heading $\theta$, the only row is
-$A = (-\sin\theta, \cos\theta, 0)$. For a ball on a turntable that turns with
-the angular velocity $\Omega$, $c$ is the velocity of the table under the
-ball. Below, we show how to tell such a constraint from a joint. Readers who
-know nonholonomic constraints can skip to Section 2.
-
-Some velocity constraints are derivatives of joints. The equation
-$\phi(q) = 0$ has the derivative $J(q)\, v = 0$, which has the form
-[](#chapter27-eq-constraint) with $c = 0$. If a function $\phi$ exists whose
-Jacobian $J$ admits the same velocities as $A$, the constraint is a joint, and
-Part III applies. If no such function exists, the constraint is
-**nonholonomic**.
-
-Two admissible motions reveal the difference. Let the car drive forward by a
-small $\varepsilon$, turn by $\varepsilon$, drive back and turn back. Every
-part of this motion is admissible, and at the end the car has moved sideways
-by $\varepsilon^2$. In the axes of the car, both velocities are the same
-vectors at every pose, and the bracket of Chapter 7 measures the displacement,
-$[\text{drive}, \text{turn}] = \pm\, \text{sideways}$. If $A$ changes with $q$
-in body axes, the bracket of two velocity fields takes its place. If the
-brackets of all admissible velocities are admissible, a function $\phi$
-exists. If one of them is not, the constraint is nonholonomic. This is the
-theorem of Frobenius, which Bloch explains with many examples
-[\[1\]](#ch27-bloch2015).
-
-A nonholonomic constraint has no function whose value a simulator could keep
-at zero. We have to put the velocity constraint into the principle itself.
-
-## 2. The principle for velocity constraints
-
-The principle of Part I needs a rule for the variations. It compares the
-motion with neighbouring paths, and the constraint restricts either the
-neighbouring paths or the variations that lead to them. For a joint, both
-rules describe the same comparison. For a skate, they do not. We have to
-decide which rule describes a real skate.
-
-The variations satisfy the same linear condition as the velocities:
-
-(chapter27-eq-principle)=
-$$
-\delta \int_{t_0}^{t_1} L(q, v)\, dt = 0
-\quad \text{for all } \eta \text{ with } A(q)\, \eta = 0,
-\qquad A(q)\, v = c(q) .
+L_d^E(q_0, q_1, h) = \int_0^h L\big( q(t), \dot{q}(t) \big)\, dt,
+\qquad q(0) = q_0, \quad q(h) = q_1 .
 $$
 
-Here $\eta = q^{-1} \delta q$ is the variation of Chapter 7, zero at both
-ends. The rule states what the blade can do. It pushes sideways, so its
-virtual work vanishes for every variation along the blade and for every
-rotation of the skate. The velocity $c$ of the support does not appear in the
-condition for $\eta$, because a variation compares two positions at the same
-time. Below, we derive the equation of motion and compare the rule with the
-alternative. Readers who accept [](#chapter27-eq-motion) can skip to Section
-3.
+Here $q(t)$ solves the Euler-Lagrange equations between $q_0$ and $q_1$. For a
+small step, there is one such motion near $q_0$. Below, we prove that the
+error of $L_d$ against this function decides the order, and we estimate the
+error for the methods of Part I. Readers who accept the result of Chapter 3
+can skip to the last paragraph of this section.
 
-The principle is equivalent to an equation of motion with constraint forces:
+An error of order $h^{r+1}$ in the discrete Lagrangian gives an integrator of
+order $r$:
 
-(chapter27-eq-motion)=
+(chapter28-eq-order)=
 $$
-\dot{p} = \mathrm{ad}_v^\top p + \frac{\partial L}{\partial q}
- + A(q)^\top \lambda, \qquad A(q)\, v = c(q) .
+L_d = L_d^E + O(h^{r+1}) \quad \Longrightarrow \quad
+q_k = q(t_k) + O(h^r), \quad p_k = p(t_k) + O(h^r) .
 $$
 
-The derivation is that of Chapter 13. The variation of the action pairs the
-residual $\dot{p} - \mathrm{ad}_v^\top p - \frac{\partial L}{\partial q}$ with
-$\eta$. The pairing vanishes for every $\eta$ in the null space of $A$, so the
-residual is a combination $A^\top \lambda$ of the rows of $A$. The multiplier
-$\lambda$ is the force of the blade.
+The step with $L_d^E$ makes no error, because its derivatives are the exact
+momenta [](#chapter02-eq-endpoints). A step with $L_d$ therefore makes the
+error that separates the derivatives of the two functions. Marsden and West
+prove the statement [\[1\]](#ch27-marsden2001), and Patrick and Cuell close a
+gap in the proof [\[2\]](#ch27-patrick2009). The gap is a power of $h$ that
+seems to be lost, because a derivative with respect to $q_1$ divides by $h$.
+The dropdown shows how it returns.
 
-Varying only admissible paths gives another motion. One could restrict the
-paths to those with $A(q)\, v = c(q)$ and make the action stationary among
-them. The resulting equations contain the rate of $\lambda$ and predict other
-trajectories. Lewis and Murray measured a ball that rolls on a rotating table
-[\[2\]](#ch27-lewis1995). With friction added, the equations
-[](#chapter27-eq-motion) reproduced the measurement, and no solution of the
-other equations resembled it. The other principle answers a different
-question: it yields the cheapest path of a car that a controller steers.
+:::{dropdown} Proof that the order of the discrete Lagrangian is the order of the step
+Write the error as $L_d - L_d^E = h^{r+1}\, e(q_0, v, h)$ with
+$v = (q_1 - q_0) / h$ and a smooth function $e$. A derivative with respect to
+$q_1$ at fixed $q_0$ divides by $h$, so
 
-The constraint forces do no work on a support at rest. Their power is
-$(A^\top \lambda) \cdot v = \lambda \cdot c$, which vanishes for $c = 0$. The
-energy of the skate is therefore constant. A turntable does work on the ball,
-and its motor supplies the power $\lambda \cdot c$.
+$$
+D_2 L_d = D_2 L_d^E + h^r e_v, \qquad
+D_1 L_d = D_1 L_d^E - h^r e_v + O(h^{r+1}) ,
+$$
 
-## 3. The discrete principle
+where $e_v$ is the derivative of $e$ with respect to $v$. Both derivatives
+have an error of order $h^r$ only. Now start a step from the exact state
+$(q_0, p_0)$. The first line of [](#chapter04-eq-pm) determines $q_1$. Let
+$q_1^E$ be the exact configuration at the time $h$. The mixed derivative
+$D_2 D_1 L_d^E$ is $-M / h + O(1)$, so equating the two expressions for $p_0$
+gives
 
-A path of configurations contains no velocity at a node. Each configuration
-$q_k$ lies between two steps with two velocities, and the condition
-$A(q)\, v = c(q)$ needs one configuration and one velocity. We have to choose
-where within a step the constraint holds. This choice decides whether the
-skate slides down the slope.
-
-A discrete step combines the momentum balance at $q_k$ with a constraint in
-the middle of the step:
-
-(chapter27-eq-step)=
 $$
 \begin{aligned}
-p_k + A(q_k)^\top \lambda_k &= -D_1 L_d(q_k, q_{k+1}), \\
-A(q_{k+1/2})\, v_k &= c(q_{k+1/2}), \qquad
- q_{k+1/2} = q_k\, \psi\big( \tfrac{h}{2} v_k \big), \\
-p_{k+1} &= D_2 L_d(q_k, q_{k+1}) .
+\tfrac{1}{h} M\, (q_1 - q_1^E) + h^r e_v &= O(h^{r+1}), \\
+q_1 - q_1^E &= -h^{r+1} M^{-1} e_v + O(h^{r+2}) .
 \end{aligned}
 $$
 
-Here $v_k$ is the velocity of the step [](#chapter09-eq-velocity), and
-$\lambda_k$ is the impulse of the constraint at $q_k$. The first line follows
-from the discrete principle, whose variations at $q_k$ satisfy
-$A(q_k)\, \eta_k = 0$. Cortés and Martínez introduced this kind of step
-[\[3\]](#ch27-cortes2001). Compared with the constrained step
-[](#chapter13-eq-step) of Part III, only the second line is new. Below, we
-compare two places for the constraint and list what the step conserves.
-Readers who only want to use the step can skip to Section 5.
-
-The middle of the step keeps the symmetry of the discrete Lagrangian. When the
-two ends of a step change places and $h$ changes its sign, the middle stays
-where it is, so the step has order two. This holds for the exponential map.
-With the Cayley map, the middle moves by a term of order $h^3$, which leaves
-the order at two. The start of the step would be more convenient, because
-$A(q_k)$ is known before the step. This choice breaks the symmetry, and the
-order is one.
-
-A skate creeps down the slope if the constraint acts at the start of the step:
-
-(chapter27-eq-skate)=
-$$
-x(t) = \frac{g'}{2 \omega^2}\, \sin^2 \omega t, \qquad
-x_k = \frac{g'}{2 \omega^2} \Big( \frac{\omega h}{\sin \omega h} \Big)^{\!2}
- \sin^2 \omega t_k, \qquad
-\overline{\dot{x}} = \tfrac{h}{2}\, g' .
-$$
-
-Here $x$ is the distance down the slope, $\omega$ is the rotation of the
-skate, and $g' = g \sin\alpha$ is the acceleration on a slope with the angle
-$\alpha$. The first formula is the exact motion. The second is the discrete
-motion with the constraint in the middle. Its depth is wrong by the factor
-$1 + \tfrac{1}{3} \omega^2 h^2$, and it returns to zero forever. The third is
-the average velocity down the slope with the constraint at the start of the
-step. This skate loses height in every turn. The derivation is in the
-dropdown.
-
-:::{dropdown} Derivation of the discrete motion of the skate
-The blade exerts no torque, so the heading is $\theta_k = \omega t_k$ in all
-three cases. Let $t(\theta) = (\cos\theta, \sin\theta)$ be the direction of
-the blade. The position moves by $h\, u_k$ along the direction that the
-constraint admits in step $k$.
-
-The momentum balance along the blade at $q_k$ removes the unknown impulse. For
-the constraint in the middle, the steps before and after $q_k$ enclose the
-angle $\omega h / 2$ with the blade at $q_k$, and
+The second line of [](#chapter04-eq-pm) contains the same term with the
+opposite sign. Since $D_2 D_2 L_d^E = M / h + O(1)$,
 
 $$
-(u_k - u_{k-1}) \cos \tfrac{\omega h}{2} = h\, g' \cos \theta_k
-\quad \Longrightarrow \quad
-u_k = \frac{h\, g'}{\sin \omega h}\, \sin \theta_{k+1/2} .
+p_1 - p_1^E = \tfrac{1}{h} M\, (q_1 - q_1^E) + h^r e_v + O(h^{r+1})
+ = O(h^{r+1}) .
 $$
 
-The solution satisfies the initial condition, because half of an impulse acts
-at $q_0$ and gives $u_0 = h g' / (2 \cos \tfrac{\omega h}{2})$. The sum of
-$h\, u_k \cos \theta_{k+1/2} = \tfrac{h}{2} \tfrac{h g'}{\sin \omega h} \sin 2
-\theta_{k+1/2}$ over the steps is the second formula of
-[](#chapter27-eq-skate).
-
-For the constraint at the start, the step before $q_k$ encloses the angle
-$\omega h$ with the blade at $q_k$, and the step after it is parallel to the
-blade:
-
-$$
-u_k - u_{k-1} \cos \omega h = h\, g' \cos \theta_k
-\quad \Longrightarrow \quad
-u_k = \frac{h\, g'}{\sin \omega h}\, \sin \theta_{k+1} + C \cos^k \omega h .
-$$
-
-The last term dies out. The position moves down the slope by
-$h\, u_k \cos\theta_k$, and the average of $\sin \theta_{k+1} \cos \theta_k$
-is $\tfrac{1}{2} \sin \omega h$. The average velocity is $\tfrac{h}{2} g'$.
+One step thus has an error of order $h^{r+1}$ in $q$ and in $p$. A fixed time
+contains $1 / h$ steps, and the errors add up to order $h^r$.
 :::
 
-The energy error has no general bound any more. The theorem of Chapter 2
-requires a symplectic step, and the motion [](#chapter27-eq-motion) itself
-does not preserve the symplectic form. The symmetry under a reversal of time
-takes over a part of its role. The path of the skate runs through the same
-states uphill and downhill, and a symmetric step cannot favour one direction.
-McLachlan and Perlmutter give conditions under which a discrete step is
-reversible [\[4\]](#ch27-mclachlan2006). For a motion that never retraces its
-states, the energy has to be checked by experiment.
+A straight path limits the order to two. Between two configurations, its
+velocity differs from the true velocity by an amount of order $h$. The true
+motion makes the action stationary, so the action changes only with the square
+of this difference. Over one step, the action of the straight path is wrong by
+$h \cdot h^2 = h^3$, which is order two in [](#chapter28-eq-order). A better
+quadrature rule cannot repair this. With two Gauss points on the straight
+path, the pendulum still converges with order two in the notebook. The path
+has to bend.
 
-A momentum is conserved only if the constraint admits its symmetry. The
-impulse $A(q_k)^\top \lambda_k$ enters the discrete Noether theorem
-[](#chapter02-eq-noether) and vanishes for a symmetry that moves the system in
-an admissible direction. The skate may turn about its centre, so its angular
-momentum is constant. A shift across the slope is a symmetry of the Lagrangian
-as well. The blade forbids it for most headings, and the momentum across the
-slope changes.
+## 2. Polynomial paths and quadrature
 
-## 4. Sticking contact as a velocity constraint
+A path closer to the true motion gives a better discrete Lagrangian. A curved
+path needs more information than its two ends, whereas the neighbouring steps
+know only the ends. We want to add the missing information without adding
+variables to the trajectory.
 
-A contact that sticks is a velocity constraint. The law of Coulomb sets the
-tangential velocity to zero as long as the impulse stays inside the friction
-cone. The matrix $A$ is then the tangential part $J_t$ of the contact
-Jacobian, and $c$ is the velocity of the supporting body. A ball that rolls
-and a finger that holds a cube obey the same equation. The constraint is
-nonholonomic if the bodies roll on each other, as the ball does on a table.
-The solver of Chapter 21 decides in every step whether a contact rolls or
-slides, so a wheel needs no code of its own.
+The **Galerkin discrete Lagrangian** is stationary with respect to the inner
+points of a polynomial path:
 
-The step of Part IV imposes this constraint at the start of the step. It
-evaluates the Jacobian at $q_k$, because the contact problem has to be linear.
-Section 3 therefore predicts an error of order one that adds up in one
-direction. Chapter 23 measured this error for a cube that swings about two
-fingers and slips away from them at the rate [](#chapter23-eq-drift). A
-ball on a turntable spirals outward for the same reason.
-
-One term in the offset moves the constraint to the middle of the step:
-
-(chapter27-eq-centred)=
+(chapter28-eq-galerkin)=
 $$
-b_t \leftarrow b_t + \big( J_t(q_{k+1/2}) - J_t(q_k) \big)\, v_{k-1},
-\qquad q_{k+1/2} = q_k\, \psi\big( \tfrac{h}{2} v_{k-1} \big) .
+L_d(q_0, q_1, h) = \operatorname*{ext}_{q^1, \dots, q^{s-1}}\;
+h \sum_{i} b_i\, L\big( q(c_i h), \dot{q}(c_i h) \big), \qquad
+q(\tau h) = \sum_{j=0}^{s} \ell_j(\tau)\, q^j .
 $$
 
-Here $v_{k-1}$ is the velocity of the previous step, and $b_t$ is the
-tangential part of the offset in the contact problem
-[](#chapter19-eq-problem). The matrix $W$ remains symmetric, and every solver
-works as before. For a contact that persists, the velocities of two successive
-steps differ by a term of order $h$, and the error of the correction is of
-order $h^2$. The velocity $v^*$ of the step without contact would serve less
-well. It contains a step of free fall, which moves the ball into the table and
-shortens its lever arm.
+Here $\ell_j$ is the polynomial of degree $s$ that is one at the node $\tau_j$
+and zero at the other nodes. The first and the last node are the ends of the
+step, so $q^0 = q_0$ and $q^s = q_1$. The symbol ext denotes the stationary
+value, and $c_i$ and $b_i$ are the nodes and weights of a quadrature rule.
+Below, we derive the order and solve for the inner points. Readers who know
+collocation methods can skip to Section 3 after the table.
 
-The momentum supplies the velocity of the previous step. The momentum $p_k$
-does not contain the contact impulse at $q_k$, so $M^{-1} p_k$ is the mean of
-$v_{k-1}$ and of the velocity $v^*$ without contact. The code uses
-$v_{k-1} = 2 M^{-1} p_k - v^*$ and stores nothing from the previous step.
+The degree of the path and the quadrature rule decide the order together:
 
-The correction removes the slip of the swinging cube. With $h = 10$ ms, the
-cube of Chapter 23 slipped by 8 mm in the first second and fell out of the
-grasp after 1.26 s. With [](#chapter27-eq-centred), its distance from the
-fingers changes from 20 mm to 20.26 mm in 2 s. With steps of 5 and 2.5 ms, it
-changes to 20.05 and 20.01 mm. The price is a second evaluation of the contact
-geometry.
+| Degree $s$ | Quadrature rule | Order | Error of the pendulum, $h = 1/40$ | Known as |
+|---|---|---|---|---|
+| 1 | one Gauss point | 2 | $2.3 \times 10^{-4}$ | midpoint rule |
+| 1 | both ends | 2 | $5.6 \times 10^{-4}$ | Störmer-Verlet |
+| 1 | two Gauss points | 2 | $3.4 \times 10^{-5}$ | |
+| 2 | two Gauss points | 4 | $3.0 \times 10^{-8}$ | Gauss collocation |
+| 2 | Simpson's rule | 4 | $2.5 \times 10^{-8}$ | Lobatto IIIA-IIIB |
+| 3 | three Gauss points | 6 | $1.6 \times 10^{-11}$ | Gauss collocation |
 
-A simulator can now treat a wheel as a constraint or as a contact. Both need
-code.
+A polynomial of degree $s$ can follow the velocity of the true motion up to an
+error of order $h^s$. The square of this error enters the action, which gives
+$h^{2s+1}$ over one step and the order $2s$. The quadrature rule must not add
+a larger error. Gauss quadrature with $s$ points achieves this, and so does
+Lobatto quadrature, which includes both ends and needs $s + 1$ points.
+Ober-Blöbaum and Saake analyse further combinations
+[\[3\]](#ch27-oberblobaum2015). The names in the last column belong to
+Runge-Kutta methods that take the same steps [\[4\]](#ch27-hairer2006).
+
+The inner points never leave their step. No other term of the discrete action
+contains them, so the principle of Chapter 3 determines them within the step.
+With $S(q^0, \dots, q^s)$ for the sum in [](#chapter28-eq-galerkin), one step
+consists of
+
+(chapter28-eq-stages)=
+$$
+p_k = -\frac{\partial S}{\partial q^0}, \qquad
+0 = \frac{\partial S}{\partial q^j} \;\; (0 < j < s), \qquad
+p_{k+1} = \frac{\partial S}{\partial q^s} .
+$$
+
+The first two groups of equations determine $q^1, \dots, q^s$. The last one is
+an evaluation. In the factor graph of [Chapter 6](chapter06.md), the
+inner points are variables that touch one factor, so elimination removes them
+first. The result is a discrete Lagrangian of $q_0$ and $q_1$ alone. All
+theorems of Chapter 3 therefore hold for it: exact momentum, symplecticity and
+bounded energy error.
+
+A Galerkin step solves for $s$ times as many unknowns as a step of order two.
+A simulator that already owns a fast step of order two can reach order four in
+another way.
+
+## 3. Composition of steps
+
+A composition raises the order of any symmetric step without new formulas. The
+closed form of Chapter 25 and the elimination of Chapter 17 took much work,
+and a new discrete Lagrangian would discard it. We want to call the existing
+step several times and let its errors cancel.
+
+Three steps of different lengths cancel the leading error:
+
+(chapter28-eq-composition)=
+$$
+\begin{aligned}
+\Phi^{(4)}_h &= \Phi_{\gamma_1 h} \circ \Phi_{\gamma_0 h} \circ \Phi_{\gamma_1 h}, \\
+\gamma_1 &= \frac{1}{2 - 2^{1/3}} \approx 1.351, \qquad
+\gamma_0 = 1 - 2 \gamma_1 \approx -1.702 .
+\end{aligned}
+$$
+
+Here $\Phi_h$ is the step $(q_k, p_k) \mapsto (q_{k+1}, p_{k+1})$ of length
+$h$. Suzuki and Yoshida published this composition in 1990
+[\[5\]](#ch27-suzuki1990), [\[6\]](#ch27-yoshida1990). Below, we derive the
+coefficients, discuss the negative length and show that the result is again a
+variational integrator. Readers who only want to use the composition can skip
+to Section 4.
+
+The coefficients follow from the errors of the three steps. A symmetric step
+of length $\gamma h$ has the error $\gamma^3 h^3 e$ to leading order, and the
+vector $e$ is the same for all three steps. The steps together cover the time
+$h$ if $2 \gamma_1 + \gamma_0 = 1$, and their errors cancel if
+$2 \gamma_1^3 + \gamma_0^3 = 0$. The two equations have the solution in
+[](#chapter28-eq-composition). The composition is symmetric like its parts, so
+its order is even (Section 5 of Chapter 5). It exceeds two and is therefore
+four.
+
+The middle step runs backward in time. The cubes of the lengths have to add up
+to zero, so every composition of this kind contains a negative length. The
+three steps cover the distance $4.4 h$ in total, and each of them is longer
+than $h$. The errors are therefore larger than those of a Galerkin method, and
+the limit of stability is lower. Suzuki's composition with four steps of
+$0.414 h$ around one of $-0.658 h$ is more accurate. With 40 long steps, the
+error of the pendulum is $8.7 \times 10^{-8}$ rad instead of
+$2.1 \times 10^{-6}$ rad.
+
+Damping and contact exclude a step backward in time. A damper that runs
+backward adds energy, and the impulse of a contact would have to pull.
+Composition therefore serves conservative systems, or the conservative part of
+a motion.
+
+The composition is again a variational integrator. The two intermediate
+configurations are inner points of the long step, as in Section 2:
+
+$$
+L_d^{(4)}(q_0, q_1, h) = \operatorname*{ext}_{q',\, q''}\;
+L_d(q_0, q', \gamma_1 h) + L_d(q', q'', \gamma_0 h)
+ + L_d(q'', q_1, \gamma_1 h) .
+$$
+
+Stationarity with respect to $q'$ and $q''$ is the discrete Euler-Lagrange
+equation between the three steps. The momentum of a symmetry is conserved
+exactly, and the energy error stays bounded.
+
+Both constructions so far used sums of configurations or the step of Part I. A
+rigid body needs them on a Lie group.
+
+## 4. Higher order on Lie groups
+
+A polynomial path of rotations has to live in the Lie algebra. The sum of
+configurations in [](#chapter28-eq-galerkin) has no meaning for rotation
+matrices. Chapter 10 met this obstacle for the straight path and replaced the
+path by the retraction of a velocity. We want to bend this path in the same
+way as in flat coordinates.
+
+The retraction of a polynomial is a curved path on the group:
+
+(chapter28-eq-group-path)=
+$$
+\begin{aligned}
+q(\tau h) &= q_0\, \psi\big( \xi(\tau) \big), &
+v(\tau h) &= \tfrac{1}{h}\, \mathrm{d}\psi_{\xi(\tau)}\, \xi'(\tau), \\
+\xi(0) &= 0, &
+\xi(1) &= \psi^{-1}\big( q_0^{-1} q_1 \big) .
+\end{aligned}
+$$
+
+Here $\xi$ is a polynomial of degree $s$ with values in the Lie algebra, and
+its values at the inner nodes are the inner points of
+[](#chapter28-eq-galerkin). The body velocity follows from the definition of
+the tangent matrix [](#chapter11-eq-tangent). On $\mathbb{R}^n$, the path is
+$q_0 + \xi(\tau)$, and the formula returns to Section 2. For $s = 1$ and the
+exponential map, $v$ is constant, and the formula returns to
+[](#chapter11-eq-ld).
+
+The order is again $2s$. The logarithm of the true motion is a smooth curve in
+a vector space, and a polynomial approximates it as well as before. For a
+tumbling block of 1 kg with the sides of Chapter 10, which starts with the
+angular velocity $(1, 8, 1)$ rad/s, the notebook measures the order 4.0 for
+$s = 2$ and 5.9 for $s = 3$. Hall and Leok construct integrators of this kind
+for arbitrary order [\[7\]](#ch27-hall2017).
+
+The world momentum of a free body stays exact. The path depends on $q_0$ only
+through the factor on the left. A rotation of the world moves the whole path
+and leaves the body velocity and hence $L_d$ unchanged, and the discrete
+Noether theorem applies. In the notebook, the world momentum of the block
+changes by less than $10^{-13}$ of its value in one second.
+
+Composition needs no change on a group. Its derivation used only the error of
+a symmetric step. Section 5 of Chapter 10 showed that the step of Part II is
+symmetric for both retractions, so [](#chapter28-eq-composition) turns it into
+a step of order four.
 
 ## 5. Realization
 
-A velocity constraint is a function of the configuration and the velocity. The
-protocol `VelocityConstraint` asks for the function $A(q)\, v - c(q)$ and for
-the number of its rows:
+The step functions of Parts I and II already accept both constructions. The
+function `group_step` asks for a discrete Lagrangian, and flat coordinates are
+the group `Euclidean(n)`. We therefore need one class for
+[](#chapter28-eq-galerkin) and one function for [](#chapter28-eq-composition).
+
+A Galerkin discrete Lagrangian satisfies the protocol `DiscreteLagrangian`:
 
 ```python
-@dm.model
-class Blade:
-    """A skate at (x, y) with heading q[2] that cannot move sideways."""
-    dim: int = dm.static(1)
+@model
+class Galerkin:
+    """The discrete Lagrangian of paths q0 psi(xi) with xi of degree s."""
+    lagrangian: Lagrangian
+    psi: Retraction = static()
+    degree: int = static(2)
+    rule: tuple = static(gauss(2))           # nodes and weights
+    iterations: int = static(4)
 
-    def __call__(self, q, v):
-        return jnp.array([jnp.cos(q[2]) * v[1] - jnp.sin(q[2]) * v[0]])
+    def __call__(self, q0, q1, h):
+        end = self.psi.inverse(between(self.psi.group, q0, q1))
+        action = partial(self.action, q0, end, h)
+        x = self.straight(end)               # the inner points
+        for _ in range(self.iterations):
+            x = jax.lax.stop_gradient(newton_update(action, x))
+        return action(newton_update(action, x))
 ```
 
-The matrix $A(q)$ is the derivative with respect to $v$, which JAX supplies.
-On a Lie group, $v$ is the body velocity.
+The method `action` evaluates the sum in [](#chapter28-eq-galerkin) along the
+path [](#chapter28-eq-group-path). Newton's method makes it stationary with
+respect to the inner points, starting from the straight path. The library
+writes this loop with `jax.lax.scan`, which compiles faster.
 
-The step differs from the constrained step of Chapter 13 in one line:
+The last Newton update carries the derivatives. The function `group_step`
+differentiates the discrete Lagrangian twice. The first derivative does not
+see the inner points move, because the action is stationary there. The second
+derivative does. Differentiating one update at the solution gives it exactly,
+and `stop_gradient` spares the work for the others.
+
+A step that solves for all points of the path together is over 10 times
+faster. The function `group_step` finds the inner points anew whenever it
+evaluates or differentiates the discrete Lagrangian. The function
+`galerkin_step(Ld, q, p, h)` applies Newton's method to the first two groups
+of equations in [](#chapter28-eq-stages) at once. Both functions compute the
+same step, and the second serves the measurements below.
+
+A composition maps a step to a longer step:
 
 ```python
-def residual(q1, lam):
-    v = psi.inverse(between(group, q0, q1)) / h
-    middle = group.compose(q0, psi(0.5 * h * v))
-    return jnp.concatenate([
-        p0 + group_D1(group, Ld, q0, q1, h) + A.T @ lam,
-        rolling(middle, v)])                 # Chapter 13: phi(q1)
+def composed(step, lengths=TRIPLE_JUMP):
+    """A step of length h that consists of steps of the lengths w h."""
+    def long_step(q, p, h):
+        for w in lengths:
+            q, p = step(q, p, w * h)
+        return q, p
+    return long_step
 ```
 
-Newton's method solves this system for $q_{k+1}$ and $\lambda_k$ in the
-function `rolling_step`. Joints and velocity constraints can appear in the
-same step, since each contributes its own rows.
+The argument is any function of a configuration, a momentum and a step size,
+for example `group_step` with its first arguments fixed.
 
-The contact step has a switch for the correction. The functions
-`contact_step` and `contact_rollout` accept `centred=True` and then add the
-term of [](#chapter27-eq-centred) to the offset. The default remains the
-Jacobian at $q_k$, which suffices for contacts that slide or last for a short
-time.
+Two tests compare the new class with known methods. With $s = 1$ and one
+Gauss point, `Galerkin` equals the midpoint rule of Chapter 5 to
+$10^{-14}$. With $s = 2$ and two Gauss points, one step of the pendulum agrees
+with the Runge-Kutta form of Gauss collocation to $10^{-13}$.
 
-## 6. A skate on a slope and a ball on a turntable
+## 6. Accuracy and work for the tumbling block
 
-Two systems with exact solutions test the step. The skate tests the constraint
-with a support at rest. The ball adds a moving support and a rotation in three
-dimensions, and it can be simulated as a constraint and as a contact.
+A step of higher order pays only if it saves more steps than it costs. A
+Galerkin step with $s = 2$ solves for twice as many unknowns, and the
+composition calls its step three times. We want to know at which accuracy the
+methods of order four overtake those of order two. We compare them on the
+tumbling block of Section 4.
 
-The skate follows a cycloid across the slope ([](#fig-skate), left):
+Order four pays off for errors below about 0.003 rad ([](#fig-work), left).
+For a larger error, 25 to 50 steps of order two per second are the cheapest
+choice. For an error of $10^{-5}$ rad, the step of order two needs about 11 ms
+of computing time on one core of a laptop, and Suzuki's composition of five
+steps needs about 1.6 ms. This composition is faster than the one with three
+steps, because the smaller error is worth more than the two additional steps.
+The quadratic path takes more than twice the time of the five steps, because
+Newton's method solves six coupled equations, and its error for the same $h$
+is 3.5 times as large. The cubic path has order six and is the fastest method
+for errors below $10^{-6}$ rad.
 
-| Step $h$ | Constraint | Error after 1 s | Lowest point in 100 s | Average descent |
-|---|---|---|---|---|
-| exact | | | 0.613 m | 0 |
-| 20 ms | middle | 0.45 mm | 0.613 m | 0 |
-| 10 ms | middle | 0.11 mm | 0.613 m | 0 |
-| 20 ms | start | 34 mm | 5.5 m | 49 mm/s |
-| 10 ms | start | 17 mm | 3.1 m | 25 mm/s |
+:::{figure} figures/WorkPrecision.svg
+:label: fig-work
+:alt: Left: the error of the rotation of a tumbling block after one second against the computing time, both on logarithmic axes. The curve of order two falls slowly from 0.01 at 0.3 milliseconds to 0.000003 at 19 milliseconds. The curves of the compositions of three and five steps cross it near 0.003 and 0.002 and fall twice as steeply. The quadratic path lies to the right of both compositions. The cubic path is the steepest and passes the five steps near 0.000001. Right: the largest relative energy error in every 10 seconds over 1000 seconds. Order two, three steps, the quadratic path and five steps are horizontal lines at 0.0005, 0.000005, 0.00000006 and 0.00000003. The curve of the Runge-Kutta method of order four rises from 0.0000006 to 0.00005.
 
-The numbers agree with [](#chapter27-eq-skate). The measured depth for the
-middle deviates from the exact one by the predicted factor, 1.00013 for 10 ms.
-The descent for the start is $\tfrac{h}{2} g'$ to 0.1 percent. Halving the
-step halves this error, and it never disappears.
-
-:::{figure} figures/SkateAndBall.svg
-:label: fig-skate
-:alt: Left: two paths of a skate on a slope. The blue path consists of equal arches that return to the upper edge. The red path has the same arches but moves down the slope by about 0.3 metres within 8 metres. Right: the radius of the circle of a ball against time. With the contact velocity at the start of the step, it grows from 0.350 to 0.363 metres in 22 seconds. With the velocity in the middle and with the velocity constraint, it stays at 0.350 metres.
-
-With the constraint in the middle of the step, the skate returns to its height
-and the ball stays on its circle.
+The methods of order four need less time than the step of order two for small
+errors, and their energy error does not grow with the simulated time.
 :::
 
-A ball on a turntable moves on a circle:
+The energy error keeps its bound at order four ([](#fig-work), right). Over
+50,000 steps of 20 ms, the relative error of the block's energy stays below
+$4.8 \times 10^{-6}$ for three steps, $6.0 \times 10^{-8}$ for the quadratic
+path and $3.0 \times 10^{-8}$ for five steps. The Runge-Kutta method of order
+four changes the energy by $6.4 \times 10^{-7}$ in the first ten seconds. Its
+error grows in proportion to the time and reaches $5.1 \times 10^{-5}$ after
+1,000 s.
 
-(chapter27-eq-turntable)=
-$$
-\dot{\nu} = \tfrac{2}{7}\, \Omega\; e_3 \times \nu .
-$$
-
-Here $\nu$ is the velocity of the centre of a homogeneous ball, and $\Omega$
-is the angular velocity of the table. The ball needs $\tfrac{7}{2}$ turns of
-the table for one round, whatever its size, its mass and the radius of its
-circle. Weltner describes experiments with such orbits
-[\[5\]](#ch27-weltner1979). The derivation is in the dropdown.
-
-:::{dropdown} Derivation of the circular motion
-Let $a$ be the radius of the ball, $F$ the friction force and
-$\mathcal{I} = \tfrac{2}{5} m a^2$ the moment of inertia. The contact point of
-the ball moves with the table,
-$\nu + \omega \times (-a e_3) = \Omega\, e_3 \times x$, where $\omega$ is the
-angular velocity in the world. The balances of momentum are $m \dot{\nu} = F$
-and $\mathcal{I} \dot{\omega} = -a\, e_3 \times F$. The derivative of the
-constraint is
-
-$$
-\dot{\nu} - a\, \dot{\omega} \times e_3 = \Omega\, e_3 \times \nu,
-\qquad
--a\, \dot{\omega} \times e_3 = \frac{m a^2}{\mathcal{I}}\, \dot{\nu}
- = \tfrac{5}{2}\, \dot{\nu} .
-$$
-
-The sum gives $\tfrac{7}{2}\, \dot{\nu} = \Omega\, e_3 \times \nu$.
-:::
-
-The constraint and the contact find the same circle ([](#fig-skate), right).
-The table turns at 2 rad/s, and the ball starts with 0.2 m/s on a circle of
-0.35 m. The step [](#chapter27-eq-step) with $h = 10$ ms keeps this radius to
-rounding error over two rounds, 22 s. The contact step of Part IV keeps the
-ball rolling without being told that it rolls. With the Jacobian at $q_k$, the
-radius grows from 0.350 m to 0.363 m, at the rate $\tfrac{h}{2} \omega_b^2$
-with $\omega_b = \tfrac{2}{7} \Omega$. With [](#chapter27-eq-centred), it
-changes by less than a micrometre.
-
-A contact can do more than the constraint. When the table turns faster, the
-friction force $m\, \omega_b \lVert \nu \rVert$ of the circle exceeds
-$\mu m g$, and the ball slides. At 2 rad/s, this force is 1.2 percent of the
-weight. With $\mu = 0.01$, the simulated ball leaves its circle. The
-constraint would supply any force. For a wheel that may lose its grip, the
-contact is therefore the better model, and for a wheel that is known to roll,
-the constraint saves the contact problem. Kobilarov, Crane and Desbrun build
-steps of this kind for whole vehicles [\[6\]](#ch27-kobilarov2009).
+An impact removes the advantage. A ball follows a parabola between two
+impacts, and the methods of order two already compute a parabola exactly. The
+whole error comes from the impacts, which the step of Part IV resolves only to
+within $h$. For the rocking block of [Chapter 24](chapter24.md), the error of
+the tilt after one impact, averaged over many initial tilts, is 0.038, 0.021
+and 0.010 rad with steps of 10, 5 and 2.5 ms. This is order one, and a better
+path between the impacts does not change it. Higher order pays for motion
+without contact, such as the flight of a satellite or the swing of an arm.
 
 ## 7. Summary
 
 Three things carry forward from this chapter.
 
-- A nonholonomic constraint $A(q)\, v = c(q)$ restricts velocities and leaves
-  all configurations. The variations of the principle satisfy
-  $A(q)\, \eta = 0$ [](#chapter27-eq-principle).
-- The discrete constraint belongs in the middle of the step
-  [](#chapter27-eq-step). At the start of the step, it causes an error of
-  order one that adds up in one direction.
-- A sticking contact is a velocity constraint. The offset
-  [](#chapter27-eq-centred) evaluates it in the middle of the step and removes
-  the slip of Chapter 23.
+- The error of the discrete Lagrangian against the action of the true motion
+  decides the order [](#chapter28-eq-order). A straight path limits it to two.
+- A polynomial path of degree $s$ with a matching quadrature rule gives order
+  $2s$ [](#chapter28-eq-galerkin). On a Lie group, the polynomial lives in the
+  Lie algebra.
+- Three calls of a symmetric step give order four
+  [](#chapter28-eq-composition). One of them runs backward in time, which
+  excludes damping and contact.
 
-**Where this leads.** One error of order one remains in the simulator. An
-impact happens between two nodes, and the step notices it too early or too
-late. In [Chapter 28](chapter28.md), the time of the impact becomes a variable
-of the action.
-
-(chapter27-references)=
-## 8. References
-
-(ch27-bloch2015)=
-\[1\] A. M. Bloch, [*Nonholonomic Mechanics and Control*](https://doi.org/10.1007/978-1-4939-3017-3), 2nd ed., Springer, 2015. Nonholonomic constraints, the theorem of Frobenius and both principles, with the skate and the rolling ball as examples.
-
-(ch27-lewis1995)=
-\[2\] A. D. Lewis and R. M. Murray, [Variational principles for constrained
-systems: Theory and experiment](https://doi.org/10.1016/0020-7462(95)00024-0),
-*International Journal of Non-Linear Mechanics*, 30(6):793-815, 1995.
-Comparison of the two principles with a ball on a rotating table.
-
-(ch27-cortes2001)=
-\[3\] J. Cortés and S. Martínez, [Non-holonomic
-integrators](https://doi.org/10.1088/0951-7715/14/5/322), *Nonlinearity*,
-14(5):1365-1392, 2001. The discrete Lagrange-d'Alembert principle for velocity
+**Where this leads.** Every constraint so far restricted the configuration. A
+wheel that rolls without slipping restricts the velocity and leaves the
+configuration free. [Chapter 28](chapter28.md) extends the principle to such
 constraints.
 
-(ch27-mclachlan2006)=
-\[4\] R. McLachlan and M. Perlmutter, [Integrators for nonholonomic mechanical
-systems](https://doi.org/10.1007/s00332-005-0698-1), *Journal of Nonlinear
-Science*, 16(4):283-328, 2006. Conditions for reversible discrete steps.
+(chapter28-references)=
+## 8. References
 
-(ch27-weltner1979)=
-\[5\] K. Weltner, [Stable circular orbits of freely moving balls on rotating
-discs](https://doi.org/10.1119/1.11602), *American Journal of Physics*,
-47(11):984-986, 1979. Balls that circle on a turntable.
+(ch27-marsden2001)=
+\[1\] J. E. Marsden and M. West, [Discrete mechanics and variational
+integrators](https://doi.org/10.1017/S096249290100006X), *Acta Numerica*,
+10:357-514, 2001. The exact discrete Lagrangian, the order theorem and
+Galerkin methods.
 
-(ch27-kobilarov2009)=
-\[6\] M. Kobilarov, K. Crane, and M. Desbrun, [Lie group integrators for
-animation and control of vehicles](https://doi.org/10.1145/1516522.1516527),
-*ACM Transactions on Graphics*, 28(2):16, 2009. Discrete steps for cars and
-boats with nonholonomic constraints.
+(ch27-patrick2009)=
+\[2\] G. W. Patrick and C. Cuell, [Error analysis of variational integrators
+of unconstrained Lagrangian
+systems](https://doi.org/10.1007/s00211-009-0245-3), *Numerische Mathematik*,
+113(2):243-264, 2009. A complete proof of the order theorem.
+
+(ch27-oberblobaum2015)=
+\[3\] S. Ober-Blöbaum and N. Saake, [Construction and analysis of higher order
+Galerkin variational integrators](https://doi.org/10.1007/s10444-014-9394-8),
+*Advances in Computational Mathematics*, 41(6):955-986, 2015. Order, stability
+and cost for combinations of paths and rules.
+
+(ch27-hairer2006)=
+\[4\] E. Hairer, C. Lubich, and G. Wanner, [*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8), 2nd ed., Springer, 2006. Collocation, compositions and symplectic Runge-Kutta methods.
+
+(ch27-suzuki1990)=
+\[5\] M. Suzuki, [Fractal decomposition of exponential operators with
+applications to many-body theories and Monte Carlo
+simulations](https://doi.org/10.1016/0375-9601(90)90962-N), *Physics Letters
+A*, 146(6):319-323, 1990. Compositions of three and of five steps.
+
+(ch27-yoshida1990)=
+\[6\] H. Yoshida, [Construction of higher order symplectic
+integrators](https://doi.org/10.1016/0375-9601(90)90092-3), *Physics Letters
+A*, 150(5-7):262-268, 1990. The composition of three steps, and compositions
+of order six and eight.
+
+(ch27-hall2017)=
+\[7\] J. Hall and M. Leok, [Lie group spectral variational
+integrators](https://doi.org/10.1007/s10208-015-9287-3), *Foundations of
+Computational Mathematics*, 17(1):199-257, 2017. Polynomial paths in the Lie
+algebra.
 
 ---
 
-Previous: [Chapter 26: Integrators of higher order](chapter26.md).
-Next: [Chapter 28: Impact times as variables of the action](chapter28.md).
+Previous: [Chapter 26: Turning a cube in the hand](chapter26.md).
+Next: [Chapter 28: Rolling without slipping](chapter28.md).

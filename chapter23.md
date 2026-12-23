@@ -2,442 +2,554 @@
 numbering:
   enumerator: 23.%s
 ---
-# Chapter 23: A falling block, a rocking block and a two-finger grasp
+# Chapter 23: Contact in code
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A simulated grasp can look perfect for a minute and fail after five. Two
-fingers hold a cube of 0.2 kg. Under one contact model of [Chapter
-20](chapter20.md), the cube stays where it is. Under another, it sinks by 0.1
-mm per second, which nobody sees in a short animation, and after five minutes
-it drops out of the hand. Nothing in the program is wrong. The user has chosen
-a model without knowing what it does to a grasp.
+A block that creeps out of a simulated grasp needs another contact model. A
+simulation whose solver stalls needs another solver. The seven models of
+Chapter 21 and the four solvers of Chapter 22 combine in 19 valid ways, and
+each combination must work for boxes, spheres and robot hands. If the time
+step contains the model and the solver, every change means editing the step,
+and every edit puts the balance of momentum at risk.
 
-In this chapter, we run the code of [Chapter 22](chapter22.md) on four
-experiments with known outcomes. A block falls and comes to rest, a block
-slides to rest, a block rocks from edge to edge, and two fingers hold a cube.
-We compare each run with an exact solution or an energy balance, and we then
-look for the limits of the method. We assume Chapters 18 to 22. Every number
-comes from the companion notebook
-[chapter23_examples.ipynb](chapter23_examples.ipynb), which asserts it.
-Readers who only want the limits can skip to Section 6.
+In this chapter, we separate the geometry, the contact law and the solver of a
+contact simulation. Each one becomes a protocol with one or two operations. A
+time step of a dozen lines combines them, and it accepts every group, joint
+and force of the previous parts. We assume the code of [Chapter
+16](chapter17.md) and the theory of Chapters 19 to 21. Readers who want to run
+the code can start from the companion notebook
+[chapter23_examples.ipynb](chapter23_examples.ipynb).
 
-## 1. Systems and parameters
+## 1. From mathematical objects to protocols
 
-Each experiment tests one claim of Part IV. The falling block tests the
-energy balance of contacts, the sliding block tests friction, and the
-rocking block tests impacts. The grasp tests the contact models, because they
-differ most where friction has to hold a load.
+The time step [](#chapter21-eq-step) contains quantities of three origins. The
+gap and the Jacobian come from the shapes of the bodies. The cone, the
+compliance, the offset and the friction correction describe the physics of the
+contact. The impulses come from an algorithm. We want to exchange one of the
+three without touching the other two.
 
-Four systems cover impact, sliding, rolling over an edge and sticking:
+Four protocols and one record express a contact simulation:
 
-| System | Bodies | Start | Reference |
+:::{div}
+:class: keys-2
+| Mathematical object | Protocol | Operations | Classes or functions |
 |---|---|---|---|
-| Falling block | 1 kg, 0.2 × 0.2 × 0.1 m | centre at 0.6 m, tilted, 2.3 rad/s, 0.54 m/s sideways | energy balance |
-| Sliding block | the same block | 1 m/s on a square face | distance $v^2 / (2 \mu g)$ |
-| Rocking block | 1 kg, 0.1 × 0.1 × 0.3 m | tilted by 0.2 rad over one edge | impact rule of Housner |
-| Grasp | cube of 0.2 kg and 0.06 m, two fingers of 0.05 kg | at rest | statics |
-
-The friction coefficient is $\mu = 0.5$, gravity is 9.81 m/s², and the step is
-$h = 0.01$ s unless stated otherwise. A floor contact is one of the eight
-corners of a block (`BoxOnFloor`). A finger is a ball of 1 cm radius on a
-slider (`SpheresOnBox` and `Slider`), and a force pushes it toward the cube.
-All runs use the exponential map and the trapezoidal rule.
-
-The reference model is exact Coulomb friction, solved by the interior-point
-method of [Chapter 21](chapter21.md). Every run checks the error that
-`contact_rollout` returns with the trajectory. Unless the text says otherwise,
-the contact law holds to $10^{-7}$ m/s in every step.
-
-## 2. A block that falls and comes to rest
-
-A falling block passes through every state of a contact within one second. Its
-corners hit the floor, slide, stick, lift off and hit again, and at the end
-the block has to lie still. We want to know which features of such a
-simulation we can trust. Below, we look first at the energy of one fall and
-then at the outcome of many. Readers who want an experiment with an exact
-solution can skip to Section 3.
-
-The energy is constant in the air, falls at every impact and is constant again
-at the end ([](#fig-falling-block)). It starts at 6.04 J, and the first corner
-touches the floor after 0.30 s. While the block turns about a corner, the
-energy can rise by up to $1.2 \times 10^{-4}$ J in one step of 10 ms, and by a
-third of this in one of 5 ms. The discretization causes these gains, and they
-vanish against the losses. No corner enters the floor by more than the
-rounding error. After 1.2 s, the block lies still, and its energy equals the
-potential energy of the final pose.
-
-:::{figure} figures/FallingBlock.svg
-:label: fig-falling-block
-:alt: Top: six poses of a flat block at 0, 0.3, 0.4, 0.55, 0.75 and 1.1 seconds. It turns in the air, lands on a corner at 0.3 seconds, tumbles and comes to rest on a square face. Bottom: the energy is constant at 6 joules until 0.3 seconds, falls in steps at the impacts and stays constant at the end, at 1 joule for a step of 10 milliseconds and at 0.5 joule for a step of 5 milliseconds.
-
-The block lands on a corner and tumbles, and its energy falls only when a
-corner hits the floor or slides.
+| Gap $\phi(q)$ and Jacobian $J(q)$ | `ContactGeometry` | `geometry(q)` | `BoxOnFloor`, `SpheresOnBox`, `Together` |
+| Cone $K$ | `Cone` | `project(x, mu)`, `slip(w)` | `FrictionCone`, `FrictionPyramid`, `Frictionless` |
+| Contact law $K$, $\Gamma$, $b$, $\beta$ | `ContactLaw` | `terms(contacts, h)` | `RigidContact`, `CompliantContact`, `BouncingContact` |
+| Contact problem | none | `velocity(lam)`, `error(lam)` | `ContactProblem` |
+| Solution $\lambda$ | `ContactSolver` | `solver(problem)` | `gauss_seidel`, `newton`, `admm`, `interior_point` |
 :::
 
-The final pose of one fall depends on the step. With $h = 10$ ms, the block
-ends on a narrow side with an energy of 0.98 J, and with $h = 5$ ms, it ends
-on a square face with 0.49 J. After 0.6 s, the block stands almost upright on
-an edge. To pass over this edge, it needs an energy of 1.097 J. It has 1.089 J
-in the first run, so it falls back, and 1.105 J in the second run. The final
-face of a thrown die depends on its start in the same way
-[\[1\]](#ch23-strzalko2010). Neither run is wrong, and a comparison of two
-simulators on a single fall says little about their quality.
+The code is in `dmech/geometry.py`, `dmech/contact.py` and `dmech/solvers.py`.
+The listings of this chapter omit type annotations and comments of these
+files, some members of `ContactProblem`, and the option `centred` of the step,
+which [Chapter 28](chapter28.md) introduces. Sections 2 to 5 define the
+protocols in the order of the table. Section 6 combines them in the time step
+([](#fig-contact-flow)), and Section 7 lists the tests.
 
-The distribution of many falls is stable. We drop the block 480 times from
-0.4 m with random attitudes and random angular velocities, and we count the
-falls that end on a square face:
+:::{figure} figures/ContactFlow.svg
+:label: fig-contact-flow
+:alt: A flow chart. The state enters a free step, which gives the velocity v star, and the contact geometry, which gives the gaps, the Jacobian and the friction coefficients. The contact law turns these into the compliance, the offset, the switch and the cone. The contact problem combines both, the solver returns the impulses, and a final step gives the new state.
 
-| Step | 10 ms | 5 ms | 2.5 ms | 1.25 ms |
-|---|---|---|---|---|
-| Falls that end on a square face | 57.7% | 59.6% | 61.3% | 61.0% |
-
-The fraction settles when the step decreases. From 2.5 to 1.25 ms, it changes
-by 0.3 points, which is less than its standard error of 2.2 points. About 3
-percent of the falls change their outcome when the step is halved from 10 ms.
-A user who trains or tests a controller on tumbling objects needs this
-distribution and not a single trajectory. These runs use operator splitting
-with 300 iterations, and the residual of every step stays below 20 mm/s.
-
-A fall combines all effects of contact and has no exact solution. The next two
-experiments isolate one effect each.
-
-## 3. A block that slides to rest
-
-A sliding block tests the magnitude and the direction of friction. A block
-that slides without spin stops after a known distance. A block that also spins
-has corners that move in different directions, and each corner needs its own
-friction force. We want to see both cases come to rest correctly.
-
-Four starts with the same speed of 1 m/s and different spins give:
-
-| Spin at the start | Distance | Sliding stops | Spinning stops |
-|---|---|---|---|
-| 0 | 0.102 m | 0.20 s | |
-| 5 rad/s | 0.111 m | 0.22 s | 0.22 s |
-| 10 rad/s | 0.138 m | 0.25 s | 0.25 s |
-| 20 rad/s | 0.210 m | 0.33 s | 0.33 s |
-
-Without spin, the distance agrees with $v^2 / (2 \mu g) = 0.1019$ m to 0.04
-mm. The friction force is constant during the motion, and the trapezoidal rule
-is exact for a constant force. The remaining difference is the distance of the
-last step, in which friction stops the block at once.
-
-Spin makes the block slide farther. Friction opposes the velocity of each
-corner. When the block spins fast, opposite corners move in almost opposite
-directions, and so do the friction forces on them. The sum of the four forces
-is small, and the centre loses speed slowly. The block with 20 rad/s slides
-twice as far as the one without spin.
-
-Sliding and spinning stop in the same step. Neither the model nor the code
-contains a rule for this. Farkas and coauthors found the same behaviour for
-sliding discs in theory and experiment [\[2\]](#ch23-farkas2003). It arises
-because friction acts on the velocity of each contact point and not on the
-velocity of the centre.
-
-The block keeps its four contacts while it slides. A rocking block exchanges
-them at every impact.
-
-## 4. A block that rocks from edge to edge
-
-Every step of a walking robot is an impact in which one contact takes over
-from another. The simplest system of this kind is a tall block that leans over
-one edge. It falls back, lands on the opposite edge and leans to the other
-side. We want to know how accurately the simulation reproduces the loss of
-energy at such an exchange, since it decides how long the block rocks.
-
-Between two impacts, the block is an inverted pendulum about one edge. An
-impact multiplies its angular velocity by a constant factor
-[\[3\]](#ch23-housner1963):
-
-(chapter23-eq-rocking)=
-$$
-\ddot{\theta} = -p^2 \sin(\alpha - \theta), \quad p^2 = \frac{3 g}{4 R},
-\qquad
-\lvert \dot{\theta}^{+} \rvert = r\, \lvert \dot{\theta}^{-} \rvert, \quad
-r = 1 - \tfrac{3}{2} \sin^2 \alpha .
-$$
-
-Here $\theta$ is the tilt and $R$ is the distance from an edge to the centre.
-The angle $\alpha$ lies between this line and the side of the block. The signs
-$-$ and $+$ mark the values before and after the impact. Below, we compare
-these equations with the simulation, which does not know them. The derivation
-is in the dropdown. Readers who accept that an impact costs accuracy can skip
-to Section 5.
-
-:::{dropdown} Derivation of the impact rule
-The moment of inertia of a rectangle about its centre is $\tfrac{1}{3} m R^2$,
-because $\tfrac{1}{12} m (a^2 + b^2)$ with the sides $a$ and $b$ equals
-$\tfrac{1}{12} m (2 R)^2$. About an edge, it is
-$\tfrac{1}{3} m R^2 + m R^2 = \tfrac{4}{3} m R^2$. The weight has the lever
-arm $R \sin(\alpha - \theta)$ and turns the block back, so
-$\tfrac{4}{3} m R^2\, \ddot{\theta} = -m g R \sin(\alpha - \theta)$.
-
-At the impact, the new edge receives an impulse, which has no moment about
-this edge. The old edge lifts off without an impulse. The angular momentum
-about the new edge is therefore conserved. Before the impact, the centre moves
-on a circle about the old edge with the speed $R\, \dot{\theta}^-$. The radii
-from the two edges to the centre enclose the angle $2 \alpha$, so the angular
-momentum about the new edge is
-$\big( \tfrac{1}{3} + \cos 2 \alpha \big) m R^2\, \dot{\theta}^-$. After the
-impact, it is $\tfrac{4}{3} m R^2\, \dot{\theta}^+$. Their equality gives
-
-$$
-r = \tfrac{1}{4} (1 + 3 \cos 2 \alpha) = 1 - \tfrac{3}{2} \sin^2 \alpha .
-$$
+A user chooses the geometry, the law and the solver of a contact simulation,
+and the library connects them.
 :::
 
-Each impact takes 28 percent of the kinetic energy of the block. Its constants
-are $\alpha = 0.322$ rad, $p = 6.82$ s$^{-1}$ and $r = 0.85$. The tilts become
-smaller and the impacts follow each other faster, as for the bouncing ball of
-[Chapter 18](chapter18.md).
+## 2. ContactGeometry
 
-The simulation finds the impact rule from the contact law alone
-([](#fig-rocking-block)). No line of the code mentions an edge or the factor
-$r$. When the second edge lands, its impulses stop it. The first edge then has
-a velocity away from the floor, its impulses are zero, and the block turns
-about the second edge.
+A contact law needs the distance of two surfaces and the velocity with which
+they approach. Both refer to the points at which the surfaces are nearest to
+each other. Finding these points is a problem of its own, and its solution
+depends on the shapes. We want an interface that hides the shapes from the
+rest of the simulator.
 
-:::{figure} figures/RockingBlock.svg
-:label: fig-rocking-block
-:alt: Left: a tall block leans over its lower right edge by the angle theta. Its weight acts at the centre, at the distance R from the edge, and the line to the centre makes the angle alpha with the side of the block. Right: the tilt against time. The exact curve swings between both sides with falling amplitude, 0.2, 0.12, 0.08 and 0.06 radians. The curve for a step of 2.5 milliseconds stays close to it. The curve for 10 milliseconds has smaller amplitudes and comes to rest after 0.7 seconds.
+A geometry is a function that maps a configuration to the data of its
+contacts:
 
-A step of 10 ms damps the rocking motion, and smaller steps approach the exact
-curve.
+```python
+@runtime_checkable
+class ContactGeometry(Protocol):
+    """The gaps and the contact frames of a configuration."""
+
+    def __call__(self, q: Element): ...
+
+
+@model
+class Contacts:
+    """The contacts of one configuration, in a fixed number m."""
+    gap: Array                                 # shape (m,)
+    J: Array                                   # shape (m, 3, d)
+    mu: Array                                  # shape (m,)
+    approach: Array | float = 0.0
+```
+
+The number `m` counts the contacts that can occur, not those that are closed.
+A contact whose gap stays open during the step receives no impulse, as Section
+1 of [Chapter 20](chapter20.md) explains, so the arrays keep their size during
+a simulation. The field `approach` holds the normal velocity before the step
+for the impact law. The time step fills it in.
+
+A point above a floor is the smallest geometry:
+
+```python
+@dm.model
+class PointOnFloor:
+    """A point mass above the plane z = 0."""
+    mu: float = 0.5
+
+    def __call__(self, q):
+        J = dm.contact_frame(jnp.array([0.0, 0.0, 1.0]))[None]
+        return dm.Contacts(q[2:], J, self.mu * jnp.ones(1))
+```
+
+The configuration `q` is a vector of three coordinates, and the gap is its
+height. The function `contact_frame(normal)` returns a rotation matrix whose
+rows are the normal and two tangents. Component 0 of every impulse and every
+contact velocity is therefore the normal one.
+
+For two bodies, the Jacobian is that of a ball joint at the contact point:
+
+```python
+def contact_jacobian(q, first, second, point, normal):
+    """The velocity of `second` relative to `first` at a point, (3, 6 n)."""
+    J = jnp.zeros((3, q[0].shape[0], 6))
+    for body, sign in ((first, -1.0), (second, 1.0)):
+        if body != WORLD:
+            R, x = pose_of(q, body)
+            J = J.at[:, body].set(sign * jnp.hstack(
+                [-hat(point - x) @ R, jnp.eye(3)]))
+    return contact_frame(normal) @ J.reshape(3, -1)
+```
+
+The matrix in the loop is the Jacobian [](#chapter16-eq-joint-jacobian) of a
+ball joint, and the last line expresses it in the contact frame. The normal
+points from the first body to the second, so a positive normal impulse pushes
+the second body away from the first. A body that rests on the fixed world has
+`WORLD` as its first body.
+
+A box on a floor has eight contacts, one for each corner:
+
+```python
+@model
+class BoxOnFloor:
+    """The eight corners of a box against the plane z = 0."""
+    half: Array                                # half of the three sides
+    mu: float = 0.5
+    body: int = static(0)
+
+    def __call__(self, q) -> Contacts:
+        R, x = pose_of(q, self.body)
+        signs = jnp.array([[i, j, k] for i in (-1.0, 1.0)
+                           for j in (-1.0, 1.0) for k in (-1.0, 1.0)])
+        corners = x + (signs * self.half) @ R.T
+        up = jnp.array([0.0, 0.0, 1.0])
+        J = jax.vmap(lambda c: contact_jacobian(q, WORLD, self.body, c, up))(
+            corners)
+        return Contacts(corners[:, 2], J, self.mu * jnp.ones(8))
+```
+
+A face of the box that lies on the floor touches it at infinitely many points.
+Forces at the four corners can replace any distribution of the normal pressure
+over the face, with the same total force and the same tilting torque. They
+overestimate the friction torque about the normal, because the corners are the
+points farthest from the centre. For a square face with uniform pressure, the
+factor is 1.85.
+
+For a sphere and a box, the point of the box nearest to the centre decides the
+contact ([](#fig-sphere-contact)). In the coordinates of the box, this point
+is `clip(center, -half, half)`. The normal points from it to the centre, and
+the gap is the distance minus the radius. If the centre lies inside the box,
+the normal points out through the closest face, and the gap is negative. The
+class `SpheresOnBox` computes one such contact for each of several spheres,
+for example the fingertips of a hand. Other pairs of convex shapes need an
+iterative algorithm for the nearest points, such as that of Gilbert, Johnson
+and Keerthi [\[1\]](#ch23-gilbert1988).
+
+:::{figure} figures/SphereContact.svg
+:label: fig-sphere-contact
+:alt: Three drawings of a circle and a rectangle. In the first, the centre of the circle is above a face and the nearest point lies straight below it. In the second, the nearest point is a corner and the normal points from it to the centre. In the third, the centre lies inside the rectangle, the normal points out through the closest face, and the gap is negative.
+
+The nearest point of the box (blue) gives the normal $n$ and the gap $\phi$ of
+a contact with a sphere.
 :::
 
-The simulated tilt loses accuracy at the first impact:
+Several geometries form one geometry. The class `Together((floor, spheres))`
+returns the contacts of its parts one after the other, so a hand that lifts a
+block from a table needs no new code.
 
-| | Exact | $h = 10$ ms | 5 ms | 2.5 ms | 1.25 ms |
-|---|---|---|---|---|---|
-| First impact | 0.239 s | 0.240 s | 0.239 s | 0.239 s | 0.239 s |
-| Second impact | 0.553 s | 0.477 s | 0.500 s | 0.529 s | 0.545 s |
-| Largest tilt between them | 0.123 rad | 0.081 rad | 0.095 rad | 0.111 rad | 0.119 rad |
+The geometry says where bodies may touch and not how they push. The admissible
+impulses are the next choice.
 
-The simulation resolves an impact only to within one step, which costs energy.
-In the step in which the second edge lands, its impulses already carry part of
-the weight. Until the true time of the impact, up to 10 ms later, the first
-edge should carry it. The force on the first edge pushes this edge up and
-thereby turns the block forward. Without this force, the block loses speed.
-With $h = 10$ ms, the angular velocity after the first impact is 1.45 rad/s
-instead of 1.72 rad/s. Averaged over many initial tilts, the error of the next
-tilt is 0.038, 0.021 and 0.010 rad for steps of 10, 5 and 2.5 ms. An impact
-thus reduces the order of the method from two to one.
+## 3. Cone
 
-The remedy is a smaller step or a method that finds the time of the impact.
-[Chapter 28](chapter28.md) places a node of the trajectory at the impact, so
-that the action is stationary for its time as well.
+Every solver of Chapter 22 uses the cone of a contact in the same two ways. It
+projects impulses onto the cone, and it corrects the velocity for friction. We
+want these two operations as a protocol, so that a solver works for round
+cones and pyramids alike.
 
-The rocking block has lost its energy through exchanges of contacts. A grasp
-must keep its contacts for minutes.
+The protocol contains the projection and the speed in the friction correction:
 
-## 5. A cube between two fingers
+```python
+@runtime_checkable
+class Cone(Protocol):
+    """A cone of admissible contact impulses with friction coefficient mu."""
 
-Two fingers can hold a cube only by friction. This is the experiment in which
-the contact models of Chapter 20 differ most, because a grasp adds up the
-smallest sliding velocity over its whole duration. We want to know how hard
-the fingers have to press and how fast the cube sinks under each model.
+    def project(self, x: Array, mu: Array) -> Array: ...
 
-Three formulas give the smallest force of the fingers and the creep of the
-damper and of the barrier:
+    def slip(self, w: Array) -> Array: ...
+```
 
-(chapter23-eq-creep)=
-$$
-2 \mu N \geq m g, \quad
-\lVert w_t \rVert_{\text{damper}} = \frac{f_t}{d_t}, \quad
-\lVert w_t \rVert_{\text{barrier}} = \frac{t}{h}\,
-\frac{f_t}{\mu^2 N^2 - f_t^2}, \quad f_t = \frac{m g}{2} .
-$$
+The arrays `x` and `w` have shape `(..., 3)`, so one call treats all contacts.
+The value `slip(w)` is the norm $\lVert w_t \rVert$ for which the dual cone is
+$w_n \geq \mu \lVert w_t \rVert$. It is the Euclidean norm for the round cone
+and the larger absolute component for the pyramid [](#chapter22-eq-pyramid).
 
-Here $N$ is the force of a finger, $f_t$ is the friction force that each
-finger has to supply, $d_t$ is the tangential damping of a compliant contact,
-and $t$ is the barrier parameter ([](#fig-finger-grasp), left). Below, we
-check the three formulas. Readers who only need the choice of a model can go
-to the table of this section.
+The projection onto the friction cone follows its closed form line by line:
 
-The simulation reproduces the limit of the inequality. For a cube of 0.2 kg,
-the fingers must press with 1.962 N. With $N = 1.95$ N, the cube falls by 4.8
-mm in 0.4 s, and with $N = 1.90$ N by 24.8 mm. Both values agree with a
-fall at the acceleration $g - 2 \mu N / m$ to $10^{-6}$ mm. With $N = 1.97$ N,
-the cube stays where it is.
+```python
+@model
+class FrictionCone:
+    """lam_n >= 0 and |lam_t| <= mu lam_n: Coulomb's friction cone."""
 
-The creep of the damper and of the barrier follow from their contact laws. A
-damper produces a friction force only when the contact slides, with the
-velocity $f_t / d_t$ (Section 5 of Chapter 20). For the barrier, the two
-equations [](#chapter21-eq-path) have the solution $\lVert w_t \rVert = t\,
-\lVert \lambda_t \rVert / (\mu^2 \lambda_n^2 - \lVert \lambda_t
-\rVert^2)$, and the impulses are $\lambda_n = h N$ and $\lVert \lambda_t
-\rVert = h f_t$.
+    def project(self, x, mu):
+        n, t = x[..., 0], x[..., 1:]
+        s = _norm(t)
+        # The nearest point of the boundary has the normal component a.
+        a = (n + mu * s) / (1.0 + mu ** 2)
+        ratio = jnp.where(s > 0.0, mu * a / jnp.where(s > 0.0, s, 1.0), 0.0)
+        edge = jnp.concatenate([a[..., None], ratio[..., None] * t], axis=-1)
+        inside, behind = (n >= 0.0) & (s <= mu * n), mu * s <= -n
+        return jnp.where(inside[..., None], x,
+                         jnp.where(behind[..., None], 0.0, edge))
 
-A grasp of 10 s with $N = 3$ N separates the models:
+    def slip(self, w):
+        return _norm(w[..., 1:])
+```
 
-| Contact model | Parameter | Sinks in 10 s, $h = 10$ ms | $h = 5$ ms |
-|---|---|---|---|
-| Exact Coulomb friction | | 0 | 0 |
-| Convex contact | | 0 | 0 |
-| Spring and damper | $d_t = 10^4$ N s/m | 0.98 mm | 0.98 mm |
-| Spring and damper | $d_t = 10^6$ N s/m | 0.0098 mm | 0.0098 mm |
-| Barrier | $t = 10^{-6}$ J | 0.76 mm | 1.52 mm |
+The three cases of [](#chapter23-eq-cone) are computed for every contact, and
+`where` selects one of them. A branch would not work here, because contacts in
+different states are processed by the same instructions. The inner `where`
+keeps the derivative finite for $x_t = 0$. The class `FrictionPyramid` has
+more cases, and `Frictionless` keeps the positive part of the normal
+component.
 
-The rigid models hold the cube without creep. The entries 0 stand for less
-than $10^{-9}$ mm. Convex contact is as good as exact friction here, because
-the two models differ only for sliding contacts. A grasp that never slides can
-therefore use the convex problem, which is easier to solve.
+A cone describes one ingredient of a contact model. The law adds the others.
 
-The compliant models need a damping that suits the duration of the grasp. With
-$d_t = 10^6$ N s/m, the cube sinks by 1 mm in 17 minutes, and Newton's method
-still solves every step to $10^{-11}$ m/s. The barrier creeps faster when the
-step decreases, since the impulses shrink with $h$ and $t$ does not. A user
-who halves the step has to halve $t$ as well.
+## 4. ContactLaw
 
-The cube hung still between the fingers. Moving loads and other parameters
-reveal the limits of the method.
+[Chapter 21](chapter21.md) described a contact model by its cone $K$, the
+compliance $\Gamma$, the offset $b$ and the switch $\beta$. The cone and the
+switch are constants of the model. The compliance and the offset depend on the
+step size, and the offset also on the gap. We want a law to be an object that
+supplies all four.
 
-## 6. Failure modes and trade-offs
+The protocol has two fields and one operation:
 
-The experiments so far succeeded because their parameters stayed within limits
-that we did not state. We now cross these limits one at a time. Each failure
-looks like physics in an animation, and each has a cause that a user can
-remove.
+```python
+@runtime_checkable
+class ContactLaw(Protocol):
+    """The compliance G, the offset b, the switch beta and the cone."""
+    beta: float
+    cone: Cone
 
-A spring bounces when the step is small enough to resolve it. A block that
-lands flat with 1 m/s rebounds with these speeds:
+    def terms(self, contacts, h: float) -> tuple[Array, Array]: ...
+```
 
-| Damping of the contact | $h = 10$ ms | 5 ms | 2.5 ms | 1.25 ms | 0.1 ms |
-|---|---|---|---|---|---|
-| $d = 10^2$ N s/m, the default | 0 | 0.03 m/s | 0.08 m/s | 0.17 m/s | 0.40 m/s |
-| $d = 10^3$ N s/m | 0 | 0 | 0 | 0.01 m/s | 0.02 m/s |
+The method `terms` returns the diagonal of $\Gamma$ for one contact and the
+offsets $b$ of all contacts.
 
-A large step hides the vibration of the spring. On its four springs of
-$k = 10^5$ N/m, the block vibrates with a period of 10 ms. A step of 10 ms
-cannot represent this vibration and damps it. A smaller step shows it, so a
-refinement changes the physics instead of improving the accuracy. The falls of
-Section 2 show the consequence. With the default damping, 56.7, 58.3 and 63.7
-percent of the blocks end on a square face for steps of 10, 5 and 2.5 ms. With
-$d = 10^3$ N s/m, about 55 percent do so at 10 ms and at 2.5 ms. A damping of
-at least $2 \sqrt{k m}$, here 630 N s/m, removes the bounce almost completely.
-Where a bounce is wanted, it should come from a coefficient of restitution
-(Section 6 of Chapter 20).
+Rigid contact has no compliance and the gap as its offset:
 
-A sticking contact slips when the body swings about it:
+```python
+@model
+class RigidContact:
+    """No compliance: the gap at the end of the step is not negative."""
+    beta: float = 1.0
+    cone: Cone = FrictionCone()
 
-(chapter23-eq-drift)=
-$$
-\dot{\ell} = \frac{h}{2}\, \omega^2\, \ell .
-$$
+    def terms(self, contacts, h):
+        zero = jnp.zeros_like(contacts.gap)
+        return jnp.zeros(3), jnp.stack([contacts.gap / h, zero, zero], axis=-1)
+```
 
-Here $\ell$ is the distance from the fingers to the centre of a cube that
-hangs between them and swings with the angular velocity $\omega$. The contact
-law sets the *velocity* of a sticking point to zero. During a step, the centre
-thus moves along the tangent of its circle by $h \omega \ell$, and the
-distance grows by the factor $\sqrt{1 + h^2 \omega^2}$. The formula agrees
-with the simulation to 0.06 mm in 1 s ([](#fig-finger-grasp), right). A cube
-that hangs 20 mm below the fingers and swings from 1 rad slips to its edge
-within 1.26 s for $h = 10$ ms and falls. The exact contact law with an exact
-solver does not prevent this. A smaller step reduces the slip in proportion.
+The offset is $\phi(q_k)\, e_n / h$ from [](#chapter22-eq-exact). The class
+covers three models of Chapter 21: exact friction, the pyramid and convex
+contact differ only in `beta` and `cone`.
 
-The slip also removes energy. While the distance grows, the contact forces
-keep the angular momentum about the fingers constant, so the cube slows down.
-Without gravity, a cube that turns about the fingers at 6 rad/s keeps 93.3
-percent of its kinetic energy after 0.5 s for $h = 10$ ms, 96.5 percent for
-5 ms and 98.2 percent for 2.5 ms.
+Compliant contact computes the two terms from its stiffness and damping:
 
-Two remedies fix the position of the contact. A joint does not slip, because
-it constrains positions. A contact can do the same if the code remembers the
-point at which it began to stick and adds the displacement from this point,
-divided by $h$, to the offset $b$. In the notebook, this memory keeps the
-distance within 0.2 mm of its value during 2 s at $h = 10$ ms. Section 4 of
-[Chapter 27](chapter27.md) removes the slip without a memory.
+```python
+@model
+class CompliantContact:
+    """A spring k and dampers d and dt, evaluated at the end of the step."""
+    k: float = 1e5
+    d: float = 1e2
+    dt: float = 1e4
+    beta: float = 0.0
+    cone: Cone = FrictionCone()
 
-:::{figure} figures/FingerGrasp.svg
-:label: fig-finger-grasp
-:alt: Left: a cube between two balls on rails. A force N pushes each ball toward the cube. The weight mg acts at the centre, and the friction force at each contact is half of the weight. Right: the distance from the fingers to the centre of a swinging cube against time. It starts at 20 millimetres. With a step of 10 milliseconds, it reaches the edge of the cube at 30 millimetres after 1.3 seconds, and the cube falls. After 2 seconds, it is 28 millimetres with 5 milliseconds and 24 millimetres with 2.5 milliseconds.
+    def terms(self, contacts, h):
+        G = jnp.array([1.0 / (h * (h * self.k + self.d)),
+                       1.0 / (h * self.dt), 1.0 / (h * self.dt)])
+        zero = jnp.zeros_like(contacts.gap)
+        return G, jnp.stack([contacts.gap / (h + self.d / self.k), zero,
+                             zero], axis=-1)
+```
 
-Friction holds a cube at rest without creep, and a cube that swings slips
-through the fingers at a rate proportional to the step.
-:::
+These are the formulas [](#chapter22-eq-compliant). The parameters are
+ordinary numbers, so an optimizer can fit the stiffness of a fingertip to
+measurements.
 
-Two point contacts give no torque about the line through them. A cube that is
-held 20 mm below its centre turns over. A tilt of 0.01 rad grows to 0.082 rad
-within 0.2 s, as the equation of an inverted pendulum predicts, and to 1.3 rad
-within 0.4 s. A soft fingertip touches an area and resists this rotation,
-which grasp analysis describes by a separate torsional friction
-[\[4\]](#ch23-murray1994). In a simulator with point contacts, several balls
-per fingertip have the same effect. With two balls on each side, the cube
-stays upright.
+The third law, `BouncingContact(e)`, reads the field `approach` of the
+contacts and returns the offset [](#chapter22-eq-bounce). For an open contact,
+it returns the offset $10^6$ m/s, a speed at which no body can close the gap.
 
-More contacts than necessary make the friction forces ambiguous. The four
-balls hold the same cube with different forces under different solvers.
-Operator splitting returns 0.49 N at each contact. The interior-point method
-lets two balls push up with 1.43 N and the other two down with 0.45 N, and it
-adds horizontal forces of 0.46 N that cancel each other. Both sets satisfy the
-contact law, and the motion is the same. A controller that reads the force of
-a single finger needs a compliance, which removes this ambiguity of contacts
-that stick (Section 4 of [Chapter 19](chapter19.md)).
+Every model of Chapter 21 is one expression:
 
-The experiments suggest a contact model and a step for each task:
-
-| Task | Contact model | Largest step |
+| Model | Contact law | Suitable solver |
 |---|---|---|
-| Tumbling objects, statistics of outcomes | exact, or spring and damper with $d \geq 2 \sqrt{k m}$ | 5 ms |
-| Sliding and stopping distances | exact | 10 ms |
-| Rocking and other sequences of impacts | exact | 1 ms |
-| Grasp at rest | exact, convex, or damper with $d_t \geq 10^6$ N s/m | 10 ms |
-| Grasp with a swinging load | the same | small enough for [](#chapter23-eq-drift) |
+| Exact Coulomb friction | `RigidContact()` | `interior_point`, `admm` |
+| Friction pyramid | `RigidContact(cone=FrictionPyramid())` | `admm` |
+| Convex contact | `RigidContact(beta=0.0)` | `interior_point` |
+| Spring and damper | `CompliantContact(k, d, dt, beta=1.0)` | `interior_point`, `admm` |
+| Regularized convex contact | `CompliantContact(k, d, dt)` | `newton` |
+| Impact with restitution | `BouncingContact(e)` | `interior_point`, `admm` |
+| Barrier | `RigidContact()` | `partial(interior_point, barrier=t)` |
 
-## 7. Summary
+The barrier is a property of the solver and not of the law, because it
+replaces the three conditions of the contact law by an approximation. A law
+and a geometry together determine the contact problem.
+
+## 5. ContactProblem and ContactSolver
+
+A solver should not know whether its impulses hold a box or a robot. The
+contact problem [](#chapter21-eq-problem) contains only matrices and vectors,
+so it is a suitable boundary between mechanics and numerics. We want this
+boundary as a record that a solver reads, and a common way to judge the
+answer.
+
+The record holds the data of the contact problem and computes its residual:
+
+```python
+@model
+class ContactProblem:
+    """The data of the contact problem: w = J v + G lam + b."""
+    response: Array                            # M^{-1}, shape (d, d)
+    v_free: Array                              # shape (d,)
+    J: Array                                   # shape (m, 3, d)
+    G: Array                                   # shape (3,)
+    b: Array                                   # shape (m, 3)
+    mu: Array                                  # shape (m,)
+    beta: float = 1.0
+    cone: Cone = FrictionCone()
+
+    def velocity(self, lam):
+        """v = v_free + M^{-1} J^T lam."""
+        return self.v_free + self.response @ (self.rows.T @ lam.reshape(-1))
+
+    def slack(self, lam):
+        """w + beta mu |w_t| e_n, the quantity that must lie in K*."""
+        w = self.J @ self.velocity(lam) + self.G * lam + self.b
+        return w + (self.beta * self.mu * self.cone.slip(w))[:, None] * NORMAL
+
+    def error(self, lam):
+        """The largest violation of the contact law, in m/s."""
+        s = self.scale()[:, None]
+        nearest = self.cone.project(lam - self.slack(lam) / s, self.mu)
+        return jnp.max(jnp.abs(s * (lam - nearest)))
+```
+
+Impulses are stored with shape `(m, 3)`, one row per contact, and `rows` is
+$J$ as one matrix. The method `slack` returns the corrected velocity
+$\hat{w}$, and `error` the residual [](#chapter23-eq-residual). The method
+`scale` returns $1 / \rho_i$, the largest absolute row sum of each
+$3 \times 3$ block. The record has no reference to a body or a shape.
+
+A solver is any function from a problem to impulses:
+
+```python
+@runtime_checkable
+class ContactSolver(Protocol):
+    """A function from a contact problem to impulses of shape (m, 3)."""
+
+    def __call__(self, problem) -> Array: ...
+```
+
+The four functions of Chapter 22 satisfy the protocol as they are. Their
+remaining arguments, such as the number of iterations, have defaults, and
+`partial(admm, iterations=1000)` fixes other values.
+
+Two solvers accept only a part of all problems. The interior-point method
+needs a round cone and raises a `TypeError` for any other class, because the
+class of the cone is known when JAX traces the code. Newton's method needs
+$\beta = 0$ and $\Gamma > 0$. These are values that exist only when the code
+runs, so the function cannot check them. The residual reveals a wrong use. For
+the block of the notebook, it is 15 mm/s with a spring and $\beta = 1$, and it
+is not a number for rigid contact.
+
+Newton's method iterates on the generalized impulse $z = J^\top \lambda$ and
+not on the velocity. For bodies with joints, the response is the matrix
+$M^{-1} - M^{-1} J_c^\top (J_c M^{-1} J_c^\top)^{-1} J_c M^{-1}$ of Section 2
+of [Chapter 20](chapter20.md). It has no inverse, because the joints forbid
+some motions. The velocity $v = v^* + M^{-1} z$ needs only the response
+itself. A rod on a hinge has a response of rank one, and Newton's method,
+operator splitting and the interior-point method find the same velocity for
+it.
+
+With the problem and its solution separated, the time step has little left to
+do.
+
+## 6. The time step with joints and contacts
+
+Section 2 of Chapter 20 split a time step into a free step, a contact problem
+and a final step. The free step and the final step are calls of
+`constrained_step`, which handles joints, gravity and motors. We want to write
+the rest once, for every geometry, law and solver.
+
+The first function assembles the contact problem:
+
+```python
+def contact_problem(group, Ld, phi, geometry, law, q0, p0, h, force, u,
+                    iterations):
+    free, _, _ = constrained_step(group, Ld, phi, q0, p0, h, force, u,
+                                  iterations=iterations)
+    v = Ld.psi.inverse(between(group, q0, free)) / h
+    response = step_response(group, Ld, phi, q0, free, h, force, u, v)
+    contacts = geometry(q0)
+    contacts = replace(contacts, approach=contacts.J[:, 0] @ (response @ p0))
+    G, b = law.terms(contacts, h)
+    return ContactProblem(response, v, contacts.J, G, b, contacts.mu,
+                          law.beta, law.cone)
+```
+
+The first two lines compute the free velocity $v^*$, and the last three
+combine geometry and law. This is the only place at which they meet.
+
+The response is the block of an inverse matrix that belongs to the velocities:
+
+(chapter24-eq-response)=
+$$
+\begin{bmatrix} S & J_c^\top \\ J_c & 0 \end{bmatrix}
+\begin{bmatrix} \Delta v \\ \sigma \end{bmatrix}
+= \begin{bmatrix} \Delta p \\ 0 \end{bmatrix}, \qquad S = M + O(h) .
+$$
+
+Here $\Delta v$ is the change of the free velocity that an impulse $\Delta p$
+at $q_k$ causes, and $\sigma$ is the reaction of the joints with the Jacobian
+$J_c$. The function `step_response` obtains $S$ from the derivative of the
+step equation, which also contains the damping of the forces, and keeps its
+symmetric part. The matrix $W$ is then symmetric and positive semidefinite, as
+the solvers require. The error of order $h$ affects the gap at the end of the
+step in second order, as Section 5 of Chapter 20 measured.
+
+The second function solves the problem and applies the impulses:
+
+```python
+def contact_step(group, Ld, geometry, law, solver, q0, p0, h,
+                 phi=Unconstrained(), force=NoForce(), u=0.0,
+                 iterations=NEWTON_ITERATIONS):
+    """One time step with joints phi and contacts."""
+    problem = contact_problem(group, Ld, phi, geometry, law, q0, p0, h,
+                              force, u, iterations)
+    lam = solver(problem)
+    q1, p1, _ = constrained_step(
+        group, Ld, phi, q0, p0 + problem.rows.T @ lam.reshape(-1), h, force,
+        u, iterations=iterations)
+    return q1, p1, lam, problem.error(lam)
+```
+
+The contact impulses enter the final step as an addition to the momentum
+$p_k$, which is the first line of [](#chapter21-eq-step). The balance of
+momentum therefore holds for any `lam`, even if the solver failed. The step
+returns the residual of the contact law as its fourth value, and
+`contact_rollout` collects it for every step of a simulation.
+
+The momentum $p_k$ does not contain the contact impulse at $q_k$. This matters
+at the start of a simulation. A block that slides at 1 m/s at time zero starts
+with $p_0 = M v_0$ and stops after 0.1019 m, the exact distance to four
+digits. A block that has rested on a floor ends each step with the vertical
+momentum $-m g h / 2$, which the next impulse cancels. If the sliding block
+starts with this momentum, its first contact impulse and its first friction
+impulse are twice as large, and it stops after 0.0970 m.
+
+The step takes the geometry, the law and the solver as arguments, as promised.
+What remains is to check that the pieces are correct.
+
+## 7. Tests and timings
+
+A contact simulation can look right although its impulses are wrong. A sign
+error in the friction impulse changes nothing for a block that falls flat and
+lets a sliding block accelerate. We test each piece against a fact that does
+not depend on it.
+
+Each test of the notebook compares two independent computations:
+
+| Test | Compared quantities | Difference |
+|---|---|---|
+| Normal rows of $J$ | `J[:, 0]` and the derivative of the gaps | below $10^{-13}$ |
+| All rows of $J$ | the contact and a ball joint at the same point | below $10^{-13}$ |
+| Projections onto the three cones | $y \cdot (y - x)$ and zero | below $10^{-14}$ |
+| Collision of a sphere and a box in free space | total momentum before and after | below $10^{-14}$ |
+| Contact step of a block in the air | the step of Part II | none |
+| Hinged rod that hits the floor | velocities from three solvers | below $10^{-8}$ m/s |
+| Derivative of a step with the barrier model | `jacfwd` and central differences | $10^{-7}$ |
+
+The first two tests use random poses of a box and two spheres, in which every
+case of the nearest point occurs. The fourth one checks that the impulses on
+two bodies are opposite and act at the same point. The total linear and
+angular momentum change by no more than a rounding error, although the solver
+knows nothing of conservation laws. The last one shows that a whole step with
+contact, including the 40 iterations of its solver, can be differentiated. An
+optimizer can therefore improve a motion with contacts by following
+derivatives.
+
+The solver determines the cost of a step with contact:
+
+| Solver | none | `gauss_seidel`, 100 | `admm`, 300 | `newton`, 20 | `interior_point`, 40 |
+|---|---|---|---|---|---|
+| Time of one step | 0.04 ms | 0.14 ms | 0.18 ms | 0.26 ms | 0.58 ms |
+
+The block has eight contacts, and the time covers the free step, the contact
+problem and the final step, in double precision on one core of a laptop. The
+first column is a step without contact. The times vary between machines, and
+the notebook asserts only that the interior-point step is the slowest. All
+steps are at least 15 times faster than the 10 ms that they simulate.
+
+## 8. Summary
 
 Three things carry forward from this chapter.
 
-- The contact step reproduces the stopping distance of a sliding block, the
-  smallest force of a grasp and the impact rule [](#chapter23-eq-rocking) of a
-  rocking block, without any rule specific to these systems.
-- Rigid contact holds a grasp without creep. A damper and a barrier let it
-  sink with the velocities [](#chapter23-eq-creep), which a user can make
-  small enough for the duration of the grasp.
-- Errors of order $h$ arise where a contact begins and where a sticking
-  contact moves with its body [](#chapter23-eq-drift). They limit the step
-  more than the smooth motion does.
+- The protocol `ContactGeometry` maps a configuration to the gaps, the
+  Jacobians and the friction coefficients of a fixed number of contacts.
+  Contacts that stay open remain in the arrays and receive no impulse.
+- A `ContactLaw` supplies $K$, $\Gamma$, $b$ and $\beta$, so each model of
+  Chapter 21 is one expression. A `ContactSolver` is a function from a
+  `ContactProblem` to impulses, and `problem.error` judges the result.
+- The function `contact_step` combines a free step, the contact problem and a
+  final step for every group, joint, force, geometry, law and solver. It
+  returns the residual with the new state.
 
-**Where this leads.** One rollout of the cube takes a fraction of a second. A
-controller that plans by simulation needs thousands of them in the time of one
-control step. In [Chapter 24](chapter24.md), the same code runs for many
-simulations at once. In [Chapter 25](chapter25.md), a controller uses them to
-turn a block between spherical fingertips.
+**Where this leads.** In [Chapter 24](chapter24.md), the code lets a block
+fall, slide and rock and holds it between two fingers. The results are
+compared with exact solutions. In [Chapter 25](chapter25.md), the same step
+runs for thousands of simulations at once.
 
-(chapter23-references)=
-## 8. References
+(chapter24-references)=
+## 9. References
 
-(ch23-strzalko2010)=
-\[1\] J. Strzałko, J. Grabski, A. Stefański, and T. Kapitaniak,
-[Can the dice be fair by
-dynamics?](https://doi.org/10.1142/S021812741002637X), *International Journal
-of Bifurcation and Chaos*, 20(4):1175-1184, 2010. Simulations of a bouncing
-die and the dependence of its final face on the start.
-
-(ch23-farkas2003)=
-\[2\] Z. Farkas, G. Bartels, T. Unger, and D. E. Wolf,
-[Frictional coupling between sliding and spinning
-motion](https://doi.org/10.1103/PhysRevLett.90.248302), *Physical Review
-Letters*, 90:248302, 2003. Theory and experiments on discs that slide and spin
-at the same time.
-
-(ch23-housner1963)=
-\[3\] G. W. Housner,
-[The behavior of inverted pendulum structures during
-earthquakes](https://doi.org/10.1785/BSSA0530020403), *Bulletin of the
-Seismological Society of America*, 53(2):403-417, 1963. The equations of the
-rocking block and its impact rule.
-
-(ch23-murray1994)=
-\[4\] R. M. Murray, Z. Li, and S. S. Sastry, [*A Mathematical Introduction to
-Robotic Manipulation*](https://doi.org/10.1201/9781315136370), CRC Press,
-1994. Chapter 5 on grasps, with models of point contacts and soft fingers.
+(ch23-gilbert1988)=
+\[1\] E. G. Gilbert, D. W. Johnson, and S. S. Keerthi,
+[A fast procedure for computing the distance between complex objects in
+three-dimensional space](https://doi.org/10.1109/56.2083), *IEEE Journal on
+Robotics and Automation*, 4(2):193-203, 1988. The algorithm that finds the
+nearest points of two convex bodies in most physics engines.
 
 ---
 
-Previous: [Chapter 22: Contact in code](chapter22.md).
-Next: [Chapter 24: Many simulations at once](chapter24.md).
+Previous: [Chapter 22: Solvers for the contact problem](chapter22.md).
+Next: [Chapter 24: A falling block, a rocking block and a two-finger grasp](chapter24.md).

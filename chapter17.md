@@ -2,258 +2,440 @@
 numbering:
   enumerator: 17.%s
 ---
-# Chapter 17: A double pendulum with hinges, a robot arm and a linkage
+# Chapter 17: Constraints and joints in code
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A simulator with joints can be wrong in ways that a plot does not show. A
-hinge whose impulse has the wrong sign on one side still moves smoothly, and a
-joint that opens by a millimetre per minute looks closed in every image. The
-systems of Part I offer a strict test: a double pendulum has only one correct
-motion, whether it is described by two angles or by two bodies with two
-hinges.
+A chain of 16 rods connected by hinges has 96 pose variables and 80 joint
+impulses. Solved as one dense linear system, a time step takes 3.5 ms on a
+laptop. The same step takes 0.4 ms when the solver visits the rods one after
+the other, from the free end to the fixed end. From 8 to 16 rods, the second
+time doubles and the first grows by a factor of six. A robot with a mobile
+base, two arms and two hands can have more than fifty joints, so the
+difference decides how fast such a robot can be simulated.
 
-In this chapter, we run the code of [Chapter 16](chapter16.md) on three
-mechanisms. The double pendulum of [Chapter 6](chapter06.md) returns as two
-hinged bodies. We compare its path with the description in angles until chaos
-separates the two, and follow its energy for 100,000 steps. A robot arm of
-seven links moves under motor torques, and the work of its motors is compared
-with its energy. A linkage with more hinges than it needs tests the
-compliance. We then look for the limits of the method. We assume Chapters 13
-to 16. Every number comes from the companion notebook
-[chapter17_examples.ipynb](chapter17_examples.ipynb), which asserts it.
-Readers who only want the limits can skip to Section 5.
+In this chapter, we turn the constrained step of [Chapter 14](chapter14.md)
+into code. We add two protocols to those of Parts I and II, one for a
+constraint and one for a joint, and write the step twice: once in twenty lines
+for any constraint, and once for mechanisms whose joints form a tree. The two
+versions test each other. We assume Chapter 14, the list of joints in [Chapter
+14](chapter15.md), and [Chapter 12](chapter12.md). Readers who want to run the
+code can start from the companion notebook
+[chapter17_examples.ipynb](chapter17_examples.ipynb).
 
-## 1. Systems and parameters
+## 1. From mathematical objects to protocols
 
-Each mechanism tests one claim of Part III. The double pendulum tests that the
-constrained step equals the reduced step, the arm tests that motors and joints
-work together, and the linkage tests that redundant joints are harmless.
+The step of Chapter 14 contains one object that Part II does not have, the
+function $\phi$. Its derivative along the group and its multipliers follow
+from it. We want the code to have the same economy: a user writes $\phi$ and
+nothing else, and the library derives the rest.
 
-Three mechanisms cover a chain, a driven chain and a closed loop:
+Two protocols and six classes of joints express the mechanisms of Part III:
 
-| System | Bodies and joints | Parameters |
+:::{div}
+:class: keys-2
+| Mathematical object | Protocol | Operations | Classes |
+|---|---|---|---|
+| Constraint $\phi(q)$ | `Constraint` | `phi.dim`, `phi(q)` | `Joints`, or a user's class |
+| Joint $\phi(q_a, q_b)$ | `Joint` | `joint.dim`, `joint(parent, child)` | `Rod`, `BallJoint`, `Hinge`, `Slider`, `Weld`, `Free` |
+| Poses of $n$ bodies | `LieGroup` | as in Chapter 12 | `Power(body_group(), n)` |
+| Lagrangian of $n$ bodies | `Lagrangian` | `L(q, v)` | `Bodies` |
+| Motor torques | `DiscreteForce` | `left`, `right` | `JointTorques` |
+| Forward kinematics $\varphi(r)$ | none | `varphi(r)` | `HingeTree`, `FloatingBase` |
+:::
+
+The classes are in `dmech/constraints.py` and `dmech/mechanism.py`. Section 2
+defines the constraint and its Jacobian, Section 3 the joints, Section 4 the
+dense step, and Section 5 the step for a tree. Section 6 lists the tests.
+
+## 2. Constraint
+
+The step asks a constraint for its number of equations and for their values.
+The number must be known before the code runs, because JAX compiles for arrays
+of fixed shape. The values depend on the configuration. The protocol contains
+these two operations:
+
+```python
+@runtime_checkable
+class Constraint(Protocol):
+    """A holonomic constraint phi(q) = 0 with `dim` equations."""
+
+    @property
+    def dim(self) -> int: ...
+
+    def __call__(self, q: Element) -> Array: ...
+```
+
+The argument `q` is an element of any group. The result has shape `(dim,)`.
+The rod of the pendulum in Chapter 14 satisfies the protocol with three lines:
+
+```python
+@dm.model
+class OnCircle:
+    """phi(q) = |q| - length: a rod from the origin."""
+    length: float = 1.0
+    dim: int = dm.static(1)
+
+    def __call__(self, q):
+        return jnp.array([jnp.linalg.norm(q) - self.length])
+```
+
+The Jacobian along the group comes from automatic differentiation:
+
+```python
+def constraint_jacobian(group: LieGroup, phi, q: Element) -> Array:
+    """The matrix J with phi(q exp(eta)) = phi(q) + J eta + ..."""
+    return jax.jacfwd(lambda e: phi(group.compose(q, group.exp(e))))(
+        jnp.zeros(group.dim))
+```
+
+The function is [](#chapter15-eq-jacobian), line for line: it displaces `q` by
+`exp(e)` and differentiates at `e = 0`. A user never writes a Jacobian. The
+closed forms of [](#chapter16-eq-joint-jacobian) serve as tests, and in the
+notebook of Chapter 15 the two agree to $10^{-14}$.
+
+A mechanism needs many constraints, each between two bodies. Writing them as
+one function of all poses would repeat the same code for each pair, so the
+library separates the joint from the bodies that it connects.
+
+## 3. Joint
+
+A hinge does not know which bodies it connects. It relates two poses, and the
+mechanism decides whose. We want a joint to be a function of two poses, so
+that the same class serves an elbow, a door and a wheel. The second protocol
+has the form of the first with two arguments:
+
+```python
+@runtime_checkable
+class Joint(Protocol):
+    """A constraint between the poses of a parent and a child body."""
+
+    @property
+    def dim(self) -> int: ...
+
+    def __call__(self, parent: Element, child: Element) -> Array: ...
+```
+
+Each row of the table of joints in Chapter 15 becomes one class. The hinge
+returns the gap between its two anchor points and the tilt of its axis:
+
+```python
+@model
+class Hinge:
+    """A ball joint whose bodies share one axis."""
+    a: Array
+    b: Array
+    axis: Array
+    dim: int = static(5)
+
+    def __call__(self, parent, child) -> Array:
+        point = anchor(child, self.b) - anchor(parent, self.a)
+        tilt = normals(self.axis) @ parent[0].T @ child[0] @ self.axis
+        return jnp.concatenate([point, tilt])
+```
+
+A pose is the pair `(R, x)`, which makes `parent[0]` a rotation matrix. The
+function `anchor(pose, a)` returns `x + R @ a`, and `normals(axis)` returns
+the matrix $N$. The points and the axis are ordinary arrays, which allows a
+user to differentiate a simulation with respect to them.
+
+The class `Joints` connects joints to bodies and is itself a constraint:
+
+```python
+@model
+class Joints:
+    """All joints of a mechanism, stacked into one constraint phi(q)."""
+    joints: tuple
+    pairs: tuple = static()
+
+    @property
+    def dim(self) -> int:
+        return sum(joint.dim for joint in self.joints)
+
+    def __call__(self, q) -> Array:
+        return jnp.concatenate([
+            joint(pose_of(q, parent), pose_of(q, child))
+            for joint, (parent, child) in zip(self.joints, self.pairs)])
+```
+
+Entry `j` of `pairs` holds the numbers of the parent and the child of joint
+`j`. The number `WORLD` stands for the fixed world and has the identity pose.
+A body without a joint gets the class `Free`, which has zero equations. The
+pairs are static, because the structure of the mechanism determines the shape
+of the equations.
+
+The bodies satisfy the protocols of Part II without new code. The poses of $n$
+bodies form the group `Power(body_group(), n)`, and the class `Bodies` adds
+the Lagrangians of the single bodies. With a group, a discrete Lagrangian and
+a constraint, everything that the step needs is in place.
+
+## 4. The constrained step
+
+Chapter 12 solved a step with one Newton iteration for the configuration. The
+constrained step has two kinds of unknowns, a group element that is updated by
+a product and an array of impulses that is updated by a sum. The function that
+solves for both is short enough to print:
+
+```python
+def constrained_step(group, Ld, phi, q0, p0, h, force=NoForce(), u=0.0,
+                     compliance=0.0, iterations=NEWTON_ITERATIONS):
+    d = group.dim
+    J0 = constraint_jacobian(group, phi, q0)
+
+    def residual(q1, lam):
+        balance = (p0 + group_D1(group, Ld, q0, q1, h)
+                   + force.left(q0, q1, h, u) + J0.T @ lam)
+        return jnp.concatenate([balance, phi(q1) + compliance * lam])
+
+    def newton(state, _):
+        q1, lam = state
+
+        def shifted(z):
+            return residual(group.compose(q1, group.exp(z[:d])), lam + z[d:])
+
+        z = jnp.linalg.solve(jax.jacfwd(shifted)(jnp.zeros(d + phi.dim)),
+                             -residual(q1, lam))
+        return (group.compose(q1, group.exp(z[:d])), lam + z[d:]), None
+
+    start = (q0, jnp.zeros(phi.dim))
+    (q1, lam), _ = jax.lax.scan(newton, start, None, length=iterations)
+    p1 = group_D2(group, Ld, q0, q1, h) + force.right(q0, q1, h, u)
+    return q1, p1, lam
+```
+
+The two entries of `residual` are the first two lines of
+[](#chapter15-eq-step). The last line before the return is the third. The
+matrix `J0` is computed once, at the known configuration, because the impulse
+acts there. The array `z` contains the displacement $e$ and the change
+$\Delta\lambda$ of [](#chapter15-eq-saddle), and `jacfwd` builds the block
+matrix of that system. Its first row has the opposite sign on both sides,
+which leaves the solution as it is. A positive `compliance` fills its block of
+zeros.
+
+The function accepts every group and every constraint. It runs the pendulum on
+$\mathbb{R}^2$, the double pendulum of SHAKE on $\mathbb{R}^4$, a door on two
+hinges and the four-bar linkage of [Chapter 16](chapter16.md) in joint
+coordinates. The names in the listing have no type annotations to keep it
+short; the source file has them.
+
+A second function projects a momentum onto the velocities that the constraint
+allows:
+
+```python
+def project_momentum(group, lagrangian, phi, q, p):
+    """Add impulses J^T mu so that the velocity M^{-1} p satisfies J v = 0."""
+    J = constraint_jacobian(group, phi, q)
+    M = jax.hessian(lagrangian, argnums=1)(q, jnp.zeros(group.dim))
+    mu = jnp.linalg.solve(J @ jnp.linalg.solve(M, J.T),
+                          -J @ jnp.linalg.solve(M, p))
+    return p + J.T @ mu
+```
+
+It is [](#chapter15-eq-projection), and with it the step becomes RATTLE.
+
+The dense step treats all unknowns as coupled. For the 16 rods, it factorizes
+a matrix with 176 rows, although each rod interacts with two neighbours only.
+The time grows with the cube of the number of bodies. Section 5 uses the
+neighbourhood to avoid this.
+
+## 5. Elimination along the tree of a mechanism
+
+The Newton matrix of a mechanism has a zero block for every pair of bodies
+that no joint connects. For a base with two arms of two links, 27% of its
+entries can differ from zero, and for a long chain the fraction tends to zero.
+We want to solve the linear system with work proportional to the number of
+bodies.
+
+The linear system couples each body to its joints and each joint to its two
+bodies ([](#fig-joint-graph)):
+
+(chapter18-eq-system)=
+$$
+Z_b\, e_b = r_b + B_b^\top \lambda_b + \sum_{j \text{ child of } b} A_j^\top \lambda_j,
+\qquad
+A_b'\, e_a + B_b'\, e_b = c_b .
+$$
+
+Body $b$ has the displacement $e_b$, the block $Z_b$, about $M_b / h$, and the
+residual $r_b$ of its momentum balance, which contains the current impulses.
+Joint $b$ connects body $b$ to its parent $a$, and $\lambda_b$ stands for the
+change $\Delta\lambda_b$ of its impulse in this iteration. The matrices $A_b$
+and $B_b$ are its Jacobians for the parent and the child at $q_k$, the primed
+matrices are those at the current iterate of $q_{k+1}$, and $c_b = -\phi_b$.
+Below, we eliminate one body after the other and read off the cost. Readers
+who know variable elimination on factor graphs can skip to the listing.
+
+:::{figure} figures/JointGraph.svg
+:label: fig-joint-graph
+:alt: Left: five circles for the displacements of five bodies form a tree with body 0 at the top. A square on each edge stands for a joint, and a square beside each circle for the momentum balance of the body. Right: the block matrix with rows and columns in the order e2, λ2, e1, λ1, e4, λ4, e3, λ3, e0. Blocks on the diagonal belong to bodies, and a joint fills only the blocks of its two bodies.
+
+In the order from the leaves to the root, the matrix of a mechanism fills only
+the blocks of its bodies and its joints.
+:::
+
+Eliminating a leaf leaves a system of the same form without this leaf. A leaf
+$b$ has no children, so its balance gives
+$e_b = Z_b^{-1} (r_b + B_b^\top \lambda_b)$. Inserting $e_b$ into the equation
+of its joint yields the change of the impulse as a function of the motion of
+the parent:
+
+(chapter18-eq-impulse)=
+$$
+\lambda_b = S_b^{-1} \big( s_b - A_b'\, e_a \big), \qquad
+S_b = B_b' Z_b^{-1} B_b^\top, \qquad
+s_b = c_b - B_b' Z_b^{-1} r_b .
+$$
+
+The matrix $S_b$ has one row for each equation of the joint, at most six.
+
+The parent carries the leaf as an additional mass:
+
+(chapter18-eq-parent)=
+$$
+Z_a \leftarrow Z_a + A_b^\top S_b^{-1} A_b', \qquad
+r_a \leftarrow r_a + A_b^\top S_b^{-1} s_b .
+$$
+
+This is the result of inserting $\lambda_b$ into the balance of the parent.
+The added matrix is the inertia that the parent feels when it moves the leaf
+through the joint. For a weld, it is the full inertia of the leaf, and for a
+free body, it is zero. Robotics knows it as part of the articulated-body
+inertia of Featherstone's algorithm.
+
+The solver applies the elimination from the leaves to the root and then
+computes the unknowns from the root to the leaves:
+
+```python
+def tree_solve(Z, r, joints):
+    n = len(joints)
+    Z, r = [Z[b] for b in range(n)], [r[b] for b in range(n)]
+    saved = [None] * n
+    for b in reversed(range(n)):                      # from leaves to root
+        parent, A, B, A1, B1, c = joints[b]
+        Y, y = jnp.linalg.solve(Z[b], B.T), jnp.linalg.solve(Z[b], r[b])
+        S, s = B1 @ Y, c - B1 @ y
+        saved[b] = Y, y, S, s
+        if parent != WORLD and S.size:
+            Z[parent] = Z[parent] + A.T @ jnp.linalg.solve(S, A1)
+            r[parent] = r[parent] + A.T @ jnp.linalg.solve(S, s)
+    e, lam = [None] * n, [None] * n
+    for b in range(n):                                # from root to leaves
+        parent, _, _, A1, _, _ = joints[b]
+        Y, y, S, s = saved[b]
+        if parent != WORLD:
+            s = s - A1 @ e[parent]
+        lam[b] = jnp.linalg.solve(S, s) if S.size else s
+        e[b] = y + Y @ lam[b]
+    return jnp.stack(e), lam
+```
+
+Bodies are numbered so that every parent has a smaller number than its
+children. The Python loops run once, when JAX traces the function, and the
+compiled code contains only the matrix operations. Each body costs a fixed
+number of solves with matrices of size six or less, so the total cost is
+proportional to the number of bodies. Baraff [\[1\]](#ch17-baraff1996) used
+this elimination for the forces of joints, and Brüdigam and Manchester
+[\[2\]](#ch17-bruedigam2021) applied it to a variational integrator with one
+pose per body.
+
+The elimination is the one that a factor graph library performs. A leaf is a
+variable whose factors involve one other variable, and removing it adds one
+factor on the parent [\[3\]](#ch17-dellaert2017). A mechanism with a closed
+loop is a graph with a cycle. Eliminating it creates blocks between bodies
+that no joint connects, and the cost depends on the order of elimination. The
+tree solver rejects such mechanisms. The dense step solves them, or one joint
+of the loop is cut as in Chapter 16.
+
+The function `tree_step` wraps the solver in the Newton iteration of Section 4
+and returns the same triple. Two implementations of one map invite a
+comparison.
+
+## 6. Tests and timings
+
+A time step with joints has many places for sign errors. A wrong sign often
+produces a plausible motion, which hides the error from inspection. We check
+the implementation against facts that do not depend on it: closed formulas, a
+second implementation and conservation laws.
+
+Each test compares two independent computations of the same quantity:
+
+| Test | Compared quantities | Difference |
 |---|---|---|
-| Double pendulum | 2 bodies, 2 hinges about the $y$ axis | 1 kg at the end of each rod of 1 m, no moment of inertia about the centre of mass, released at rest from $(2, 1)$ rad |
-| Robot arm | 7 links, 7 hinges with motors | links of 0.1 to 0.2 m, 18.5 kg in total, hanging from a ceiling, at rest |
-| Four-bar linkage | 3 bars, 4 hinges | bars of 0.3, 0.8 and 0.6 m with 1 kg/m, pivots 0.7 m apart, released at rest |
+| Joint Jacobians (Chapter 15) | `jacfwd` and closed form | below $10^{-14}$ |
+| Dense and tree step, base with two arms, 100 steps | States | $10^{-13}$ |
+| Constrained and reduced step (Chapter 16) | Poses after one step | below $10^{-14}$ |
+| Constraint at the end of each step | $\phi(q_{k+1})$ and zero | below $10^{-14}$ |
+| Derivative of the height of a chain with respect to its motor torques | `jacfwd` through 20 steps and central differences | $10^{-10}$ |
 
-Gravity is 9.81 m/s², the step is $h = 0.01$ s unless stated otherwise, and
-all runs use the exponential map and the trapezoidal rule. The double pendulum
-consists of the point masses of Part I. Its two Lagrangians, one computed from
-the bodies through [](#chapter15-eq-orders) and one written in angles, agree
-to $10^{-12}$ J at random states, so the two descriptions concern the same
-system.
+The base with two arms is a free body and contains two hinges about different
+axes, a ball joint and a slider, so the second row exercises four of the six
+classes of joints. The last row shows that the whole simulation can be
+differentiated, because every iteration count is fixed. An optimizer can hence
+tune torques, joint positions or masses through the simulator.
 
-Four quantities measure each run. The constraint error is the largest entry of
-$\phi(q_k)$. The energy of the double pendulum is evaluated in joint
-coordinates, where the momentum is $P^\top p$ and no projection is needed. The
-energy of the arm uses the projected momentum [](#chapter13-eq-projection).
-The joint loads are $\lambda_k / h$ from the second step on, and the work of a
-motor is its torque times the change of its angle.
+The time of the tree solver grows in proportion to the length of the chain:
 
-## 2. The double pendulum as two bodies with hinges
+| Rods in the chain | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|
+| Dense step | 0.08 ms | 0.17 ms | 0.54 ms | 3.5 ms |
+| Tree step | 0.08 ms | 0.12 ms | 0.19 ms | 0.36 ms |
 
-Chapter 15 proved that the constrained step and the reduced step are the same
-map [\[1\]](#ch17-leyendecker2008). The proof assumes exact arithmetic and
-exact solutions of the nonlinear equations. We test how much of it survives in
-a program, and then repeat the long run of Chapter 6.
+The tree solver is at least as fast for every length in the table. The times
+are for one step with four Newton iterations in double precision on one core
+of a laptop. They vary between machines, and the notebook asserts only that
+the tree step of 16 rods is at least three times as fast as the dense step.
+Both versions compile in one to three seconds.
 
-The two implementations stay together until chaos separates them
-([](#fig-two-formulations)). After one step, the positions of the masses
-differ by $7 \times 10^{-16}$ m, and after 100 steps by $2 \times 10^{-13}$ m.
-The difference grows by a factor of ten about every 1.6 s and reaches the size
-of the pendulum after about 20 s. This growth is a property of the double
-pendulum, which amplifies any perturbation, including a rounding error in the
-last digit.
+The code of Part III is complete with these functions. A mechanism is a
+`Bodies` object and a `Joints` object, and one call advances it.
 
-:::{figure} figures/TwoFormulations.svg
-:label: fig-two-formulations
-:alt: Two curves on a logarithmic axis over 25 seconds. The curve for the same discrete Lagrangian starts at 1e-16 metres, grows exponentially, and reaches the size of the pendulum after about 20 seconds. The curve for the discrete Lagrangian of Part I rises to about 0.01 metres within the first second.
-
-Two implementations of one discrete Lagrangian differ by rounding errors,
-which the chaotic motion amplifies, whereas another discrete Lagrangian
-differs from the first steps on.
-:::
-
-The rule of Part I produces a visibly different trajectory. The trapezoidal
-rule in joint angles is another discrete Lagrangian for the same pendulum, and
-its positions differ by 8 mm after 1 s. Both rules converge to the exact
-motion with order two. For a calmer start from $(0.5, 1)$ rad, the error of
-the angles after 1 s is $1.1 \times 10^{-3}$ rad with hinges and
-$2.7 \times 10^{-4}$ rad in angles, and halving the step divides both by four.
-The difference between two simulators is therefore a test of correctness only
-when both use the same discrete Lagrangian.
-
-The energy error stays bounded for 100,000 steps of chaotic motion:
-
-| Fifth of the run | 1 | 2 | 3 | 4 | 5 |
-|---|---|---|---|---|---|
-| Largest energy error, bodies with hinges | 0.305 J | 0.304 J | 0.301 J | 0.305 J | 0.304 J |
-
-The initial energy is 17.877 J, as in Chapter 6, where the midpoint rule in
-angles had an error between 0.206 and 0.213 J on the same run. The constraint
-error never exceeds $10^{-14}$, and it does not accumulate, because every step
-solves $\phi(q_{k+1}) = 0$ anew.
-
-The impulses reveal loads that the angles hide. The force at the pivot reaches
-341 N, seventeen times the weight of the two masses, when both rods whip
-through the lowest point together. In joint coordinates, the same number
-requires the second solve of [](#chapter15-eq-recover). A designer who sizes a
-bearing needs it.
-
-The double pendulum swings freely. A robot adds motors, whose energy has to
-appear in the balance.
-
-## 3. A robot arm with motor torques
-
-The arm has seven hinges with the alternating axes of a common industrial
-robot. A controller commands torques, and the simulator has to transmit them
-through the joints, support the weight of the links and return the angles. We
-let all joints turn by 1 rad in 1 s, with the profile
-$r_d(t) = \tfrac{1}{2} (1 - \cos \pi t)$, and then hold.
-
-The controller computes the torques from the tracking error:
-
-$$
-u = M(r) \big( \ddot{r}_d + 40\, \dot{e} + 400\, e \big) + \nabla V(r),
-\qquad e = r_d - r .
-$$
-
-Here $M(r)$ is the mass matrix in joint coordinates and $\nabla V(r)$ is the
-torque of gravity. The controller reads the angles from the poses. It ignores
-the Coriolis forces, and the arm therefore lags by up to 0.022 rad during the
-motion. At the end, the error is below $10^{-5}$ rad.
-
-:::{figure} figures/ArmMotion.svg
-:label: fig-arm-motion
-:alt: Left: the arm at three times. It hangs straight down at 0 seconds and folds into a bent pose at 1 second. Right: the torques of joints 2, 4 and 6 over 1.5 seconds rise during the motion and stay constant while the arm holds its final pose.
-
-The arm moves from the hanging pose to a bent pose in 1 s, and joint 2 carries
-most of the weight.
-:::
-
-The motors supply exactly the energy that the arm gains ([](#fig-arm-motion)).
-The arm stops at a higher potential energy, 23.892 J above the start. The work
-of the motors, summed as $\sum_k u_k \cdot (r_{k+1} - r_k)$, differs from this
-by $1.7 \times 10^{-4}$ J at $h = 0.01$ s and by $4.1 \times 10^{-5}$ J at
-$h = 0.005$ s. The hinges contribute nothing: their impulses do no work on the
-motion that they allow, up to the order of the step.
-
-The simulation supplies the numbers that a designer of the arm needs. The
-largest torque is 38.4 N m, in joint 2, at the moment when the arm stops. The
-first hinge carries up to 196 N, compared with a weight of 181 N. The
-constraint error stays below $10^{-14}$, and `tree_step` solves each step with
-its 77 unknowns in a fraction of a millisecond.
-
-The hinges of the arm form a chain, which keeps the joint equations
-independent. A closed loop breaks this independence.
-
-## 4. A linkage with redundant hinges
-
-A four-bar linkage in a plane has one free motion. As a mechanism of rigid
-bodies in space, it has three bars with 18 pose variables and four hinges with
-20 equations. More equations than unknowns suggest that nothing can move. In
-fact, only 17 of the equations are independent, because all axes are parallel
-and three equations repeat what others already require.
-
-A compliance of any small size makes the step solvable. With
-$\Gamma = 10^{-9}$ m/(N s), a stiffness of $10^{11}$ N/m at this step size,
-the joints open by at most $6 \times 10^{-10}$ m during 5 s of motion. With
-$\Gamma = 10^{-11}$ m/(N s), they open by $6 \times 10^{-12}$ m. The crank
-angle differs between the two runs by less than $10^{-6}$ rad, so the motion
-does not depend on the choice. The impulses along the redundant directions do
-depend on the ratio of the stiffnesses, as they do in a real linkage whose
-bearings are not perfectly aligned.
-
-The alternative is to remove the redundant equations by hand. Chapter 15
-closed the same loop with two equations in the plane, which requires the
-knowledge that the linkage is planar. A program that reads a mechanism from a
-file does not have this knowledge. A small compliance on every joint is
-therefore the robust default for the dense solver.
-
-## 5. Failure modes and trade-offs
-
-The runs so far succeeded because their parameters stayed within limits that
-we did not state. We now cross these limits one at a time, because each
-failure points to a design decision in the later parts.
-
-Light links under a heavy load limit the step size:
-
-(chapter17-eq-limit)=
-$$
-h < \frac{2}{\omega} = \sqrt{\frac{m\, \ell}{3\, T}}, \qquad
-\omega = \sqrt{\frac{12\, T}{m\, \ell}} .
-$$
-
-Consider a load of 1,000 kg on a chain of links of 1 kg and 0.3 m. The tension
-$T = 9.8$ kN pulls neighbouring links back into line when they form a kink,
-and the links vibrate about their centres with the frequency $\omega$, because
-the moment of inertia of a rod is $m \ell^2 / 12$. The step evaluates the
-direction of the tension at $q_k$, so it treats this vibration explicitly,
-with the stability limit of the Störmer-Verlet method. The formula predicts
-3.19 ms. In the notebook, the chain hangs still with $h = 3.1$ ms, whereas
-with $h = 3.5$ ms a kink of $10^{-4}$ rad grows until the simulation fails.
-The implicit direction $J(q_{k+1})$ of Section 3 of [Chapter 14](chapter14.md)
-removes the limit and damps the motion. The tendon of a robot hand, modelled
-as a chain of light links, meets the same limit.
-
-Newton's method fails when a body turns too far within one step. The iteration
-starts from the previous configuration. For the double pendulum with
-$h = 0.03$ s, a rod turns by up to 0.43 rad per step, and all 3,333 steps
-converge. With $h = 0.05$ s, the iteration fails at step 192, when a rod turns
-by 0.88 rad. A step should keep the rotation of every body below about half a
-radian. [Chapter 21](chapter21.md) adds a convergence check, so that a failure
-is reported and not simulated.
-
-Bodies without inertia require the dense solver. The double pendulum of
-Section 2 consists of point masses, whose rotation has no kinetic energy. The
-dense step still works, because every motion that the hinges allow moves a
-mass. The tree solver inverts the block $Z_b$ of each body before it knows the
-joints, and this block is singular. A small moment of inertia for every body
-avoids the failure.
-
-The two formulations suit different mechanisms:
-
-| Mechanism | Suitable formulation |
-|---|---|
-| One arm with a fixed base, no contact | Joint coordinates |
-| Many bodies, trees of joints, contacts | Poses with `tree_step` |
-| Closed loops with redundant joints | Poses with `constrained_step` and a compliance |
-| Heavy loads on light links | Poses with a smaller step, or implicit directions |
-
-## 6. Summary
+## 7. Summary
 
 Three things carry forward from this chapter.
 
-- The double pendulum with hinges reproduces its description in joint
-  coordinates to $10^{-13}$ m over 100 steps, keeps its energy error bounded
-  over 100,000 steps, and reports the force at the pivot in addition.
-- A driven arm gains exactly the energy that its motors supply, up to an error
-  of order $h^2$, while its hinges stay closed to $10^{-14}$.
-- The step size is limited by the tension in light links
-  [](#chapter17-eq-limit) and by the rotation per step, which should stay
-  below about half a radian.
+- The protocol `Constraint` asks for a number of equations and a function
+  $\phi(q)$, and `Joint` asks for the same with two poses. The library obtains
+  the Jacobians by automatic differentiation along the group.
+- The function `constrained_step` solves [](#chapter15-eq-step) for every
+  group and every constraint with a dense Newton iteration on
+  $(e, \Delta\lambda)$.
+- For a tree of joints, eliminating the bodies from the leaves to the root
+  [](#chapter18-eq-parent) solves the linear system with work proportional to
+  the number of bodies. Each elimination adds the inertia of a branch to its
+  parent.
 
-**Where this leads.** Every joint of Part III can pull as well as push. In
-[Chapter 18](chapter18.md), a contact can only push, and it can appear and
-disappear within a step. The impulses then satisfy inequalities, and the
-constrained step becomes the contact problem of [Chapter 19](chapter19.md).
+**Where this leads.** In [Chapter 18](chapter18.md), the code runs a double
+pendulum, a robot arm and a linkage. The results are compared with Part I.
+In Part IV, a contact is one more function of two poses. Its impulse is
+restricted to a cone, so Newton's method alone no longer solves the step.
 
-(chapter17-references)=
-## 7. References
+(chapter18-references)=
+## 8. References
 
-(ch17-leyendecker2008)=
-\[1\] S. Leyendecker, J. E. Marsden, and M. Ortiz,
-[Variational integrators for constrained dynamical
-systems](https://doi.org/10.1002/zamm.200700173), *ZAMM*, 88(9):677-708, 2008.
-The equivalence of variational integrators with multipliers and in reduced
-coordinates.
+(ch17-baraff1996)=
+\[1\] D. Baraff,
+[Linear-time dynamics using Lagrange
+multipliers](https://doi.org/10.1145/237170.237226), *Proceedings of SIGGRAPH
+96*, 137-146, 1996. Elimination along the tree of a mechanism for the forces
+of its joints.
+
+(ch17-bruedigam2021)=
+\[2\] J. Brüdigam and Z. Manchester,
+[Linear-time variational integrators in maximal
+coordinates](https://doi.org/10.1007/978-3-030-66723-8_12), *Algorithmic
+Foundations of Robotics XIV*, 194-209, Springer, 2021. The same elimination
+for a variational integrator with unit quaternions.
+
+(ch17-dellaert2017)=
+\[3\] F. Dellaert and M. Kaess,
+[Factor graphs for robot perception](https://doi.org/10.1561/2300000043),
+*Foundations and Trends in Robotics*, 6(1-2):1-139, 2017. Variable elimination
+on factor graphs.
 
 ---
 
-Previous: [Chapter 16: Constraints and joints in code](chapter16.md).
-Next: [Chapter 18: Contact, impulses and Coulomb friction](chapter18.md).
+Previous: [Chapter 16: Minimal coordinates and the null-space method](chapter16.md).
+Next: [Chapter 18: A double pendulum with hinges, a robot arm and a linkage](chapter18.md).

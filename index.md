@@ -22,61 +22,62 @@ cases, maps the parts of the book, and explains how to leave margin comments.
 
 ## Part I: The variational principle in flat coordinates
 
-Hamilton's principle and the Lagrange-d'Alembert principle, their discrete counterparts, and the classical symplectic integrators as special cases.
+Lagrange's equations, Hamilton's principle and the Lagrange-d'Alembert principle, their discrete counterparts, and the classical symplectic integrators as special cases.
 
-1. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter01.md). The action, its variation, forces, and Noether's theorem from the boundary term. [Run the examples](chapter01_examples.ipynb).
-2. [The discrete variational principle](chapter02.md). The discrete action, the forced discrete Euler-Lagrange equations, discrete momentum, discrete Noether's theorem and symplecticity.
-3. [Newton's law and the Euler-Lagrange equations](chapter03.md). The continuous limit of the discrete principle, and why constraint forces drop out of the Euler-Lagrange equations.
-4. [Integrators as choices of discrete Lagrangian](chapter04.md). Symplectic Euler, Störmer-Verlet, implicit midpoint and Newmark methods, each from one choice of discrete Lagrangian. [Run the examples](chapter04_examples.ipynb).
-5. [The action as a factor graph](chapter05.md). The protocols Lagrangian, Quadrature, DiscreteLagrangian and DiscreteForce, and a time step solved by Newton's method. [Run the examples](chapter05_examples.ipynb).
-6. [Pendulum and double pendulum](chapter06.md). Energy and momentum of the simple and double pendulum, compared with the Euler and Runge-Kutta methods. [Run the examples](chapter06_examples.ipynb).
+1. [Newton's second law and Lagrange's equations](chapter01.md). Newton's second law, virtual work, Lagrange's equations, and the conservation problem of direct ODE discretization. [Run the examples](chapter01_examples.ipynb).
+2. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter02.md). Hamilton's principle, the Lagrange-d'Alembert principle, conjugate momentum, Noether's theorem and energy balance.
+3. [The discrete variational principle](chapter03.md). The discrete action, the forced discrete Euler-Lagrange equations, discrete momentum, discrete Noether's theorem and symplecticity.
+4. [Newton's law and the Euler-Lagrange equations](chapter04.md). The continuous limit of the discrete principle, and why constraint forces drop out of the Euler-Lagrange equations.
+5. [Integrators as choices of discrete Lagrangian](chapter05.md). Symplectic Euler, Störmer-Verlet, implicit midpoint and Newmark methods, each from one choice of discrete Lagrangian. [Run the examples](chapter05_examples.ipynb).
+6. [The action as a factor graph](chapter06.md). The protocols Lagrangian, Quadrature, DiscreteLagrangian and DiscreteForce, and a time step solved by Newton's method. [Run the examples](chapter06_examples.ipynb).
+7. [Pendulum and double pendulum](chapter07.md). Energy and momentum of the simple and double pendulum, compared with the Euler and Runge-Kutta methods. [Run the examples](chapter07_examples.ipynb).
 
 ## Part II: Symmetry and Lie groups
 
 The principle on a Lie group, adjoint and coadjoint actions, Euler-Poincaré reduction, and Lie group variational integrators, with the rigid body as a special case.
 
-7. [Velocity and momentum on a Lie group](chapter07.md). The body velocity and its momentum, and the adjoint and coadjoint actions that move them between frames. [Run the examples](chapter07_examples.ipynb).
-8. [The Euler-Poincaré equations](chapter08.md). The principle on a Lie group, the equations of motion that follow from it, and the conservation laws of a rotating body. [Run the examples](chapter08_examples.ipynb).
-9. [Variational integrators on a Lie group](chapter09.md). One time step for every Lie group and every map from its Lie algebra, with its conservation laws and its accuracy. [Run the examples](chapter09_examples.ipynb).
-10. [Rigid-body equations and integrators as special cases](chapter10.md). Euler's equations, the Newton-Euler equations, the heavy top, the Cayley map and the Moser-Veselov integrator. [Run the examples](chapter10_examples.ipynb).
-11. [Lie groups and retractions in code](chapter11.md). The protocols LieGroup and Retraction, and one step function for every group. [Run the examples](chapter11_examples.ipynb).
-12. [A tumbling block and a body with thrust](chapter12.md). Energy and momentum of a tumbling block over 100,000 steps, and a body with gravity and thrust. [Run the examples](chapter12_examples.ipynb).
+8. [Velocity and momentum on a Lie group](chapter08.md). The body velocity and its momentum, and the adjoint and coadjoint actions that move them between frames. [Run the examples](chapter08_examples.ipynb).
+9. [The Euler-Poincaré equations](chapter09.md). The principle on a Lie group, the equations of motion that follow from it, and the conservation laws of a rotating body. [Run the examples](chapter09_examples.ipynb).
+10. [Variational integrators on a Lie group](chapter10.md). One time step for every Lie group and every map from its Lie algebra, with its conservation laws and its accuracy. [Run the examples](chapter10_examples.ipynb).
+11. [Rigid-body equations and integrators as special cases](chapter11.md). Euler's equations, the Newton-Euler equations, the heavy top, the Cayley map and the Moser-Veselov integrator. [Run the examples](chapter11_examples.ipynb).
+12. [Lie groups and retractions in code](chapter12.md). The protocols LieGroup and Retraction, and one step function for every group. [Run the examples](chapter12_examples.ipynb).
+13. [A tumbling block and a body with thrust](chapter13.md). Energy and momentum of a tumbling block over 100,000 steps, and a body with gravity and thrust. [Run the examples](chapter13_examples.ipynb).
 
 ## Part III: Constraints
 
 Holonomic constraints through Lagrange multipliers, with SHAKE, RATTLE, joints and minimal coordinates as special cases.
 
-13. [Constraints and Lagrange multipliers](chapter13.md). Lagrange multipliers in the discrete principle, the constrained time step, and the linear system of the impulses. [Run the examples](chapter13_examples.ipynb).
-14. [Constraint methods and joints as special cases](chapter14.md). SHAKE, RATTLE and position-based dynamics, joints between bodies, motors and soft constraints. [Run the examples](chapter14_examples.ipynb).
-15. [Minimal coordinates and the null-space method](chapter15.md). Joint angles as coordinates of the constraint set, and a step without multipliers. [Run the examples](chapter15_examples.ipynb).
-16. [Constraints and joints in code](chapter16.md). The protocols Constraint and Joint, and elimination along the tree of a mechanism. [Run the examples](chapter16_examples.ipynb).
-17. [A double pendulum with hinges, a robot arm and a linkage](chapter17.md). A double pendulum as two hinged bodies, a robot arm with motors, and a linkage with redundant hinges. [Run the examples](chapter17_examples.ipynb).
+14. [Constraints and Lagrange multipliers](chapter14.md). Lagrange multipliers in the discrete principle, the constrained time step, and the linear system of the impulses. [Run the examples](chapter14_examples.ipynb).
+15. [Constraint methods and joints as special cases](chapter15.md). SHAKE, RATTLE and position-based dynamics, joints between bodies, motors and soft constraints. [Run the examples](chapter15_examples.ipynb).
+16. [Minimal coordinates and the null-space method](chapter16.md). Joint angles as coordinates of the constraint set, and a step without multipliers. [Run the examples](chapter16_examples.ipynb).
+17. [Constraints and joints in code](chapter17.md). The protocols Constraint and Joint, and elimination along the tree of a mechanism. [Run the examples](chapter17_examples.ipynb).
+18. [A double pendulum with hinges, a robot arm and a linkage](chapter18.md). A double pendulum as two hinged bodies, a robot arm with motors, and a linkage with redundant hinges. [Run the examples](chapter18_examples.ipynb).
 
 ## Part IV: Contact
 
 The one-step contact law of nonsmooth mechanics, with exact Coulomb friction, convex relaxations and compliant contact as special cases.
 
-18. [Contact, impulses and Coulomb friction](chapter18.md). Impulses, the gap, Coulomb's law of friction, and contact as a cone problem. [Run the examples](chapter18_examples.ipynb).
-19. [The contact problem of one time step](chapter19.md). The contact problem of one time step with its compliance and its friction correction. [Run the examples](chapter19_examples.ipynb).
-20. [Contact models as special cases](chapter20.md). Exact Coulomb friction, friction pyramids, convex contact, springs and dampers, restitution and barriers. [Run the examples](chapter20_examples.ipynb).
-21. [Solvers for the contact problem](chapter21.md). Projected Gauss-Seidel, Newton's method, operator splitting and an interior-point method on the same contact problems. [Run the examples](chapter21_examples.ipynb).
-22. [Contact in code](chapter22.md). The protocols ContactGeometry, Cone, ContactLaw and ContactSolver, and a time step with joints and contacts. [Run the examples](chapter22_examples.ipynb).
-23. [A falling block, a rocking block and a two-finger grasp](chapter23.md). A block that falls, slides and rocks on a floor, and a cube held between two fingers. [Run the examples](chapter23_examples.ipynb).
+19. [Contact, impulses and Coulomb friction](chapter19.md). Impulses, the gap, Coulomb's law of friction, and contact as a cone problem. [Run the examples](chapter19_examples.ipynb).
+20. [The contact problem of one time step](chapter20.md). The contact problem of one time step with its compliance and its friction correction. [Run the examples](chapter20_examples.ipynb).
+21. [Contact models as special cases](chapter21.md). Exact Coulomb friction, friction pyramids, convex contact, springs and dampers, restitution and barriers. [Run the examples](chapter21_examples.ipynb).
+22. [Solvers for the contact problem](chapter22.md). Projected Gauss-Seidel, Newton's method, operator splitting and an interior-point method on the same contact problems. [Run the examples](chapter22_examples.ipynb).
+23. [Contact in code](chapter23.md). The protocols ContactGeometry, Cone, ContactLaw and ContactSolver, and a time step with joints and contacts. [Run the examples](chapter23_examples.ipynb).
+24. [A falling block, a rocking block and a two-finger grasp](chapter24.md). A block that falls, slides and rocks on a floor, and a cube held between two fingers. [Run the examples](chapter24_examples.ipynb).
 
 ## Part V: Batched simulation
 
 The simulator restructured for parallel rollouts, and its step as the dynamics model of sampling-based control and reinforcement learning.
 
-24. [Many simulations at once](chapter24.md). Unit quaternions, a step in closed form, and fixed numbers of contacts and iterations for hundreds of thousands of steps per second. [Run the examples](chapter24_examples.ipynb).
-25. [Turning a cube in the hand](chapter25.md). A controller that plans by simulation turns a cube with four fingertips, and a study of the model that it needs. [Run the examples](chapter25_examples.ipynb).
+25. [Many simulations at once](chapter25.md). Unit quaternions, a step in closed form, and fixed numbers of contacts and iterations for hundreds of thousands of steps per second. [Run the examples](chapter25_examples.ipynb).
+26. [Turning a cube in the hand](chapter26.md). A controller that plans by simulation turns a cube with four fingertips, and a study of the model that it needs. [Run the examples](chapter26_examples.ipynb).
 
 ## Part VI: Extensions
 
 Higher-order discrete Lagrangians, nonholonomic constraints and variational collision integrators.
 
-26. [Integrators of higher order](chapter26.md). Discrete Lagrangians of higher order from polynomial paths and quadrature rules, and from compositions of steps. [Run the examples](chapter26_examples.ipynb).
-27. [Rolling without slipping](chapter27.md). Constraints on velocities: a skate, a rolling ball, and sticking contact as a special case. [Run the examples](chapter27_examples.ipynb).
-28. [Impact times as variables of the action](chapter28.md). Impact times as variables of the discrete action, and steps that adapt their length. [Run the examples](chapter28_examples.ipynb).
+27. [Integrators of higher order](chapter27.md). Discrete Lagrangians of higher order from polynomial paths and quadrature rules, and from compositions of steps. [Run the examples](chapter27_examples.ipynb).
+28. [Rolling without slipping](chapter28.md). Constraints on velocities: a skate, a rolling ball, and sticking contact as a special case. [Run the examples](chapter28_examples.ipynb).
+29. [Impact times as variables of the action](chapter29.md). Impact times as variables of the discrete action, and steps that adapt their length. [Run the examples](chapter29_examples.ipynb).
 
 ## Appendices
 

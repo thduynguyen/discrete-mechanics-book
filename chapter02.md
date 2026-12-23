@@ -2,343 +2,623 @@
 numbering:
   enumerator: 2.%s
 ---
-# Chapter 2: The discrete variational principle
+# Chapter 2: Hamilton's principle and the Lagrange-d'Alembert principle
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A simulator must advance a mechanical system over millions of time steps
-without creating energy or momentum. Standard numerical methods replace
-the time derivatives in the Euler-Lagrange equations with finite
-differences, which breaks the variational structure that guarantees those
-conservation laws.
+Lagrange's equations from [Chapter 1](chapter01.md) are the modern
+standard in robotics simulators, yet discretizing them directly fails
+to preserve conservation laws. Engines such as MuJoCo and Drake build
+their dynamics on Lagrange's equations, and as Section 4 of
+[Chapter 1](chapter01.md) showed, two first-order schemes of identical
+local accuracy—explicit Euler and semi-implicit Euler—produce opposite
+long-term behavior on the same frictionless pendulum. Because the
+differential equation alone does not encode the structure responsible
+for conservation of energy and momentum, discretizing the ODE forces
+simulator designers to rely on trial and error, which breaks down for
+rotations, joints and contact.
 
-This chapter discretizes the Lagrange-d'Alembert principle of
-[Chapter 1](chapter01.md) instead of its equations of motion. It defines
-the discrete action and discrete forces, derives the forced discrete
-Euler-Lagrange equations and their position-momentum update, and
-establishes the discrete Noether theorem, symplecticity, bounded long-time
-energy error, and order of accuracy. The chapter assumes Chapter 1. Its
-result is [](#chapter00-eq-step) without the constraint and contact terms
-that Parts III and IV add.
+In this book, we fix that problem by building integrators from
+Hamilton's variational principle and the Lagrange-d'Alembert principle
+rather than from Lagrange's equations. Following
+Marsden and West [\[1\]](#ch02-marsden2001), discretizing the action
+$S \approx S_d$ and enforcing $\delta S_d = 0$ preserves the variational
+structure in discrete time, so the resulting simulator inherits discrete
+conservation laws—exact momentum balance, symplecticity and bounded
+energy—automatically, as [Chapter 3](chapter03.md) proves. Below,
+Section 1 introduces Hamilton's principle and derives semi-implicit Euler
+directly from a discrete action; Section 2 adds non-conservative forces
+via the Lagrange-d'Alembert principle and verifies coordinate
+invariance; and Section 3 derives conjugate momentum, Noether's theorem
+and energy balance from the action's boundary term. We assume
+[Chapter 1](chapter01.md) and integration by parts. Readers familiar
+with Hamilton's principle, the Lagrange-d'Alembert principle and
+Noether's theorem can proceed to [Chapter 3](chapter03.md).
 
-## 1. The discrete Lagrange-d'Alembert principle
+## 1. Hamilton's principle
 
-Chapter 1 selected physical motion through a continuous action integral
-over smooth paths, which a digital computer cannot evaluate directly. In
-this section, we replace smooth paths with finite sequences of
-configurations, approximate one step of action and virtual work, and state
-the discrete variational principle that governs a time-stepping simulator.
+[Chapter 1](chapter01.md) showed that Lagrange's equations hold at a
+single instant and cannot distinguish a structure-preserving
+discretization from an unstable one. To derive integrators that respect
+conservation laws systematically, we need a variational formulation
+whose structure survives discretization. Drawing on Fermat's
+stationary-time principle in optics, Hamilton formulated that principle
+in 1834 for systems with conservative forces only [\[2\]](#ch02-lanczos1970).
 
-The **discrete Lagrange-d'Alembert principle** selects the discrete paths
-that a simulator computes:
+Hamilton's principle replaces the instantaneous equation of motion with
+a single scalar over an entire trajectory, the **action** $S[q]$:
+
+(chapter02-eq-action)=
+$$
+S[q] = \int_{t_0}^{t_1} L\big(q(t), \dot{q}(t)\big)\, dt .
+$$
+
+The brackets in $S[q]$ emphasize that $S$ takes an entire path $q(t)$ on
+$[t_0, t_1]$ as input and returns one number with units of energy times
+time. Unlike energy or momentum, the action evaluates a whole trajectory
+instead of a state at one instant.
+
+Under **Hamilton's principle**, the true conservative motion makes the
+action stationary among paths with fixed endpoints:
+
+(chapter02-eq-hamilton)=
+$$
+\delta S = 0
+\qquad \text{for every variation } \delta q(t)
+\text{ with } \delta q(t_0) = \delta q(t_1) = 0 .
+$$
+
+A **variation** $\delta q(t)$ is a small smooth change of the path that
+vanishes at both ends, and $\delta S$ is the resulting first-order change
+in $S[q]$. Just as a ball rests at a stationary point $\delta V = 0$ of
+potential energy, a conservative system moves along a stationary path
+$\delta S = 0$ of the action. A stationary path is **NOT** necessarily a
+minimum; the traditional phrase "principle of least action" holds only
+for sufficiently short intervals. Discretizing $S$ into a sum $S_d$ and
+enforcing $\delta S_d = 0$ preserves this variational structure in
+discrete time. Below, we first prove that [](#chapter02-eq-hamilton)
+matches d'Alembert's principle and confirm its flatness numerically, then
+discretize [](#chapter02-eq-action) to derive semi-implicit Euler
+directly. Readers who already know why [](#chapter02-eq-hamilton)
+matches d'Alembert's principle can skip to the next subsection on
+building an integrator.
+
+### Equivalence with d'Alembert's principle
+
+To verify that [](#chapter02-eq-hamilton) recovers the conservative
+motion of [Chapter 1](chapter01.md), we express $\delta S$ as the time
+integral of d'Alembert's expression:
+
+(chapter02-eq-delta-s)=
+$$
+\delta S
+ = \int_{t_0}^{t_1} \sum_i \big( m_i \dot{x}_i \cdot \delta \dot{x}_i
+   - \nabla_i V \cdot \delta x_i \big)\, dt
+ = \int_{t_0}^{t_1} \sum_i \big( F_i^{\mathrm{c}} - m_i \ddot{x}_i \big)
+   \cdot \delta x_i\, dt .
+$$
+
+Expanding $S[x + \delta x] = \int_{t_0}^{t_1} \big(\sum_i \tfrac{1}{2} m_i
+\lVert \dot{x}_i + \delta \dot{x}_i \rVert^2 - V(x + \delta x)\big)\, dt$
+to first order in the allowed variation $\delta x_i$ gives the first
+integral. Integrating the kinetic term by parts yields $m_i \dot{x}_i \cdot
+\delta \dot{x}_i = \frac{d}{dt}(m_i \dot{x}_i \cdot \delta x_i) - m_i
+\ddot{x}_i \cdot \delta x_i$. The boundary term $[\sum_i m_i \dot{x}_i
+\cdot \delta x_i]_{t_0}^{t_1}$ vanishes because $\delta x_i(t_0) = \delta
+x_i(t_1) = 0$, and substituting $F_i^{\mathrm{c}} = -\nabla_i V$ gives the
+second integral.
+
+Because the integrand of [](#chapter02-eq-delta-s) is d'Alembert's
+expression, Hamilton's principle matches Newton's law with ideal
+constraints at every instant. If $\sum_i (F_i^{\mathrm{c}} - m_i
+\ddot{x}_i) \cdot \delta x_i = 0$ at every time for every allowed
+$\delta x_i$, then $\delta S = 0$. Conversely, if that sum were nonzero
+for some allowed displacement at some time, concentrating the variation
+around that instant would make $\delta S$ nonzero. Hamilton's principle
+requires only that the projection onto allowed displacements vanish,
+leaving $F_i^{\mathrm{c}} - m_i \ddot{x}_i = -N_i$ free to balance the
+ideal constraint forces.
+
+Computing the action of varied pendulum trajectories confirms this
+first-order flatness directly ([](#fig-stationary-action)). For the
+pendulum released from 1 radian over $[0, 1]$ seconds, adding a bump
+$\varepsilon \sin(\pi t)$ to the true trajectory changes the action from
+9.959 by 0.003 at $\varepsilon = 0.1$ and by 0.00003 at $\varepsilon =
+0.01$. Shrinking $\varepsilon$ by ten shrinks the change in action by a
+hundred, showing that the linear term $\delta S$ vanishes; the companion
+notebook [chapter01_examples.ipynb](chapter01_examples.ipynb) asserts
+these numbers.
+
+:::{figure} figures/StationaryAction.svg
+:label: fig-stationary-action
+:alt: Left: the true motion of a pendulum over one second as a solid curve, with four dashed varied paths that share its two ends. Right: the action of each path plotted against the size of the variation, a curve whose lowest point, at zero, is flat.
+
+Varying the pendulum path between fixed endpoints changes the action only
+at second order, so the curve of $S$ against perturbation size $\varepsilon$
+is flat at the true trajectory.
+:::
+
+### From the action to an integrator
+
+We now derive the semi-implicit Euler update
+[](#chapter01-eq-semi-implicit-euler) directly from
+[](#chapter02-eq-hamilton) without guessing from the ODE. Instead of
+replacing derivatives in Lagrange's equations by finite differences, a
+variational integrator replaces the action integral
+[](#chapter02-eq-action) by a finite sum $S_d$ over discrete
+configurations and sets every interior partial derivative to zero.
+
+Approximating the pendulum's action integral over discrete time steps $h$
+gives the discrete action sum $S_d$:
+
+(chapter02-eq-discrete-action)=
+$$
+S \approx S_d = \sum_{k=0}^{N-1} h \left[ \tfrac{1}{2} m \ell^2
+ \left( \frac{\theta_{k+1} - \theta_k}{h} \right)^2
+ + m g \ell \cos\theta_k \right] .
+$$
+
+A sequence of angles $\theta_0, \dots, \theta_N$ replaces the continuous
+path, and each term evaluates $h L$ with the angle at the start of the step
+and the velocity replaced by $\omega_{k+1} = (\theta_{k+1} - \theta_k) /
+h$.
+
+Making [](#chapter02-eq-discrete-action) stationary with respect to every
+interior angle $\theta_k$ delivers the semi-implicit Euler update:
+
+(chapter02-eq-discrete-stationary)=
+$$
+\frac{\partial S_d}{\partial \theta_k}
+ = m \ell^2 \big( \omega_k - \omega_{k+1} \big) - h\, m g \ell \sin\theta_k
+ = 0, \qquad k = 1, \dots, N - 1 .
+$$
+
+Each interior angle $\theta_k$ appears in two consecutive terms of
+[](#chapter02-eq-discrete-action), while the endpoints $\theta_0$ and
+$\theta_N$ stay fixed. Solving [](#chapter02-eq-discrete-stationary) for
+$\omega_{k+1}$ gives $\omega_{k+1} = \omega_k - h\, (g/\ell) \sin\theta_k$,
+and the definition of $\omega_{k+1}$ gives $\theta_{k+1} = \theta_k + h\,
+\omega_{k+1}$. That pair is precisely the semi-implicit Euler method
+[](#chapter01-eq-semi-implicit-euler). Discretizing the action thus derives
+the stable update order directly instead of guessing it from the ODE. In
+[Chapter 3](chapter03.md), the same construction applies to any Lagrangian
+and proves why the energy error stays bounded, and in
+[Chapter 5](chapter05.md), other quadrature rules yield other classical
+integrators.
+
+Hamilton's principle solves the discretization problem for conservative
+systems, yet leaves out non-conservative forces such as motor torques,
+damping and friction. Because those forces have no potential energy, they
+cannot sit inside $L = T - V$, so Section 2 restores them alongside
+$\delta S$.
+
+## 2. The Lagrange-d'Alembert principle
+
+Section 1 derived an energy-respecting integrator from Hamilton's
+principle, yet left out non-conservative forces such as motor torques and
+damping. Because non-conservative forces have no potential energy $V$,
+they cannot enter the Lagrangian $L = T - V$. A robotics simulator
+therefore needs a variational principle that handles both conservative
+and non-conservative forces in arbitrary coordinates $q$.
+
+We restore non-conservative forces through the **Lagrange-d'Alembert
+principle**, adding the virtual work of generalized forces $f$ to
+$\delta S$:
 
 (chapter02-eq-principle)=
 $$
-\delta \sum_{k=0}^{N-1} L_d(q_k, q_{k+1})
- + \sum_{k=0}^{N-1} \Big( f_d^-(q_k, q_{k+1}) \cdot \delta q_k
- + f_d^+(q_k, q_{k+1}) \cdot \delta q_{k+1} \Big) = 0 .
+\delta S[q] + \int_{t_0}^{t_1} f\big(q(t), \dot{q}(t), t\big)
+ \cdot \delta q(t)\, dt = 0
+\qquad \text{for every variation } \delta q
+\text{ with } \delta q(t_0) = \delta q(t_1) = 0 .
 $$
 
-Here $q_0, \dots, q_N$ are configurations at times $t_k = kh$, $L_d$
-approximates the action over one step, and $f_d^-, f_d^+$ approximate the
-virtual work of applied forces over one step. The equation must hold for
-all variations $\delta q_1, \dots, \delta q_{N-1}$ of the interior
-configurations with fixed endpoints $\delta q_0 = \delta q_N = 0$. Any
-method derived from [](#chapter02-eq-principle) is a **variational
-integrator** [\[1\]](#ch02-marsden2001). Readers who already know how each
-term approximates its continuous counterpart can jump to Section 2.
+Conservative forces enter through $L(q, \dot{q})$ inside $S[q]$, whereas
+non-conservative forces enter through the virtual-work integral
+$f \cdot \delta q$; when $f = 0$, [](#chapter02-eq-principle) reduces to
+Hamilton's principle [](#chapter02-eq-hamilton). Marsden and Ratiu
+[\[3\]](#ch02-marsden1999) state the same principle on general
+configuration manifolds. Below, we deliver three results: we derive
+[](#chapter02-eq-principle) from d'Alembert's principle, vary $S[q]$ in
+coordinates $q$ to obtain both the boundary term for Section 3 and the
+forced Euler-Lagrange equations, and verify that those equations keep
+their form under any coordinate change. Readers who already know how
+[](#chapter02-eq-principle) yields the forced Euler-Lagrange equations
+can skip to Section 3.
 
-A **discrete path** replaces the continuous path of Chapter 1 with a
-finite sequence of configurations $q_0, q_1, \dots, q_N$ in
-$\mathbb{R}^n$. Each entry $q_k$ approximates the configuration at time
-$t_k = kh$ for a fixed time step $h$. A discrete path carries no
-velocities: two consecutive configurations $(q_k, q_{k+1})$ encode the
-same information that a position and a velocity carry in the continuous
-theory.
+Carrying non-conservative forces through the time integral of
+d'Alembert's principle [](#chapter01-eq-dalembert) yields
+[](#chapter02-eq-principle) directly. Splitting the applied force in
+[](#chapter01-eq-dalembert) as $F_i = F_i^{\mathrm{c}} +
+F_i^{\mathrm{nc}}$ turns the conservative and inertial terms into
+$\delta S$ as in [](#chapter02-eq-delta-s), while the non-conservative
+term stays as an integral of virtual work: $\delta S + \int_{t_0}^{t_1}
+\sum_i F_i^{\mathrm{nc}} \cdot \delta x_i\, dt = 0$. Writing
+$\delta x_i = \sum_j \frac{\partial x_i}{\partial q^j}\, \delta q^j$
+converts $\sum_i F_i^{\mathrm{nc}} \cdot \delta x_i$ into $f \cdot \delta
+q$, where $f = (f_1, \dots, f_n)$ is the generalized force vector of
+[](#chapter01-eq-split).
 
-A **discrete Lagrangian** approximates the action integral over a single
-time step:
+To extract equations of motion in coordinates $q$ and expose the endpoint
+term needed in Section 3, we vary $S[q]$ directly:
 
-(chapter02-eq-ld)=
+(chapter02-eq-variation)=
 $$
-L_d(q_k, q_{k+1}) \approx \int_{t_k}^{t_{k+1}} L\big(q(t), \dot{q}(t)\big)\, dt .
-$$
-
-The scalar function $L_d$ takes two consecutive configurations and depends
-implicitly on the time step $h$. Its gradients with respect to the first
-and second arguments are $D_1 L_d$ and $D_2 L_d$. Summing $L_d$ over all
-steps gives the **discrete action** $S_d = \sum_{k=0}^{N-1} L_d(q_k,
-q_{k+1})$. [Chapter 4](chapter04.md) constructs concrete discrete
-Lagrangians from quadrature rules; this chapter requires only that $L_d$
-be smooth.
-
-Two **discrete forces** approximate the virtual work of applied forces
-over one time step:
-
-(chapter02-eq-fd)=
-$$
-f_d^-(q_k, q_{k+1}) \cdot \delta q_k + f_d^+(q_k, q_{k+1}) \cdot \delta q_{k+1}
-\approx \int_{t_k}^{t_{k+1}} f \cdot \delta q\, dt .
+\delta S[q]
+ = \int_{t_0}^{t_1} \left( \frac{\partial L}{\partial q}
+ - \frac{d}{dt} \frac{\partial L}{\partial \dot{q}} \right)
+ \cdot \delta q\, dt
+ + \left[ \frac{\partial L}{\partial \dot{q}} \cdot \delta q \right]_{t_0}^{t_1} .
 $$
 
-The left discrete force $f_d^-$ multiplies the variation at the start of
-the step, and the right discrete force $f_d^+$ multiplies the variation at
-the end. Both carry units of force times time (impulse) and may depend on
-a control input $u_k$ held constant over the step.
+Varying $q(t)$ to $q(t) + \delta q(t)$ shifts the velocity to $\dot{q}(t) +
+\delta \dot{q}(t)$, so the chain rule gives $\delta L = \frac{\partial
+L}{\partial q} \cdot \delta q + \frac{\partial L}{\partial \dot{q}} \cdot
+\delta \dot{q}$. Applying the product rule $\frac{\partial L}{\partial
+\dot{q}} \cdot \delta \dot{q} = \frac{d}{dt}\big(\frac{\partial L}{\partial
+\dot{q}} \cdot \delta q\big) - \frac{d}{dt}\frac{\partial L}{\partial
+\dot{q}} \cdot \delta q$ and integrating from $t_0$ to $t_1$ yields
+[](#chapter02-eq-variation). This identity holds for any smooth variation
+$\delta q(t)$, even when its endpoints move, which is the key to deriving
+momentum and Noether's theorem in Section 3.
 
-## 2. Discrete Euler-Lagrange equations and discrete momentum
+Fixing the endpoints drops the boundary term in
+[](#chapter02-eq-variation) and turns [](#chapter02-eq-principle) into
+the forced **Euler-Lagrange equations**:
 
-The discrete principle [](#chapter02-eq-principle) constrains an entire
-path at once rather than advancing one step at a time. This section
-collects the variation at each interior configuration to derive a two-step
-update, then introduces discrete momentum to rewrite that update as a
-one-step map on states.
-
-Requiring [](#chapter02-eq-principle) to hold for every interior variation
-yields the **forced discrete Euler-Lagrange equations**:
-
-(chapter02-eq-del)=
+(chapter02-eq-el)=
 $$
-D_2 L_d(q_{k-1}, q_k) + D_1 L_d(q_k, q_{k+1})
- + f_d^+(q_{k-1}, q_k) + f_d^-(q_k, q_{k+1}) = 0, \qquad k = 1, \dots, N-1 .
-$$
-
-The sum $f_d^+(q_{k-1}, q_k) + f_d^-(q_k, q_{k+1})$ is the discrete force
-$f_k$ of [](#chapter00-eq-step). Readers who accept this stationarity
-condition and its position-momentum form [](#chapter02-eq-pm) can proceed
-to Section 3.
-
-Rearranging a finite sum replaces the integration by parts of Chapter 1.
-Each interior configuration $q_k$ appears in two terms of the discrete
-action, $L_d(q_{k-1}, q_k)$ and $L_d(q_k, q_{k+1})$, and in the two
-matching virtual-work terms. Expanding the variation in
-[](#chapter02-eq-principle) and grouping all terms that multiply
-$\delta q_k$ produces the left-hand side of [](#chapter02-eq-del). Because
-the interior variations $\delta q_1, \dots, \delta q_{N-1}$ are arbitrary
-and independent, each coefficient must vanish separately.
-
-Equation [](#chapter02-eq-del) defines a two-step update when the discrete
-Lagrangian is regular. Given $q_{k-1}$ and $q_k$, it forms a system of $n$
-nonlinear equations for the $n$ unknowns $q_{k+1}$. By the implicit
-function theorem, a unique local solution exists near $q_k$ whenever the
-mixed second-derivative matrix $D_1 D_2 L_d(q_k, q_{k+1})$ is invertible.
-A discrete Lagrangian with an invertible $D_1 D_2 L_d$ is **regular**; the
-quadrature-based discrete Lagrangians of [Chapter 4](chapter04.md) are
-regular for small $h$ whenever the mass matrix is invertible.
-
-A two-step update cannot start directly from continuous initial
-conditions, because a physical problem specifies $(q_0, \dot{q}_0)$ rather
-than $(q_0, q_1)$. Defining the **discrete momentum** $p_k$ splits
-[](#chapter02-eq-del) into two single-step equations called the
-**position-momentum form**:
-
-(chapter02-eq-pm)=
-$$
-\begin{aligned}
-p_k &= -D_1 L_d(q_k, q_{k+1}) - f_d^-(q_k, q_{k+1}), \\
-p_{k+1} &= D_2 L_d(q_k, q_{k+1}) + f_d^+(q_k, q_{k+1}) .
-\end{aligned}
+\frac{d}{dt} \frac{\partial L}{\partial \dot{q}}
+ - \frac{\partial L}{\partial q} = f .
 $$
 
-The two lines match the momentum arriving at $q_k$ with the momentum
-leaving it. Shifting the second line back by one step defines $p_k$ from
-the step ending at $q_k$, while the first line defines $p_k$ from the step
-starting at $q_k$. Equation [](#chapter02-eq-del) states that those two
-definitions agree. Without forces, [](#chapter02-eq-pm) is the discrete
-counterpart of the endpoint momentum formula [](#chapter01-eq-endpoints).
+With $\delta q(t_0) = \delta q(t_1) = 0$, substituting
+[](#chapter02-eq-variation) into [](#chapter02-eq-principle) leaves
+$\int_{t_0}^{t_1} \big(\frac{\partial L}{\partial q} -
+\frac{d}{dt}\frac{\partial L}{\partial \dot{q}} + f\big) \cdot \delta q\,
+dt = 0$ for every smooth $\delta q$ vanishing at the ends. Because $\delta
+q(t)$ can be chosen arbitrarily at every interior instant, the bracket must
+vanish identically, giving [](#chapter02-eq-el). These are Lagrange's
+equations [](#chapter01-eq-lagrange) in vector notation; the double name
+honors Euler, who derived the same stationarity condition for general
+integrals $\int L\, dt$, and the word forced marks the right-hand side $f$.
 
-The position-momentum form advances a state $(q_k, p_k)$ to
-$(q_{k+1}, p_{k+1})$ in two stages. First, the simulator solves the first
-line of [](#chapter02-eq-pm) for $q_{k+1}$ using Newton's method. Second,
-it evaluates the second line explicitly to obtain $p_{k+1}$. A simulation
-begins from $q_0$ and the initial conjugate momentum $p_0 =
-\frac{\partial L}{\partial \dot{q}}(q_0, \dot{q}_0)$ prescribed by the
-continuous problem.
+Because action and virtual work are coordinate-independent scalars,
+[](#chapter02-eq-el) keeps the same form under any smooth change of
+coordinates. Let $q = \varphi(r)$ be any smooth change of coordinates and
+let $D\varphi(r)$ denote its Jacobian matrix at $r$, so velocities and
+variations transform as $\dot{q} = D\varphi(r)\, \dot{r}$ and $\delta q =
+D\varphi(r)\, \delta r$. Defining the transformed Lagrangian
+$\tilde{L}(r, \dot{r}) = L\big(\varphi(r), D\varphi(r)\, \dot{r}\big)$
+and force $\tilde{f} = D\varphi(r)^\top f$ preserves both the action and
+the virtual work $\tilde{f} \cdot \delta r = f \cdot D\varphi(r)\, \delta
+r = f \cdot \delta q$. Hence [](#chapter02-eq-principle) holds in $r$ if
+and only if it holds in $q$, and $r(t)$ satisfies [](#chapter02-eq-el)
+with $\tilde{L}$ and $\tilde{f}$ [\[4\]](#ch02-goldstein2002). A
+simulator can therefore accept any Lagrangian without knowing what its
+coordinates represent.
 
-## 3. Conservation laws, symplecticity, and accuracy
+Equation [](#chapter02-eq-principle) establishes the forced variational
+principle for Part I, yet we still must derive momentum and energy
+conservation from it. In [Chapter 3](chapter03.md), replacing the action
+integral by a sum and the virtual-work integral by a discrete force
+pairing turns [](#chapter02-eq-principle) into the discrete variational
+principle. First, Section 3 uses the boundary term of
+[](#chapter02-eq-variation) to derive momentum and energy balance by
+steps that the discrete action can repeat.
 
-The position-momentum update [](#chapter02-eq-pm) advances a state, yet we
-must still verify that it prevents momentum and energy drift. The rest of
-this chapter establishes four structural properties of every variational
-integrator: exact discrete momentum conservation under symmetries,
-preservation of the symplectic form, bounded long-time energy error, and
-an accuracy order controlled solely by $L_d$.
+## 3. Conservation of momentum and energy
 
-### 3.1 Discrete Noether's theorem
+Section 2 derived the forced Euler-Lagrange equations by fixing the
+endpoints of [](#chapter02-eq-variation), leaving its boundary term
+unused. Explicit Euler violated energy conservation by injecting energy
+into a free pendulum, and a floating robot that drifts or spins in empty
+space violates momentum conservation. To see how variational integrators
+prevent both errors in arbitrary coordinates, we must derive both
+conservation laws directly from [](#chapter02-eq-variation) and its
+boundary term.
 
-A simulator must preserve the conserved momenta that continuous symmetries
-produce in Chapter 1 without numerical drift. Here we show that any
-symmetry of the discrete Lagrangian controls the change of the
-corresponding discrete momentum over every single time step.
+A physical simulator must respect two conservation laws, both of which
+follow from [](#chapter02-eq-variation) and its boundary term:
 
-A symmetry of $L_d$ yields the **discrete Noether theorem** with forces:
+| Quantity | Changes by | Conserved when |
+|---|---|---|
+| Momentum along a symmetry | work of non-conservative forces along that symmetry | the Lagrangian is invariant and those forces do zero work |
+| Mechanical energy | power of non-conservative forces | the Lagrangian has no explicit time dependence and $f = 0$ |
+
+Below, we deliver these two laws in three steps: we identify conjugate
+momentum as an endpoint derivative of the action, use that boundary term
+to prove Noether's momentum balance for any symmetry of $L$, and derive
+the energy balance for any time-independent Lagrangian. Readers who
+already know conjugate momentum, Noether's theorem and energy balance in
+Lagrangian mechanics can skip to Section 4.
+
+### Conjugate momentum and endpoint derivatives
+
+Allowing endpoints to move turns the boundary term of
+[](#chapter02-eq-variation) into a velocity-free momentum definition that
+[Chapter 3](chapter03.md) reuses. A discrete simulator stores only
+configurations $q_k$ and no continuous velocities $\dot{q}_k$, so it
+cannot evaluate $m\dot{x}$ directly. Next, we identify
+$\frac{\partial L}{\partial \dot{q}}$ as the conjugate momentum $p$ and
+show that it equals the endpoint derivatives $\partial S / \partial q_1$
+and $-\partial S / \partial q_0$ of the action.
+
+Along a conservative solution, the interior integral of
+[](#chapter02-eq-variation) vanishes and leaves only the boundary term:
+
+(chapter02-eq-boundary)=
+$$
+\delta S = \left[ \frac{\partial L}{\partial \dot{q}}
+ \cdot \delta q \right]_{t_0}^{t_1} .
+$$
+
+With $f = 0$, the Euler-Lagrange equations [](#chapter02-eq-el) make the
+integrand of [](#chapter02-eq-variation) identically zero. What remains is
+the boundary pairing of $\frac{\partial L}{\partial \dot{q}}$ with
+$\delta q$ at $t_0$ and $t_1$.
+
+The derivative $\frac{\partial L}{\partial \dot{q}}$ appearing in that
+boundary term defines the **conjugate momentum** $p$:
+
+(chapter02-eq-momentum)=
+$$
+p = \frac{\partial L}{\partial \dot{q}}(q, \dot{q}) .
+$$
+
+In Cartesian coordinates with $L = \tfrac{1}{2} m \lVert \dot{x} \rVert^2 -
+V(x)$, this formula gives the linear momentum $p = m \dot{x}$. For the
+pendulum, $L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$
+gives the angular momentum $p = m \ell^2 \dot{\theta}$ about the pivot. For
+a robot arm with $T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$, it gives
+$p = M(q)\, \dot{q}$.
+
+Viewed as a function of endpoint configurations, the action of a
+conservative solution has partial derivatives equal to the endpoint
+momenta:
+
+(chapter02-eq-endpoints)=
+$$
+\frac{\partial S}{\partial q_1} = p(t_1), \qquad
+\frac{\partial S}{\partial q_0} = -p(t_0) .
+$$
+
+For a sufficiently short time interval $[t_0, t_1]$, a unique conservative
+solution connects $q_0 = q(t_0)$ to $q_1 = q(t_1)$, so evaluating $S[q]$ on
+that solution defines a function $S(q_0, q_1)$. Perturbing the endpoints by
+$\delta q_0$ and $\delta q_1$ shifts the trajectory to a neighbouring
+solution, and [](#chapter02-eq-boundary) becomes $\delta S = p(t_1) \cdot
+\delta q_1 - p(t_0) \cdot \delta q_0$, whose coefficients are
+[](#chapter02-eq-endpoints). For a free particle of mass $m$ moving at
+constant velocity $v = (x_1 - x_0)/(t_1 - t_0)$, the action is $S(x_0, x_1)
+= \tfrac{1}{2} m (x_1 - x_0)^2 / (t_1 - t_0)$, and differentiating gives
+$\partial S/\partial x_1 = m v$ and $\partial S/\partial x_0 = -m v$.
+Because a discrete path stores only configurations $q_k$ and no velocities,
+the discrete theory in [Chapter 3](chapter03.md) defines discrete momentum
+by taking the exact same endpoint derivatives of the discrete Lagrangian
+$L_d(q_k, q_{k+1})$.
+
+Rewriting [](#chapter02-eq-el) in terms of conjugate momentum separates
+physical forces from coordinate curvature:
+
+(chapter02-eq-pdot)=
+$$
+\dot{p} = \frac{\partial L}{\partial q} + f
+ = -\frac{\partial V}{\partial q} + \frac{\partial T}{\partial q} + f .
+$$
+
+In Cartesian coordinates, $T$ depends only on velocity, so $\frac{\partial
+T}{\partial q} = 0$ and [](#chapter02-eq-pdot) reduces to $\dot{p} =
+-\nabla V + f$. In curved coordinates, the coordinate basis vectors turn as
+the body moves, producing the extra term $\frac{\partial T}{\partial q}$;
+in polar coordinates, $T = \tfrac{1}{2} m (\dot{r}^2 + r^2 \dot{\theta}^2)$
+yields the radial centrifugal term $\frac{\partial T}{\partial r} = m r
+\dot{\theta}^2$. Although individual components of $p$ depend on the
+coordinates, the pairing $p \cdot \delta q$ is coordinate-invariant: under
+$q = \varphi(r)$, the chain rule gives $\tilde{p} = \frac{\partial
+\tilde{L}}{\partial \dot{r}} = D\varphi(r)^\top p$, so $\tilde{p} \cdot
+\delta r = p \cdot D\varphi(r)\, \delta r = p \cdot \delta q$.
+
+### Momentum balance and Noether's theorem
+
+The preceding subsection defined conjugate momentum $p$, yet individual
+components $p_j$ are not conserved when forces couple coordinates or
+coordinates curve. To identify which momentum combinations stay conserved
+in arbitrary coordinates—and how non-conservative forces change them—we
+turn to Noether's theorem, which links every continuous symmetry of
+$L$ to a momentum balance through the boundary term of
+[](#chapter02-eq-variation).
+
+A **symmetry** is a smooth family of maps $\Phi_s$ with infinitesimal
+**generator** $\xi(q)$ that leaves the Lagrangian $L$ unchanged:
+
+(chapter02-eq-symmetry)=
+$$
+L\big(\Phi_s(q), D\Phi_s(q)\, \dot{q}\big) = L(q, \dot{q})
+\qquad \text{for all } s \in \mathbb{R} .
+$$
+
+Here $s$ parametrizes the transformation with $\Phi_0(q) = q$,
+$D\Phi_s(q)\, \dot{q}$ is the transformed velocity, and the generator
+$\xi(q) = \left.\frac{d}{ds} \Phi_s(q)\right|_{s=0}$ records the
+infinitesimal displacement of each coordinate per unit of $s$. The
+simplest symmetry is a coordinate $q^j$ absent from $L$
+($\frac{\partial L}{\partial q^j} = 0$), where $\Phi_s$ shifts
+$q^j \mapsto q^j + s$ and $\xi$ is the $j$-th unit vector; for a thrown
+ball with $L = \tfrac{1}{2} m (\dot{x}^2 + \dot{z}^2) - m g z$,
+horizontal translation is a symmetry and vertical translation is not.
+Symmetries can also move several coordinates together. Two bodies on ice
+interacting through a potential $V(x_1 - x_2)$ that depends only on their
+separation have $L = \tfrac{1}{2} m_1 \dot{x}_1^2 + \tfrac{1}{2} m_2
+\dot{x}_2^2 - V(x_1 - x_2)$, which is invariant under the joint shift
+$\Phi_s(x_1, x_2) = (x_1 + s, x_2 + s)$ with generator $\xi = (1, 1)$
+([](#fig-momentum-exchange)). Similarly, a particle in the plane under a
+central potential $V(x^2 + y^2)$ is invariant under rotations about the
+origin, whose generator is $\xi(x, y) = (-y, x)$.
+
+:::{figure} figures/MomentumExchange.svg
+:label: fig-momentum-exchange
+:alt: Three drawings of a body of 60 kilograms and a body of 20 kilograms on ice. Before, both are at rest. During the push, equal and opposite forces act on them. After, the heavy body moves left at 1 metre per second and the light body moves right at 3 metres per second, so their momenta are equal and opposite.
+
+When two isolated bodies interact through a potential depending only on
+their relative position, translation symmetry keeps their total momentum
+$p_1 + p_2$ constant.
+:::
+
+Varying a solution along the symmetry generator $\xi(q)$ delivers the
+integral form of **Noether's theorem** from the boundary term of
+[](#chapter02-eq-variation):
+
+(chapter02-eq-noether-int)=
+$$
+p(t_1) \cdot \xi\big(q(t_1)\big) - p(t_0) \cdot \xi\big(q(t_0)\big)
+ = \int_{t_0}^{t_1} f \cdot \xi(q)\, dt .
+$$
+
+Because [](#chapter02-eq-symmetry) keeps $L$ constant along the family of
+paths $\Phi_s(q(t))$, the action $S[\Phi_s(q)]$ does not depend on $s$, so
+its first-order change $\delta S$ is zero for $\delta q(t) = \xi(q(t))$.
+Substituting $\frac{\partial L}{\partial q} - \dot{p} = -f$ from
+[](#chapter02-eq-el) into [](#chapter02-eq-variation) therefore gives $0 =
+-\int_{t_0}^{t_1} f \cdot \xi(q)\, dt + [p \cdot \xi(q)]_{t_0}^{t_1}$,
+which rearranges immediately into [](#chapter02-eq-noether-int). The
+endpoints of $\delta q = \xi(q)$ do **NOT** vanish; that nonzero boundary
+term is what produces the momentum balance.
+
+Differentiating [](#chapter02-eq-noether-int) with respect to the end
+time $t_1$ yields the instantaneous momentum balance:
 
 (chapter02-eq-noether)=
 $$
-p_{k+1} \cdot \xi(q_{k+1}) - p_k \cdot \xi(q_k)
- = f_d^-(q_k, q_{k+1}) \cdot \xi(q_k) + f_d^+(q_k, q_{k+1}) \cdot \xi(q_{k+1}) .
+\frac{d}{dt} \big( p \cdot \xi(q) \big) = f \cdot \xi(q) .
 $$
 
-Here $\Phi_s$ is a smooth family of maps satisfying
-$L_d\big(\Phi_s(q_k), \Phi_s(q_{k+1})\big) = L_d(q_k, q_{k+1})$, and
-$\xi(q) = \left.\frac{d}{ds}\right|_{s=0} \Phi_s(q)$ is its generator, as
-in [](#chapter01-eq-noether). Without forces, $p_k \cdot \xi(q_k)$ stays
-constant at every step to the accuracy of the nonlinear solve. The
-conservation is exact for every time step $h$; it is **NOT** an
-approximation of order $h$. A discrete Lagrangian inherits a symmetry of
-$L$ whenever its quadrature rule commutes with $\Phi_s$, which holds for
-all affine symmetries under the rules of [Chapter 4](chapter04.md).
+The scalar $p \cdot \xi(q)$ is the momentum along the symmetry: $p_1 + p_2$
+for the two bodies on ice, $m (x \dot{y} - y \dot{x})$ for planar
+rotations, and $p_j$ when $\partial L/\partial q^j = 0$. Whenever no
+non-conservative force does work along the symmetry ($f \cdot \xi = 0$),
+that momentum is conserved. A robot floating in space has a Lagrangian
+invariant under all rigid translations and rotations, and its internal
+joint motors do zero work on rigid motions of the whole robot, so both
+linear and angular momentum stay constant. By contrast, a pendulum's
+Lagrangian depends on $\theta$ through $\cos\theta$, so it has no
+rotational symmetry and does not conserve angular momentum. In
+[Chapter 3](chapter03.md), repeating this boundary-term derivation on a
+discrete action proves the exact discrete counterpart of
+[](#chapter02-eq-noether-int) at any time step $h$.
 
-:::{dropdown} Proof of the discrete Noether theorem with forces
-Differentiate the symmetry condition with respect to $s$ at $s = 0$:
+### Energy balance
+
+Noether's theorem derived momentum balance from spatial symmetries, yet a
+simulator also needs an energy balance valid for any time-independent
+Lagrangian $L(q, \dot{q})$. For a natural system $L = T - V$ whose
+kinetic energy $T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$ is
+quadratic in $\dot{q}$, the conjugate momentum is $p = M(q)\, \dot{q}$, so
+$p \cdot \dot{q} - L = 2T - (T - V) = T + V$. Using
+$E = p \cdot \dot{q} - L$, we extend energy balance to any
+time-independent Lagrangian in arbitrary coordinates and show that $E$
+changes only by the power of non-conservative forces.
+
+Along any solution of [](#chapter02-eq-el), the mechanical energy $E$
+changes solely by the power of non-conservative forces:
+
+(chapter02-eq-energy)=
+$$
+E = p \cdot \dot{q} - L, \qquad \frac{dE}{dt} = f \cdot \dot{q} .
+$$
+
+Differentiating $E$ in time gives $\frac{dE}{dt} = \dot{p} \cdot \dot{q} +
+p \cdot \ddot{q} - \frac{\partial L}{\partial q} \cdot \dot{q} -
+\frac{\partial L}{\partial \dot{q}} \cdot \ddot{q}$. The second and fourth
+terms cancel by [](#chapter02-eq-momentum), and substituting $\dot{p} -
+\frac{\partial L}{\partial q} = f$ from [](#chapter02-eq-el) leaves
+$f \cdot \dot{q}$. When $f = 0$, conservative forces only transfer energy
+between $T$ and $V$ and total energy stays constant; motors add energy when
+$f \cdot \dot{q} > 0$, while friction and damping remove it when $f \cdot
+\dot{q} < 0$. A proof in the dropdown derives [](#chapter02-eq-energy)
+directly from time-shift symmetry of the action.
+
+:::{dropdown} Energy balance from time-shift symmetry of the action
+When $L(q, \dot{q})$ does not depend explicitly on $t$, shifting a
+trajectory $q(t)$ forward in time by a small constant $\varepsilon$ shifts
+both the path and the integration interval:
 
 $$
-D_1 L_d(q_k, q_{k+1}) \cdot \xi(q_k)
- + D_2 L_d(q_k, q_{k+1}) \cdot \xi(q_{k+1}) = 0 .
+\int_{t_0}^{t_1} L\big(q(t + \varepsilon), \dot{q}(t + \varepsilon)\big)\, dt
+ = \int_{t_0 + \varepsilon}^{t_1 + \varepsilon}
+   L\big(q(u), \dot{q}(u)\big)\, du .
 $$
 
-Substitute $D_1 L_d = -p_k - f_d^-$ and $D_2 L_d = p_{k+1} - f_d^+$ from
-[](#chapter02-eq-pm) and rearrange to obtain [](#chapter02-eq-noether).
+Differentiating the right-hand side at $\varepsilon = 0$ gives
+$[L]_{t_0}^{t_1}$. Differentiating the left-hand side uses the variation
+$\delta q = \dot{q}$ in [](#chapter02-eq-variation), which along a solution
+of [](#chapter02-eq-el) equals $-\int_{t_0}^{t_1} f \cdot \dot{q}\, dt +
+[p \cdot \dot{q}]_{t_0}^{t_1}$. Equating the two derivatives yields
+
+$$
+\big[ p \cdot \dot{q} - L \big]_{t_0}^{t_1}
+ = \int_{t_0}^{t_1} f \cdot \dot{q}\, dt ,
+$$
+
+and differentiating with respect to $t_1$ recovers
+[](#chapter02-eq-energy).
 :::
-
-### 3.2 Symplecticity and bounded energy
-
-Discrete Noether's theorem does not conserve energy directly because a
-fixed time step breaks continuous time-translation symmetry. To explain
-why variational integrators still avoid secular energy drift, this
-subsection shows that every unforced variational step preserves the
-symplectic form in phase space.
-
-Without forces, the step [](#chapter02-eq-pm) preserves the **symplectic
-form**:
-
-(chapter02-eq-symplectic)=
-$$
-A^\top \Omega A = \Omega, \qquad
-\Omega = \begin{pmatrix} 0 & I \\ -I & 0 \end{pmatrix} .
-$$
-
-Here $A$ is the $2n \times 2n$ Jacobian of the step map $(q_k, p_k)
-\mapsto (q_{k+1}, p_{k+1})$, and $I$ is the $n \times n$ identity matrix.
-A map satisfying [](#chapter02-eq-symplectic) is **symplectic**. The
-matrix $\Omega$ defines the bilinear pairing $\omega(a, b) = a^\top
-\Omega\, b$ of two state perturbations $a$ and $b$. For $n = 1$,
-$\omega(a, b)$ is the oriented area of the parallelogram spanned by $a$
-and $b$, so [](#chapter02-eq-symplectic) reduces to $\det A = 1$: the step
-preserves area in the $(q, p)$ plane. For any $n$, $\det A = 1$, so the
-step preserves phase-space volume. Both the exact flow of the unforced
-Euler-Lagrange equations and the discrete step are symplectic because each
-is generated by a scalar function: the action for the continuous flow, and
-$L_d$ for the discrete step.
-
-:::{dropdown} Proof that the step is symplectic
-Let $a = D_1 D_1 L_d$, $b = D_1 D_2 L_d$ and $c = D_2 D_2 L_d$ denote the
-blocks of second derivatives of $L_d(q_k, q_{k+1})$. The blocks $a$ and $c$
-are symmetric. Perturb the step by $(\delta q_k, \delta q_{k+1})$. Equations
-[](#chapter02-eq-pm) without forces give the perturbations of the momenta:
-
-$$
-\delta p_k = -a\, \delta q_k - b\, \delta q_{k+1}, \qquad
-\delta p_{k+1} = b^\top \delta q_k + c\, \delta q_{k+1} .
-$$
-
-Take a second perturbation, marked by a prime. The symplectic form of the
-two perturbations at the end of the step is
-
-$$
-\delta q_{k+1} \cdot \delta p_{k+1}' - \delta p_{k+1} \cdot \delta q_{k+1}'
- = \delta q_{k+1}^\top b^\top \delta q_k' - \delta q_k^\top b\, \delta q_{k+1}' ,
-$$
-
-because the terms with $c$ cancel by symmetry. At the start of the step,
-
-$$
-\delta q_k \cdot \delta p_k' - \delta p_k \cdot \delta q_k'
- = -\delta q_k^\top b\, \delta q_{k+1}' + \delta q_{k+1}^\top b^\top \delta q_k' ,
-$$
-
-because the terms with $a$ cancel. The two values are equal, which is
-[](#chapter02-eq-symplectic).
-:::
-
-A symplectic step keeps the energy error bounded over exponentially long
-simulations. The step does **NOT** conserve the continuous energy
-[](#chapter01-eq-energy) exactly. Backward error analysis shows that a
-symplectic integrator of order $r$ follows, up to exponentially small
-terms, the exact flow of a modified Hamiltonian system whose energy
-differs from $E$ by $O(h^r)$ [\[2\]](#ch02-hairer2006). For an analytic
-Lagrangian and a fixed step $h$, the energy error of a bounded trajectory
-oscillates with amplitude $O(h^r)$ and exhibits no drift over times that
-grow exponentially as $h$ decreases. A non-symplectic method, such as
-fourth-order Runge-Kutta, lacks a modified energy and drifts linearly with
-the number of steps; [Chapter 6](chapter06.md) measures both behaviours.
-
-### 3.3 Order of accuracy and forced steps
-
-Beyond bounded energy, a simulator needs to know its convergence rate and
-how external forces affect conservation. This subsection links the order
-of accuracy directly to the accuracy of $L_d$ and states the energy
-behaviour of forced steps.
-
-The order of accuracy of a variational integrator equals the order to
-which $L_d$ approximates the **exact discrete Lagrangian**. The exact
-discrete Lagrangian $L_d^E(q_k, q_{k+1})$ is the continuous action
-[](#chapter01-eq-action) evaluated along the true solution of the
-Euler-Lagrange equations connecting $q_k$ to $q_{k+1}$ in time $h$. By
-[](#chapter01-eq-endpoints), the position-momentum form
-[](#chapter02-eq-pm) of $L_d^E$ returns the exact momenta, so its discrete
-path samples the exact trajectory. If $L_d = L_d^E + O(h^{r+1})$, the step
-has order $r$: the state error $(q_k, p_k)$ at a fixed time is $O(h^r)$
-[\[1\]](#ch02-marsden2001). [Chapter 26](chapter26.md) gives a proof. One
-scalar function therefore determines the accuracy of the entire integrator.
-
-With external forces, the step is no longer symplectic and the energy
-tracks the work of the discrete forces. Because the forces enter through
-the variational principle [](#chapter02-eq-principle), the discrete
-Noether theorem [](#chapter02-eq-noether) still holds exactly. The
-continuous energy balance [](#chapter01-eq-energy) holds to the order of
-the method, as [Chapter 6](chapter06.md) verifies on a damped pendulum.
 
 ## 4. Summary
 
 Three things carry forward from this chapter.
 
-- The discrete Lagrange-d'Alembert principle [](#chapter02-eq-principle)
-  defines a simulator from a discrete Lagrangian $L_d(q_k, q_{k+1})$ and two
-  discrete forces. It is equivalent to the forced discrete Euler-Lagrange
-  equations [](#chapter02-eq-del).
-- The position-momentum form [](#chapter02-eq-pm) advances $(q_k, p_k)$ by
-  solving $n$ equations for $q_{k+1}$.
-- Without forces, the step conserves the momentum of every symmetry of
-  $L_d$ exactly, is symplectic, and has the order to which $L_d$
-  approximates the exact discrete Lagrangian.
+- The Lagrange-d'Alembert principle [](#chapter02-eq-principle) defines the
+  motion from a Lagrangian $L = T - V$ and a non-conservative generalized
+  force $f$ in any coordinates, and is equivalent to the forced
+  Euler-Lagrange equations [](#chapter02-eq-el).
+- Along a conservative solution, the conjugate momentum $p =
+  \frac{\partial L}{\partial \dot{q}}$ ([](#chapter02-eq-momentum)) equals
+  the derivative of the action with respect to its endpoints
+  ([](#chapter02-eq-endpoints)).
+- A symmetry of $L$ with generator $\xi$ yields Noether's momentum balance
+  $\frac{d}{dt}(p \cdot \xi) = f \cdot \xi$ ([](#chapter02-eq-noether)),
+  and time-independence yields the energy balance $\frac{dE}{dt} = f \cdot
+  \dot{q}$ ([](#chapter02-eq-energy)).
 
-**Where this leads.** [Chapter 3](chapter03.md) recovers the continuous
-equations of motion from [](#chapter02-eq-del) in the limit $h \to 0$.
-[Chapter 4](chapter04.md) chooses $L_d$ by quadrature and recovers the
-symplectic Euler, Störmer-Verlet and implicit midpoint methods.
-[Chapter 5](chapter05.md) implements the step.
+**Where this leads.** In [Chapter 3](chapter03.md), replacing the action
+integral by a sum produces the discrete counterpart of every result in this
+chapter. In [Chapter 4](chapter04.md), taking the small-step limit $h \to
+0$ recovers Newton's second law, the manipulator equation and the
+elimination of ideal constraint forces from the discrete equations, and in
+[Chapter 5](chapter05.md), quadrature rules for $L_d$ produce classical
+symplectic integrators.
 
 (chapter02-references)=
 ## 5. References
 
 (ch02-marsden2001)=
 \[1\] J. E. Marsden and M. West,
-[Discrete mechanics and variational integrators](https://doi.org/10.1017/S096249290100006X),
-*Acta Numerica*, 10:357-514, 2001. The discrete variational principle,
-discrete forces, the discrete Noether theorem and the order of variational
-integrators.
+["Discrete mechanics and variational
+integrators"](https://doi.org/10.1017/S096249290100006X), *Acta Numerica*,
+10:357–514, 2001. Derives variational integrators and discrete conservation
+laws by discretizing Hamilton's principle directly.
 
-(ch02-hairer2006)=
-\[2\] E. Hairer, C. Lubich, and G. Wanner,
-[*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8),
-2nd ed., Springer, 2006. Symplectic integrators and backward error
-analysis.
+(ch02-lanczos1970)=
+\[2\] C. Lanczos, *The Variational Principles of Mechanics*, 4th ed.,
+University of Toronto Press, 1970. The principles of virtual work,
+d'Alembert, Lagrange and Hamilton, with their history.
+
+(ch02-marsden1999)=
+\[3\] J. E. Marsden and T. S. Ratiu,
+[*Introduction to Mechanics and Symmetry*](https://doi.org/10.1007/978-0-387-21792-5),
+2nd ed., Springer, 1999. Variational principles, momentum and symmetry on
+configuration manifolds.
+
+(ch02-goldstein2002)=
+\[4\] H. Goldstein, C. Poole, and J. Safko, *Classical Mechanics*, 3rd ed.,
+Addison-Wesley, 2002. Derivation of the Euler-Lagrange equations and their
+invariance under changes of coordinates.
 
 ---
 
-Previous: [Chapter 1: Hamilton's principle and the Lagrange-d'Alembert principle](chapter01.md).
-Next: [Chapter 3: Newton's law and the Euler-Lagrange equations](chapter03.md).
+Previous: [Chapter 1: Newton's second law and Lagrange's equations](chapter01.md).
+Next: [Chapter 3: The discrete variational principle](chapter03.md).

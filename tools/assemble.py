@@ -36,24 +36,24 @@ GITHUB = f"https://github.com/{REPO}"
 SITE = "https://thduynguyen.github.io/discrete-mechanics-book/"
 
 PARTS = [
-    ("Part I: The variational principle in flat coordinates", range(1, 7),
-     "Hamilton's principle and the Lagrange-d'Alembert principle, their "
-     "discrete counterparts, and the classical symplectic integrators as "
-     "special cases."),
-    ("Part II: Symmetry and Lie groups", range(7, 13),
+    ("Part I: The variational principle in flat coordinates", range(1, 8),
+     "Lagrange's equations, Hamilton's principle and the Lagrange-d'Alembert "
+     "principle, their discrete counterparts, and the classical symplectic "
+     "integrators as special cases."),
+    ("Part II: Symmetry and Lie groups", range(8, 14),
      "The principle on a Lie group, adjoint and coadjoint actions, "
      "Euler-Poincaré reduction, and Lie group variational integrators, with "
      "the rigid body as a special case."),
-    ("Part III: Constraints", range(13, 18),
+    ("Part III: Constraints", range(14, 19),
      "Holonomic constraints through Lagrange multipliers, with SHAKE, "
      "RATTLE, joints and minimal coordinates as special cases."),
-    ("Part IV: Contact", range(18, 24),
+    ("Part IV: Contact", range(19, 25),
      "The one-step contact law of nonsmooth mechanics, with exact Coulomb "
      "friction, convex relaxations and compliant contact as special cases."),
-    ("Part V: Batched simulation", range(24, 26),
+    ("Part V: Batched simulation", range(25, 27),
      "The simulator restructured for parallel rollouts, and its step as the "
      "dynamics model of sampling-based control and reinforcement learning."),
-    ("Part VI: Extensions", range(26, 29),
+    ("Part VI: Extensions", range(27, 30),
      "Higher-order discrete Lagrangians, nonholonomic constraints and "
      "variational collision integrators."),
 ]
@@ -78,62 +78,64 @@ SUMMARY = {
     0: "The discrete variational principle, the methods it contains as "
        "special cases, the parts of the book, and the mapping from "
        "mathematics to code.",
-    1: "The action, its variation, forces, and Noether's theorem from the "
-       "boundary term.",
-    2: "The discrete action, the forced discrete Euler-Lagrange equations, "
+    1: "Newton's second law, virtual work, Lagrange's equations, and the "
+       "conservation problem of direct ODE discretization.",
+    2: "Hamilton's principle, the Lagrange-d'Alembert principle, conjugate "
+       "momentum, Noether's theorem and energy balance.",
+    3: "The discrete action, the forced discrete Euler-Lagrange equations, "
        "discrete momentum, discrete Noether's theorem and symplecticity.",
-    3: "The continuous limit of the discrete principle, and why constraint "
+    4: "The continuous limit of the discrete principle, and why constraint "
        "forces drop out of the Euler-Lagrange equations.",
-    4: "Symplectic Euler, Störmer-Verlet, implicit midpoint and Newmark "
+    5: "Symplectic Euler, Störmer-Verlet, implicit midpoint and Newmark "
        "methods, each from one choice of discrete Lagrangian.",
-    5: "The protocols Lagrangian, Quadrature, DiscreteLagrangian and "
+    6: "The protocols Lagrangian, Quadrature, DiscreteLagrangian and "
        "DiscreteForce, and a time step solved by Newton's method.",
-    6: "Energy and momentum of the simple and double pendulum, compared "
+    7: "Energy and momentum of the simple and double pendulum, compared "
        "with the Euler and Runge-Kutta methods.",
-    7: "The body velocity and its momentum, and the adjoint and coadjoint "
+    8: "The body velocity and its momentum, and the adjoint and coadjoint "
        "actions that move them between frames.",
-    8: "The principle on a Lie group, the equations of motion that follow "
+    9: "The principle on a Lie group, the equations of motion that follow "
        "from it, and the conservation laws of a rotating body.",
-    9: "One time step for every Lie group and every map from its Lie algebra, "
-       "with its conservation laws and its accuracy.",
-    10: "Euler's equations, the Newton-Euler equations, the heavy top, the "
+    10: "One time step for every Lie group and every map from its Lie algebra, "
+        "with its conservation laws and its accuracy.",
+    11: "Euler's equations, the Newton-Euler equations, the heavy top, the "
         "Cayley map and the Moser-Veselov integrator.",
-    11: "The protocols LieGroup and Retraction, and one step function for "
+    12: "The protocols LieGroup and Retraction, and one step function for "
         "every group.",
-    12: "Energy and momentum of a tumbling block over 100,000 steps, and a "
+    13: "Energy and momentum of a tumbling block over 100,000 steps, and a "
         "body with gravity and thrust.",
-    13: "Lagrange multipliers in the discrete principle, the constrained time "
+    14: "Lagrange multipliers in the discrete principle, the constrained time "
         "step, and the linear system of the impulses.",
-    14: "SHAKE, RATTLE and position-based dynamics, joints between bodies, "
+    15: "SHAKE, RATTLE and position-based dynamics, joints between bodies, "
         "motors and soft constraints.",
-    15: "Joint angles as coordinates of the constraint set, and a step "
+    16: "Joint angles as coordinates of the constraint set, and a step "
         "without multipliers.",
-    16: "The protocols Constraint and Joint, and elimination along the tree "
+    17: "The protocols Constraint and Joint, and elimination along the tree "
         "of a mechanism.",
-    17: "A double pendulum as two hinged bodies, a robot arm with motors, and "
+    18: "A double pendulum as two hinged bodies, a robot arm with motors, and "
         "a linkage with redundant hinges.",
-    18: "Impulses, the gap, Coulomb's law of friction, and contact as a cone "
+    19: "Impulses, the gap, Coulomb's law of friction, and contact as a cone "
         "problem.",
-    19: "The contact problem of one time step with its compliance and its "
+    20: "The contact problem of one time step with its compliance and its "
         "friction correction.",
-    20: "Exact Coulomb friction, friction pyramids, convex contact, springs "
+    21: "Exact Coulomb friction, friction pyramids, convex contact, springs "
         "and dampers, restitution and barriers.",
-    21: "Projected Gauss-Seidel, Newton's method, operator splitting and an "
+    22: "Projected Gauss-Seidel, Newton's method, operator splitting and an "
         "interior-point method on the same contact problems.",
-    22: "The protocols ContactGeometry, Cone, ContactLaw and ContactSolver, "
+    23: "The protocols ContactGeometry, Cone, ContactLaw and ContactSolver, "
         "and a time step with joints and contacts.",
-    23: "A block that falls, slides and rocks on a floor, and a cube held "
+    24: "A block that falls, slides and rocks on a floor, and a cube held "
         "between two fingers.",
-    24: "Unit quaternions, a step in closed form, and fixed numbers of "
+    25: "Unit quaternions, a step in closed form, and fixed numbers of "
         "contacts and iterations for hundreds of thousands of steps per "
         "second.",
-    25: "A controller that plans by simulation turns a cube with four "
+    26: "A controller that plans by simulation turns a cube with four "
         "fingertips, and a study of the model that it needs.",
-    26: "Discrete Lagrangians of higher order from polynomial paths and "
+    27: "Discrete Lagrangians of higher order from polynomial paths and "
         "quadrature rules, and from compositions of steps.",
-    27: "Constraints on velocities: a skate, a rolling ball, and sticking "
+    28: "Constraints on velocities: a skate, a rolling ball, and sticking "
         "contact as a special case.",
-    28: "Impact times as variables of the discrete action, and steps that "
+    29: "Impact times as variables of the discrete action, and steps that "
         "adapt their length.",
 }
 APPENDIX_SUMMARY = {

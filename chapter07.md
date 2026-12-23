@@ -2,478 +2,258 @@
 numbering:
   enumerator: 7.%s
 ---
-# Chapter 7: Velocity and momentum on a Lie group
+# Chapter 7: Pendulum and double pendulum
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A simulator of a thrown block, a drone or a walking robot must track
-orientation, which has no coordinates that work everywhere. The
-integrator of Part I stores a configuration as a vector in $\mathbb{R}^n$.
-When we give it a block described by yaw, pitch and roll, its energy error
-grows to 13% as the pitch passes 90°, and a slightly different start makes
-the simulation fail outright. The block itself passes through that
-orientation without any event.
+The conservation theorems of [Chapter 3](chapter03.md) and quadrature
+rules of [Chapter 5](chapter05.md) must appear in the simulator output of
+[Chapter 6](chapter06.md). Without quantitative tests against standard
+ODE solvers, those theoretical guarantees remain unchecked.
 
-In this chapter, we replace the coordinate vector by an element of a Lie group
-and measure velocity and momentum in body axes. The change raises two
-questions. How does a velocity measured on the body relate to the same
-velocity measured in the world? How does a momentum that is constant in the
-world look from the body? The adjoint and the coadjoint action answer them,
-and both return in every later chapter. We assume Part I and Lie groups as a
-factor graph library uses them: $\mathrm{SO}(3)$, $\mathrm{SE}(3)$, tangent
-spaces and the exponential map. Readers who know body velocities, adjoint and
-coadjoint actions can proceed to [Chapter 8](chapter08.md).
+This chapter runs the `dmech` simulator on the simple pendulum and the
+planar double pendulum. It compares the variational integrators of Chapter
+4 against explicit Euler and fourth-order Runge-Kutta on energy stability,
+phase-space area, and symmetry momentum, then tests joint damping, motor
+torque, and practical failure modes. The chapter assumes Chapters 2, 4 and
+5, and the companion notebook
+[chapter07_examples.ipynb](chapter07_examples.ipynb) asserts every number
+quoted here.
 
-## 1. Rotations in flat coordinates
+## 1. Systems and parameters
 
-Part I advances every configuration by adding a vector to it, an operation
-that rotations do not have. Two workarounds are common. The first
-describes a rotation by three angles, so that addition is allowed. The
-second stores the rotation matrix and adds a velocity to its entries. Below,
-we measure how each one fails on a block of 1.2 kg with sides 0.3, 0.2 and
-0.1 m, then name the operation that both should have used. Readers who have
-met gimbal lock can skip to [](#chapter07-eq-additive).
+A fair comparison requires identical physical models, initial states and
+diagnostics across every integrator. This section fixes the parameters of
+both benchmark systems, defines the two non-symplectic ODE baselines, and
+states how continuous energy is evaluated from discrete states.
 
-Three angles make the mass matrix singular at a pitch of ±90°, which stops
-the integrator of Part I:
+Both systems use the `dmech` classes of Chapter 6 with their default SI
+parameters:
 
-| Initial roll | Largest relative energy error over 2 s |
+| System | Class | Coordinates | Parameters |
+|---|---|---|---|
+| Pendulum | `Pendulum` | Angle $\theta$ from the downward vertical | $m = 1$, $\ell = 1$, $g = 9.81$ |
+| Double pendulum | `DoublePendulum` | Joint angles $q = (q^1, q^2)$ | $m_1 = m_2 = 1$, $\ell_1 = \ell_2 = 1$, $g = 9.81$ |
+
+The second joint angle $q^2$ is measured relative to the first rod.
+
+Two non-symplectic integrators that discretize the Euler-Lagrange
+equations directly serve as baselines. Both advance configuration and
+velocity using the acceleration defined by [](#chapter02-eq-el), obtained
+from the Lagrangian by automatic differentiation. Explicit Euler has order
+one, whereas classical Runge-Kutta has order four and evaluates the
+acceleration four times per step. Neither method is symplectic.
+
+Every experiment measures energy with the continuous formula
+[](#chapter02-eq-energy). For a variational integrator, the simulator
+recovers the velocity at step $k$ from the discrete momentum via
+$\dot{q}_k = M(q_k)^{-1} p_k$.
+
+## 2. Energy of the pendulum
+
+Backward error analysis in Chapter 3 predicts that a symplectic step keeps
+energy error bounded over long runs while non-symplectic methods drift.
+Here we test that prediction on 20,000 steps of the simple pendulum and
+compare the first half of the run against the second.
+
+All three variational integrators maintain the exact same energy error
+bound across both halves of a 375-period run, whereas fourth-order
+Runge-Kutta drifts linearly. The pendulum starts from rest at
+$\theta_0 = 2$ with energy $E_0 = 4.0824$ and advances for 20,000 steps of
+$h = 0.05$:
+
+| Integrator | Order | First half | Second half |
+|---|---|---|---|
+| `Midpoint` | 2 | 0.0201 | 0.0201 |
+| `Trapezoid` (Störmer-Verlet) | 2 | 0.0651 | 0.0651 |
+| `LeftRectangle` (symplectic Euler) | 1 | 0.938 | 0.938 |
+| Runge-Kutta, order 4 | 4 | 0.0147 | 0.0295 |
+
+Under `Midpoint`, `Trapezoid` and `LeftRectangle`, the energy oscillates
+within each swing and returns without accumulating error, matching
+backward error analysis [\[1\]](#ch07-hairer2006).
+
+By contrast, the non-symplectic baselines accumulate energy error from the
+very first step. Runge-Kutta loses energy at a steady rate: its error
+doubles from $-0.0147$ after 10,000 steps to $-0.0295$ after 20,000 steps,
+surrendering its short-term accuracy advantage to the second-order
+midpoint rule after about 14,000 steps. Explicit Euler diverges far
+faster: after just 200 steps, its energy reaches 26.87, or 6.58 times the
+initial energy.
+
+## 3. Phase-space area
+
+Section 2 observed bounded energy under variational steps and steady
+energy loss under Runge-Kutta, which Chapter 3 attributed to whether the
+step preserves phase-space area. To verify that geometric mechanism
+directly, we differentiate a single pendulum step with `jax.jacfwd` and
+inspect its Jacobian determinant.
+
+Every variational integrator preserves phase-space area to machine
+precision, whereas both baselines shrink it on every step. Evaluating the
+Jacobian of one step at $(\theta, p) = (2, 0.3)$ yields a determinant
+within $10^{-13}$ of 1 for `LeftRectangle`, `Midpoint` and `Trapezoid`, as
+[](#chapter04-eq-symplectic) guarantees for $n = 1$.
+
+Both non-symplectic baselines contract phase-space area systematically.
+The Jacobian determinant of one explicit Euler step is $1 - 0.0102$, and
+the determinant of one Runge-Kutta step is $1 - 2.76 \times 10^{-9}$.
+Repeatedly shrinking every set of initial states in phase space is the
+geometric signature of the energy drift measured in Section 2.
+
+## 4. Momentum of the double pendulum without gravity
+
+Chapter 3 proved that a variational integrator conserves the momentum of
+any symmetry of $L_d$ exactly, independent of the time step $h$. This
+section removes gravity from the double pendulum to create a rotational
+symmetry and tests whether `Midpoint` conserves the resulting angular
+momentum better than fourth-order Runge-Kutta.
+
+With gravity turned off, shifting the first joint angle $q^1$ rotates the
+entire mechanism about the pivot without changing the Lagrangian. The
+symmetry generator is $\xi = (1, 0)$, so [](#chapter02-eq-noether)
+identifies the conserved quantity as the pivot angular momentum $p \cdot
+\xi = p_1$. Because `Midpoint` inherits this affine symmetry, the discrete
+Noether theorem [](#chapter04-eq-noether) predicts exact conservation of
+$p_1$ at every step.
+
+Over 4,000 steps of $h = 0.05$, `Midpoint` conserves $p_1$ to solver
+precision while both baselines drift. The system starts at $q_0 = (0.5,
+1)$ with $p_0 = (4, 2)$:
+
+| Integrator | Largest deviation of $p_1$ |
 |---|---|
-| 0.30 rad | 0.2% |
-| 0.10 rad | 3.3% |
-| 0.03 rad | 13% |
-| 0.01 rad | Newton's method diverges within the first second |
+| `Midpoint` | $2.2 \times 10^{-11}$ |
+| Runge-Kutta, order 4 | $1.6 \times 10^{-5}$ |
+| Explicit Euler | $4.8$ |
 
-The block turns at 5 rad/s about its body $y$ axis with no torque, so the
-exact motion is a steady rotation with constant energy. The Lagrangian in
-yaw, pitch and roll satisfies the protocol of [Chapter 5](chapter05.md),
-and the implicit midpoint step of Part I runs on it unchanged with
-$h = 0.01$ s. A smaller initial roll lets the pitch pass closer to
-$\pi/2$, where yaw and roll turn the block about the same axis. There, one
-combination of angular rates produces no motion, so the mass matrix $M(q)$
-loses rank: its condition number is 2.6 at zero pitch, 315 at a pitch of
-1.5 rad and 2.5 million at 1.57 rad. Choosing other angles moves the
-singular orientations and does not remove them, because every set of three
-coordinates for rotations fails somewhere [\[1\]](#ch07-stuelpnagel1964).
-The companion notebook [chapter07_examples.ipynb](chapter07_examples.ipynb)
-asserts these numbers.
+The tiny deviation of `Midpoint` comes solely from accumulated round-off
+across 4,000 Newton solves. Meanwhile, the second momentum $p_2$ has no
+associated symmetry and varies freely over $[1.00, 2.12]$ during the same
+run.
 
-Adding a velocity to the entries of a rotation matrix stretches the body:
+## 5. Energy of the double pendulum
 
-(chapter07-eq-additive)=
-$$
-R_{k+1} = R_k + h\, \dot{R}_k
-\quad \Longrightarrow \quad
-R_{k+1}^\top R_{k+1} \ne I .
-$$
+Because the simple pendulum is periodic and integrable, we also test
+bounded energy error on a chaotic system with varying inertia. Here we
+integrate the double pendulum under gravity for 100,000 steps and compare
+the energy error of `Midpoint` against fourth-order Runge-Kutta.
 
-A rotation matrix $R \in \mathrm{SO}(3)$ describes every orientation without a
-singularity. Its columns are the three body axes, written in world
-coordinates, so they have length one and are mutually perpendicular. A
-straight step $h\, \dot{R}_k$ moves the tip of each axis along the tangent of
-its circle, which leaves the circle on the outside. After 1,000 steps of
-$h = 0.01$ s at 1 rad/s, the two axes perpendicular to the spin are 5.1% too
-long: the simulated block has grown.
+The double pendulum stays tightly energy-bounded under `Midpoint` despite
+chaotic motion. Starting from rest at $q_0 = (2, 1)$ with $E_0 = 17.877$
+and step $h = 0.01$, the rods flip repeatedly and nearby trajectories
+separate exponentially. Across the five equal fifths of this 100,000-step
+run, the largest energy error of `Midpoint` lies between 0.206 and 0.213,
+about 1.2% of $E_0$.
 
-Both failures come from adding where the configuration calls for
-multiplying. Two rotations performed one after the other give the product
-of their matrices, never the sum. A set with such an associative product,
-an identity and an inverse for every element is a group, and a group whose
-elements form a smooth surface is a **Lie group**. From here on, the
-configuration space $Q$ is a Lie group, and a time step multiplies the
-configuration by a small group element:
+Runge-Kutta again exhibits steady linear energy drift that eventually
+overtakes `Midpoint`. At the ends of the five fifths, its energy error is
+$-0.058$, $-0.111$, $-0.169$, $-0.227$ and $-0.276$, crossing the
+variational bound about three quarters of the way through the run
+([](#fig-double-pendulum-energy)).
 
-(chapter07-eq-update)=
-$$
-q_{k+1} = q_k\, \Delta_k , \qquad \Delta_k = q_k^{-1} q_{k+1} \in Q .
-$$
+:::{figure} figures/DoublePendulumEnergy.svg
+:label: fig-double-pendulum-energy
+:alt: Two curves of energy error against time from 0 to 1000. The curve of the midpoint discrete Lagrangian stays near 0.21. The curve of the Runge-Kutta method rises linearly from 0 to 0.28 and crosses the first curve near time 750.
 
-The product of two rotation matrices is a rotation matrix to machine
-precision at every orientation. The vectors of Part I are the
-special case $Q = \mathbb{R}^n$, whose group operation is addition:
-$\Delta_k = q_{k+1} - q_k$ is then the increment of a flat step. What
-remains open is the meaning of a velocity when the step is a product, which
-Section 2 settles.
-
-## 2. The body velocity
-
-Section 1 advanced the configuration by a product, which leaves the
-principle of Part I without a velocity. The time derivative $\dot{R}$ of a
-rotation matrix is a poor candidate: it has nine entries for three degrees
-of freedom, and which matrices are admissible depends on $R$. We want a
-velocity with as many components as the system has degrees of freedom, taken
-from one vector space that is the same at every configuration.
-
-Undoing the configuration on the left turns the velocity at any
-configuration into a vector at the identity, the **body velocity**:
-
-(chapter07-eq-velocity)=
-$$
-v = q^{-1} \dot{q} \in \mathfrak{g}, \qquad \dot{q} = q\, v .
-$$
-
-Here $\mathfrak{g}$ is the **Lie algebra** of $Q$, the tangent space of the
-group at the identity. It is a vector space of dimension $d$, the number of
-degrees of freedom. We describe its elements by $d$ coordinates and use the
-same letter $v$ for the element and for its coordinate vector in
-$\mathbb{R}^d$. Multiplying by $q^{-1}$ on the left expresses the motion in
-axes fixed to the body, so a drone in a steady turn has a constant $v$ while
-$\dot{q}$ changes direction all the time ([](#fig-body-frame-velocity)).
-Mathematicians call this step left trivialization. Below, we compute $v$ for
-rotations, poses and vectors, then use the same construction for variations
-and derivatives. Readers who know twists can skip to [](#chapter07-eq-eta).
-
-:::{figure} figures/BodyFrameVelocity.svg
-:label: fig-body-frame-velocity
-:alt: Two drawings of a turning block. Left: in the world frame, the block is shown at three times along a circular path and its velocity arrow points in three directions. Right: in the body frame, the block is drawn once with its axes, and the velocity is one constant arrow.
-
-Seen from the world, the velocity of a turning block changes direction;
-seen from the block, the velocity $v = q^{-1} \dot{q}$ is constant.
+Energy error of the double pendulum over 100,000 steps of $h = 0.01$: the
+largest error in each window of 10 time units. The error of the variational
+integrator is bounded; the error of the Runge-Kutta method accumulates.
 :::
 
-For rotations, the body velocity is the **angular velocity** $\omega$ about
-the body axes:
+Because the motion is chaotic, neither integrator tracks the exact
+individual path over 1,000 time units. The variational integrator still
+reproduces the long-time invariants of the dynamics—bounded energy and, by
+Section 3, exact phase-space volume.
 
-(chapter07-eq-omega)=
-$$
-\dot{R} = R\, \hat{\omega}, \qquad
-\hat{\omega} = \begin{pmatrix} 0 & -\omega_3 & \omega_2 \\
-\omega_3 & 0 & -\omega_1 \\ -\omega_2 & \omega_1 & 0 \end{pmatrix}, \qquad
-\hat{\omega}\, x = \omega \times x .
-$$
+## 6. Damping and a motor torque
 
-Differentiating $R^\top R = I$ gives
-$R^\top \dot{R} + (R^\top \dot{R})^\top = 0$, so $R^\top \dot{R}$ is
-skew-symmetric and has three independent entries. The hat map
-$\omega \mapsto \hat{\omega}$ collects them in a vector. A gyroscope fixed
-to the body measures exactly this $\omega$.
+Joint friction and motor torques break energy conservation on real robots,
+requiring forced variational steps to track mechanical work accurately.
+This section adds viscous damping and a constant motor torque to the
+pendulum using `MidpointForce` and checks energy decay, work balance, and
+static equilibrium.
 
-For rigid poses, the body velocity is a **twist**, the angular velocity
-followed by the linear velocity in body axes:
+The damped pendulum loses energy monotonically under `MidpointForce`. The
+force is $f = -c\, \dot{\theta}$ with $c = 0.2$, discretized by
+[](#chapter06-eq-force), and the run covers 100 time units at $h = 0.05$
+from rest at $\theta_0 = 2$. Energy decreases at every step from $4.082$
+to $-9.810$, the rest energy at the bottom equilibrium.
 
-(chapter07-eq-twist)=
-$$
-q = \begin{pmatrix} R & x \\ 0 & 1 \end{pmatrix}, \qquad
-q^{-1} \dot{q} = \begin{pmatrix} \hat{\omega} & \nu \\ 0 & 0 \end{pmatrix},
-\qquad v = (\omega, \nu), \qquad \nu = R^\top \dot{x} .
-$$
+The mismatch between energy change and accumulated discrete work shrinks
+at second order in $h$. Over one step, the discrete work of the damper is
+$-c\, (q_{k+1} - q_k)^2 / h$. The largest discrepancy between total energy
+change and summed work drops from 0.0187 at $h = 0.05$ to 0.0047 at
+$h = 0.025$, a ratio of 3.98, confirming the discrete counterpart of
+[](#chapter02-eq-energy).
 
-A pose $q \in \mathrm{SE}(3)$ holds the rotation $R$ and the position $x$
-of the body origin in one $4 \times 4$ matrix. We place the body origin at the
-centre of mass. The product of two such matrices composes the motions. We put
-the rotational part first, as GTSAM does.
+Adding a constant motor torque $u = 1$ alongside damping drives the
+pendulum to its exact static equilibrium. The simulated pendulum settles
+at $\theta = 0.1022$, matching the analytic torque-gravity balance
+$\sin\theta = u / (m g \ell)$, which gives $\theta = 0.1021$.
 
-For vectors, the body velocity is the ordinary velocity, which makes Part I a
-special case. The group operation of $\mathbb{R}^n$ is addition and its
-inverse is the minus sign, so $q^{-1} \dot{q}$ means $\dot{q}$ itself. Part I
-therefore needs no change of notation: its velocity $v$ is the body velocity
-on the group $\mathbb{R}^n$.
+## 7. Failure modes and trade-offs
 
-A variation of a configuration is described in the same way as a velocity:
+Every practical simulator faces accuracy, solver and time-step trade-offs
+alongside the conservation gains measured above. This final section
+catalogs four limitations of the Part I integrator and points to the
+chapters that address them.
 
-(chapter07-eq-eta)=
-$$
-\eta = q^{-1} \delta q \in \mathfrak{g}, \qquad \delta q = q\, \eta .
-$$
+First, symplecticity bounds the energy error without making it zero. The
+error scales as $O(h^r)$ for an order-$r$ rule, so first-order
+`LeftRectangle` still shows an error of 0.938 on $E_0 = 4.08$ at
+$h = 0.05$—23% of the total energy. Choosing an adequate order matters as
+much as symplecticity.
 
-A virtual displacement $\delta q$ of [Chapter 1](chapter01.md) is a small
-change of configuration with time held fixed. Its body coordinates $\eta$
-range freely over $\mathbb{R}^d$, whatever $q$ is, so the $d$ components of
-$\eta$ play the role of the independent variations $\delta q^j$. No
-constraint such as $R^\top R = I$ has to be carried along.
+Second, a higher-order non-symplectic method can win on short horizons. On
+the pendulum, fourth-order Runge-Kutta achieves a smaller energy error
+than `Midpoint` for the first 14,000 steps. Tasks that run only a few
+hundred steps without strict conservation requirements may prefer it.
 
-The derivative of a function on the group is measured along the same
-directions:
+Third, implicit variational steps can fail to converge when $h$ is too
+large. The `step` function of Chapter 6 runs a fixed 12 Newton iterations
+from `q1 = q0`, each forming and solving an $n \times n$ linear system.
+For overly large steps, the residual equation may have multiple roots or
+none near $q_k$, and the fixed loop does not detect divergence;
+[Chapter 22](chapter22.md) adds convergence checks and line searches.
 
-(chapter07-eq-gradient)=
-$$
-\frac{\partial F}{\partial q} \cdot \eta
- = \left. \frac{d}{ds} F\big( q \exp(s\, \eta) \big) \right|_{s=0}
-\qquad \text{for every } \eta \in \mathbb{R}^d .
-$$
+Fourth, bounded energy error requires a fixed time step $h$. Backward
+error analysis assumes constant $h$, so adaptive time stepping destroys
+the modified Hamiltonian and reintroduces drift. [Chapter 29](chapter29.md)
+addresses the variational time adaptation needed for collisions.
 
-The exponential map sends $s\,\eta$ to the configuration reached by moving
-with constant body velocity $\eta$ for a time $s$. The derivative
-$\frac{\partial F}{\partial q}$ is a vector in $\mathbb{R}^d$, and on
-$\mathbb{R}^n$ it is the ordinary gradient. For a body that hangs from a fixed
-point, with its centre of mass at $\chi$ in body axes, the potential energy is
-$V(R) = m g\, e_3 \cdot R \chi$, with $e_3$ the upward unit vector. Moving
-along $R \exp(s\,\hat{\eta})$ changes it by $m g\, e_3 \cdot R (\eta \times
-\chi) = m g\, (\chi \times R^\top e_3) \cdot \eta$, so $-\frac{\partial
-V}{\partial q} = m g\, (R^\top e_3) \times \chi$. That vector is the torque of
-gravity about the fixed point in body axes: the negative gradient of Chapter
-1, computed on a group.
-
-The body velocity gives the principle of Part I a velocity, a variation and
-a gradient that all live in $\mathbb{R}^d$. It has a cost: the axes in which
-we express them move with the body. Section 3 converts between those axes
-and fixed ones.
-
-## 3. The adjoint action
-
-The body velocity of Section 2 is measured in moving axes, whereas cameras,
-neighbouring links and conservation laws refer to fixed ones.
-A simulator must therefore convert a velocity from one frame to the other.
-For two frames that differ by a rotation, the conversion is one matrix
-product. For two frames that also have different origins, a rotation about
-one origin moves the other, so angular velocity in one frame contributes
-linear velocity in the other.
-
-The conversion from the body frame to the world frame is the **adjoint
-action** of the configuration on the velocity:
-
-(chapter07-eq-adjoint)=
-$$
-v^{\mathrm{w}} = \dot{q}\, q^{-1} = \mathrm{Ad}_q\, v , \qquad
-\mathrm{Ad}_q\, v = q\, v\, q^{-1} .
-$$
-
-Here $v^{\mathrm{w}}$ is the **world velocity**, obtained by undoing the
-configuration on the right instead of the left. Substituting
-$\dot{q} = q\, v$ gives the product $q\, v\, q^{-1}$, which is linear in
-$v$, so we write $\mathrm{Ad}_q$ as a $d \times d$ matrix that acts on
-coordinate vectors. Below, we compute this matrix for rotations and poses,
-then differentiate it to obtain the effect of a frame that moves. Readers
-who use the adjoint matrix of a pose in GTSAM can skip to
-[](#chapter07-eq-ad).
-
-For rotations, the adjoint matrix is the rotation matrix itself:
-
-$$
-\mathrm{Ad}_R = R, \qquad \omega^{\mathrm{w}} = R\, \omega .
-$$
-
-The identity $R\, \hat{\omega}\, R^\top = \widehat{R \omega}$ states that
-rotating a cross product rotates its factors. The world angular velocity is
-the body angular velocity in world axes, and no lever arm appears because a
-pure rotation has one origin.
-
-For poses, the adjoint matrix contains the lever arm between the two
-origins:
-
-(chapter07-eq-adjoint-se3)=
-$$
-\mathrm{Ad}_{(R, x)} = \begin{pmatrix} R & 0 \\ \hat{x} R & R \end{pmatrix},
-\qquad
-\omega^{\mathrm{w}} = R\, \omega, \qquad
-\nu^{\mathrm{w}} = R\, \nu + x \times R\, \omega .
-$$
-
-Expanding $q\, v\, q^{-1}$ with the block matrices of [](#chapter07-eq-twist)
-gives the two rows. The second row adds $x \times R\,\omega$, the velocity
-that the rotation gives to a point of the moving body that currently coincides
-with the world origin. The world velocity $\nu^{\mathrm{w}}$ is therefore
-**NOT** the velocity $\dot{x}$ of the body origin; it belongs to the point of
-the body, extended if necessary, that passes through the origin of the world.
-
-The adjoint action also moves a small displacement from one side of a
-configuration to the other:
-
-(chapter07-eq-conjugate)=
-$$
-q\, \exp(\eta) = \exp\!\big( \mathrm{Ad}_q\, \eta \big)\, q .
-$$
-
-Conjugating a group element by $q$ conjugates every power of $\eta$ in the
-series of the exponential, which gives
-$q \exp(\eta)\, q^{-1} = \exp(q\, \eta\, q^{-1})$. The left-hand side of
-[](#chapter07-eq-conjugate) displaces the configuration in body axes and the
-right-hand side displaces it in world axes. The two displacements agree when
-the second is the adjoint image of the first. In [Chapter 9](chapter09.md),
-this rule carries the variation of one end of a time step to the other end.
-
-Differentiating the adjoint action along a motion gives the rate at which a
-moving frame turns the vectors expressed in it:
-
-(chapter07-eq-ad)=
-$$
-\mathrm{ad}_v\, \eta
- = \left. \frac{d}{ds}\, \mathrm{Ad}_{\exp(s v)}\, \eta \right|_{s=0}
- = v\, \eta - \eta\, v .
-$$
-
-The matrix $\mathrm{ad}_v$ is linear in $v$, and the product
-$v\,\eta - \eta\,v$ is the **Lie bracket** of $v$ and $\eta$. For rotations,
-$\mathrm{ad}_\omega = \hat{\omega}$, so
-$\mathrm{ad}_\omega\, \eta = \omega \times \eta$. For poses,
-
-$$
-\mathrm{ad}_{(\omega, \nu)}
- = \begin{pmatrix} \hat{\omega} & 0 \\ \hat{\nu} & \hat{\omega}
-\end{pmatrix} .
-$$
-
-For vectors, the adjoint matrix is the identity and the bracket vanishes.
-Adding in either order gives the same sum, so $\mathrm{Ad}_q = I$ and
-$\mathrm{ad}_v = 0$, and the body and world frames coincide. The bracket is
-the only new object that mechanics on a group adds to Part I, and every
-gyroscopic, centrifugal and Coriolis term of a rigid body comes from it.
-
-A velocity can now be expressed in either frame. Momentum is the quantity
-that nature conserves, and it does not transform like a velocity. Section 4
-derives how it does.
-
-## 4. Momentum and the coadjoint action
-
-A gyroscope on a thrown block reads a changing angular velocity, although the
-angular momentum of the block in the world is constant. To simulate the block
-in body axes, we need the law by which a constant world momentum varies when
-it is measured on the body. The adjoint action of Section 3 converts
-velocities only, so we first derive the conversion rule for momenta and then
-differentiate it.
-
-A momentum that is constant in the world changes in the body frame at a rate
-set by the body velocity:
-
-(chapter07-eq-coadjoint-motion)=
-$$
-p = \mathrm{Ad}_q^\top\, p^{\mathrm{w}}, \qquad
-\dot{p}^{\mathrm{w}} = 0
-\quad \Longrightarrow \quad
-\dot{p} = \mathrm{ad}_v^\top\, p .
-$$
-
-Here $p$ is the momentum in the body frame, $p^{\mathrm{w}}$ is the same
-momentum in the world frame, and $\mathrm{ad}_v^\top$ is the transpose of the
-matrix [](#chapter07-eq-ad). For rotations,
-$\mathrm{ad}_\omega^\top p = -\omega \times p$, so
-[](#chapter07-eq-coadjoint-motion) reads $\dot{p} = p \times \omega$. Below,
-we define the body momentum, derive its conversion from the invariance of
-power, and differentiate. Readers who know the coadjoint action can skip to
-the summary.
-
-The **body momentum** is the derivative of the Lagrangian with respect to
-the body velocity:
-
-(chapter07-eq-momentum)=
-$$
-p = \frac{\partial L}{\partial v}(q, v) \in \mathfrak{g}^* .
-$$
-
-We write $L(q, v)$ for the Lagrangian as a function of the configuration and
-the body velocity, which on $\mathbb{R}^n$ is the function $L(q, \dot{q})$ of
-Part I. The definition is that of the conjugate momentum
-[](#chapter01-eq-momentum). For a rotating body with kinetic energy
-$\tfrac{1}{2}\, \omega^\top \mathcal{I}\, \omega$, it gives the angular
-momentum $p = \mathcal{I}\, \omega$, where the **inertia matrix**
-$\mathcal{I}$ holds the moments of inertia about the body axes and is
-constant because the axes move with the body. For a rigid body with a pose,
-$p = (\mathcal{I} \omega, m \nu)$ collects angular and linear momentum. A
-momentum acts on a velocity to give a number, so it is an element of the
-**dual space** $\mathfrak{g}^*$. In coordinates, both are vectors in
-$\mathbb{R}^d$ and the number is the dot product $p \cdot v$.
-
-Momentum and velocity transform differently because their product has the
-same value in both frames:
-
-(chapter07-eq-coadjoint)=
-$$
-p^{\mathrm{w}} \cdot v^{\mathrm{w}} = p \cdot v
-\quad \text{for every } v
-\qquad \Longrightarrow \qquad
-p^{\mathrm{w}} = \mathrm{Ad}_{q^{-1}}^\top\, p .
-$$
-
-The product $f \cdot v$ of a force and a velocity is a power, and $p \cdot v$
-is twice the kinetic energy of a free body; neither can depend on the axes in
-which we compute it. Substituting $v = \mathrm{Ad}_{q^{-1}} v^{\mathrm{w}}$
-into $p \cdot v$ moves the matrix to the other factor as a transpose, which
-gives [](#chapter07-eq-coadjoint). The map
-$p \mapsto \mathrm{Ad}_{q^{-1}}^\top\, p$ is the **coadjoint action** of $q$
-on a momentum. Books on geometric mechanics write $\mathrm{Ad}^*_{q^{-1}}$
-for it [\[2\]](#ch07-marsden1999); we write the transpose because it is the
-matrix that the code multiplies.
-
-For poses, the coadjoint action adds the angular momentum of the moving
-centre of mass:
-
-$$
-p^{\mathrm{w}} = \begin{pmatrix} R & \hat{x} R \\ 0 & R \end{pmatrix}
-\begin{pmatrix} p_\omega \\ p_\nu \end{pmatrix}
-\quad \Longrightarrow \quad
-p^{\mathrm{w}}_\omega = R\, p_\omega + x \times R\, p_\nu, \qquad
-p^{\mathrm{w}}_\nu = R\, p_\nu .
-$$
-
-The linear part is the momentum $m \dot{x}$ in world axes. The angular part
-is the spin of the body plus the moment $x \times m \dot{x}$ about the world
-origin, the total that a free body conserves. Comparing with
-[](#chapter07-eq-adjoint-se3) shows the exchange: a lever arm turns angular
-velocity into linear velocity, and it turns linear momentum into angular
-momentum. Forces and torques are momenta per unit of time, so they transform
-in the same way.
-
-Differentiating the conversion along the motion produces the law
-[](#chapter07-eq-coadjoint-motion). After a short time $s$, the configuration
-is $q \exp(s v)$ to first order, so the body sees the constant momentum
-$p^{\mathrm{w}}$ as $\mathrm{Ad}_{q \exp(s v)}^\top\, p^{\mathrm{w}} =
-\mathrm{Ad}_{\exp(s v)}^\top\, \mathrm{Ad}_q^\top\, p^{\mathrm{w}} =
-\mathrm{Ad}_{\exp(s v)}^\top\, p$. Its derivative at $s =
-0$ is $\mathrm{ad}_v^\top\, p$ by [](#chapter07-eq-ad). The notebook confirms
-the identity by automatic differentiation on $\mathrm{SO}(3)$,
-$\mathrm{SE}(3)$ and $\mathrm{SO}(3) \times \mathbb{R}^3$.
-
-For a free rotating body, this law is already a complete equation of motion:
-
-$$
-\dot{p} = p \times \omega, \qquad p = \mathcal{I}\, \omega
-\quad \Longrightarrow \quad
-\mathcal{I}\, \dot{\omega} = \mathcal{I} \omega \times \omega .
-$$
-
-The conservation of angular momentum in the world, which Chapter 1 derived
-from rotational symmetry, turns into **Euler's equations** for the body
-angular velocity. The body momentum changes direction but keeps its length,
-because $p \cdot (p \times \omega) = 0$. No torque acts; the term
-$p \times \omega$ describes a fixed vector seen from turning axes. A force,
-a potential energy or a Lagrangian without symmetry adds further terms,
-which a conservation law cannot supply. For them, [Chapter 8](chapter08.md)
-returns to the variational principle.
-
-## 5. Summary
+## 8. Summary
 
 Three things carry forward from this chapter.
 
-- On a Lie group, a configuration advances by a product, and velocities,
-  variations and gradients are vectors in $\mathbb{R}^d$ in the body frame:
-  $v = q^{-1} \dot{q}$ ([](#chapter07-eq-velocity)), $\eta = q^{-1} \delta q$
-  ([](#chapter07-eq-eta)) and $\frac{\partial F}{\partial q}$
-  ([](#chapter07-eq-gradient)).
-- The adjoint action $\mathrm{Ad}_q$ converts a body velocity to a world
-  velocity ([](#chapter07-eq-adjoint)), and its derivative $\mathrm{ad}_v$ is
-  the Lie bracket ([](#chapter07-eq-ad)).
-- The body momentum $p = \frac{\partial L}{\partial v}$ converts by the
-  coadjoint action $p^{\mathrm{w}} = \mathrm{Ad}_{q^{-1}}^\top p$
-  ([](#chapter07-eq-coadjoint)), so a momentum that is constant in the world
-  obeys $\dot{p} = \mathrm{ad}_v^\top p$ in the body frame
-  ([](#chapter07-eq-coadjoint-motion)).
+- The energy error of a variational integrator stays bounded: 0.0201 on
+  the pendulum over 20,000 steps and near 0.21 on the chaotic double
+  pendulum over 100,000 steps. The error of the Runge-Kutta method grows
+  linearly and overtakes both.
+- A variational integrator preserves phase-space area to round-off and
+  conserves the momentum of a symmetry to the accuracy of the Newton
+  solve.
+- With forces, the energy follows the work of the discrete forces to
+  second order.
 
-**Where this leads.** In [Chapter 8](chapter08.md), the Lagrange-d'Alembert
-principle on a Lie group adds potential energy and forces to
-$\dot{p} = \mathrm{ad}_v^\top p$. In [Chapter 9](chapter09.md), the discrete
-principle turns the same equation into a time step. [Appendix
-B](appendix_b.md) lists the matrices of this chapter for $\mathrm{SO}(3)$ and
-$\mathrm{SE}(3)$.
+**Where this leads.** Part II replaces the joint angles by rotations and
+rigid transformations. [Chapter 8](chapter08.md) describes their velocity and
+momentum, and [Chapter 9](chapter09.md) states the variational principle for
+a configuration on a Lie group.
 
-(chapter07-references)=
-## 6. References
+(chapter08-references)=
+## 9. References
 
-(ch07-stuelpnagel1964)=
-\[1\] J. Stuelpnagel,
-[On the parametrization of the three-dimensional rotation
-group](https://doi.org/10.1137/1006093), *SIAM Review*, 6(4):422-430, 1964.
-Every parametrization of rotations by three numbers has singular points.
-
-(ch07-marsden1999)=
-\[2\] J. E. Marsden and T. S. Ratiu,
-[*Introduction to Mechanics and Symmetry*](https://doi.org/10.1007/978-0-387-21792-5),
-2nd ed., Springer, 1999. Lie groups, adjoint and coadjoint actions, and
-momentum in the body and in the spatial frame.
+(ch07-hairer2006)=
+\[1\] E. Hairer, C. Lubich, and G. Wanner,
+[*Geometric Numerical Integration*](https://doi.org/10.1007/3-540-30666-8),
+2nd ed., Springer, 2006. Long-time energy behaviour of symplectic and
+non-symplectic integrators.
 
 ---
 
-Previous: [Chapter 6: Pendulum and double pendulum](chapter06.md).
-Next: [Chapter 8: The Euler-Poincaré equations](chapter08.md).
+Previous: [Chapter 6: The action as a factor graph](chapter06.md).
+Next: [Chapter 8: Velocity and momentum on a Lie group](chapter08.md).

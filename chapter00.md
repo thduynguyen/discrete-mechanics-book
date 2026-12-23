@@ -42,7 +42,7 @@ A method of higher order delays the drift and does not remove it. The
 Runge-Kutta method of order four loses energy at a constant rate on a
 double pendulum, as [](#fig-intro-energy) shows. Its energy error passes
 that of a second-order variational integrator after 76,000 steps and keeps
-growing. [Chapter 6](chapter06.md) runs these experiments.
+growing. [Chapter 7](chapter07.md) runs these experiments.
 
 :::{figure} figures/DoublePendulumEnergy.svg
 :label: fig-intro-energy
@@ -102,7 +102,7 @@ leaves. Given $q_{k-1}$ and $q_k$, the simulator solves the equation for
 $q_{k+1}$. That is the whole time step of a conservative system. Marsden
 and West [\[1\]](#ch00-marsden2001) show that this step conserves the
 momentum of every symmetry exactly and is symplectic, which keeps the
-energy error bounded. [Chapter 2](chapter02.md) contains the proofs.
+energy error bounded. [Chapter 3](chapter03.md) contains the proofs.
 
 A robot is not a conservative system. Its motors do work, its joints transmit
 forces, and its hands touch objects.
@@ -123,7 +123,7 @@ $$
 
 The **discrete force** $f_k$ collects the impulses of all applied forces near
 the time $t_k$. The discrete Lagrange-d'Alembert principle of
-[Chapter 2](chapter02.md) defines it.
+[Chapter 3](chapter03.md) defines it.
 
 Joints add an unknown impulse and a condition that determines it:
 
@@ -150,7 +150,7 @@ $$
 
 A contact can push but not pull, and friction limits the force along the
 surface. The cone $K$ is the set of these admissible impulses, and $K^*$ is
-its dual cone, which [Chapter 18](chapter18.md) introduces. For a contact, the
+its dual cone, which [Chapter 19](chapter19.md) introduces. For a contact, the
 second line says that the bodies do not penetrate, that the impulse stays
 within the limit of friction, and that no impulse acts on bodies that
 separate. For a joint, $K$ contains all impulses, $K^*$ contains only zero,
@@ -195,14 +195,14 @@ Each choice recovers a known method:
 
 | Choice | Method recovered | Derived in |
 |---|---|---|
-| $h \to 0$ | Euler-Lagrange equations; Newton's second law in Cartesian coordinates | [Chapter 3](chapter03.md) |
-| $Q = \mathbb{R}^n$, no impulses, rectangle rule for $L_d$ | Symplectic Euler method | [Chapter 4](chapter04.md) |
-| $Q = \mathbb{R}^n$, no impulses, trapezoidal rule for $L_d$ | Störmer-Verlet method | [Chapter 4](chapter04.md) |
-| $Q = \mathbb{R}^n$, no impulses, midpoint rule for $L_d$ | Implicit midpoint rule | [Chapter 4](chapter04.md) |
-| $Q$ a Lie group, $L_d$ invariant under the group | Discrete Euler-Poincaré equations; Moser-Veselov rigid body | [Chapter 9](chapter09.md), [Chapter 10](chapter10.md) |
-| $K$ a vector space | SHAKE and RATTLE for joints | [Chapter 14](chapter14.md) |
-| $K$ a friction cone, exact Coulomb law | Time-stepping schemes of Moreau-Jean and Stewart-Trinkle | [Chapter 20](chapter20.md) |
-| $K$ a friction cone, convex and regularized law | Contact models of MuJoCo and Drake | [Chapter 20](chapter20.md) |
+| $h \to 0$ | Euler-Lagrange equations; Newton's second law in Cartesian coordinates | [Chapter 4](chapter04.md) |
+| $Q = \mathbb{R}^n$, no impulses, rectangle rule for $L_d$ | Symplectic Euler method | [Chapter 5](chapter05.md) |
+| $Q = \mathbb{R}^n$, no impulses, trapezoidal rule for $L_d$ | Störmer-Verlet method | [Chapter 5](chapter05.md) |
+| $Q = \mathbb{R}^n$, no impulses, midpoint rule for $L_d$ | Implicit midpoint rule | [Chapter 5](chapter05.md) |
+| $Q$ a Lie group, $L_d$ invariant under the group | Discrete Euler-Poincaré equations; Moser-Veselov rigid body | [Chapter 10](chapter10.md), [Chapter 11](chapter11.md) |
+| $K$ a vector space | SHAKE and RATTLE for joints | [Chapter 15](chapter15.md) |
+| $K$ a friction cone, exact Coulomb law | Time-stepping schemes of Moreau-Jean and Stewart-Trinkle | [Chapter 21](chapter21.md) |
+| $K$ a friction cone, convex and regularized law | Contact models of MuJoCo and Drake | [Chapter 21](chapter21.md) |
 
 The limit $h \to 0$ recovers the continuous theories that
 [](#chapter00-eq-step) discretizes. The first line becomes the
@@ -320,18 +320,18 @@ without detours:
 
 - **Readers new to Lagrangian mechanics** read Part I in order, beginning with
   [Chapter 1](chapter01.md).
-- **Readers who know Lagrangian mechanics** read [Chapter 2](chapter02.md) for
-  the discrete principle and Chapters [4](chapter04.md) and
-  [5](chapter05.md) for its quadrature rules and its code, then start Part II
-  with [Chapter 7](chapter07.md).
+- **Readers who know Lagrangian mechanics** read [Chapter 3](chapter03.md) for
+  the discrete principle and Chapters [4](chapter05.md) and
+  [5](chapter06.md) for its quadrature rules and its code, then start Part II
+  with [Chapter 8](chapter08.md).
 - **Readers who simulate spacecraft or aerial vehicles** can stop after
   Part II.
 - **Readers who simulate mechanisms without contact** can stop after
-  Part III, which begins with [Chapter 13](chapter13.md).
-- **Readers who know one contact model** can read [Chapter 19](chapter19.md)
-  and [Chapter 20](chapter20.md) to place it among the others.
+  Part III, which begins with [Chapter 14](chapter14.md).
+- **Readers who know one contact model** can read [Chapter 20](chapter20.md)
+  and [Chapter 21](chapter21.md) to place it among the others.
 - **Readers who want fast batches for learning or control** can read [Chapter
-  24](chapter24.md) and follow its links to the steps that it combines.
+  24](chapter25.md) and follow its links to the steps that it combines.
 
 The appendices collect the shared symbols ([Appendix A](appendix_a.md)), the
 formulas for rotations and rigid motions ([Appendix B](appendix_b.md)) and the
@@ -376,4 +376,4 @@ friction.
 
 ---
 
-Next: [Chapter 1: Hamilton's principle and the Lagrange-d'Alembert principle](chapter01.md).
+Next: [Chapter 1: Newton's second law and Lagrange's equations](chapter01.md).

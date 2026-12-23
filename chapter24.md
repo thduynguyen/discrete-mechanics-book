@@ -2,455 +2,442 @@
 numbering:
   enumerator: 24.%s
 ---
-# Chapter 24: Many simulations at once
+# Chapter 24: A falling block, a rocking block and a two-finger grasp
 
 :::{div}
 :class: in-progress
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-A controller that plans by simulation compares hundreds of futures before
-every decision. With 256 futures of 32 time steps and 25 decisions per second,
-it needs 200,000 steps per second. The generic step of Chapter 22 takes about
-0.2 ms for a cube between four fingertips. One core would compute for 45
-seconds to plan a single second of motion.
+A simulated grasp can look perfect for a minute and fail after five. Two
+fingers hold a cube of 0.2 kg. Under one contact model of [Chapter
+20](chapter21.md), the cube stays where it is. Under another, it sinks by 0.1
+mm per second, which nobody sees in a short animation, and after five minutes
+it drops out of the hand. Nothing in the program is wrong. The user has chosen
+a model without knowing what it does to a grasp.
 
-In this chapter, we restructure the time step of [Chapter 22](chapter22.md)
-for thousands of simulations that run side by side. We store rotations as unit
-quaternions, write the free step in closed form, and fix the number of
-contacts and of solver iterations. The new step computes the same motion as
-the old one, and a test confirms it. We assume Chapters 10, 21 and 22. The
-companion notebook [chapter24_examples.ipynb](chapter24_examples.ipynb)
-measures every number of this chapter on a laptop with ten cores. Readers who
-only want to use the batch can read Sections 1 and 6 and continue with
-[Chapter 25](chapter25.md).
+In this chapter, we run the code of [Chapter 23](chapter23.md) on four
+experiments with known outcomes. A block falls and comes to rest, a block
+slides to rest, a block rocks from edge to edge, and two fingers hold a cube.
+We compare each run with an exact solution or an energy balance, and we then
+look for the limits of the method. We assume Chapters 18 to 22. Every number
+comes from the companion notebook
+[chapter24_examples.ipynb](chapter24_examples.ipynb), which asserts it.
+Readers who only want the limits can skip to Section 6.
 
-## 1. From one simulation to a batch
+## 1. Systems and parameters
 
-A batch is fast only if every simulation executes the same instructions. A
-graphics processor, and the vector unit of a core, apply one instruction to
-many numbers at once. If one simulation needs another iteration, all others
-wait for it. If one simulation has more contacts than another, their arrays no
-longer form one block of memory. We want a step whose sequence of operations
-does not depend on the data.
+Each experiment tests one claim of Part IV. The falling block tests the
+energy balance of contacts, the sliding block tests friction, and the
+rocking block tests impacts. The grasp tests the contact models, because they
+differ most where friction has to hold a load.
 
-The code of Parts I to IV has prepared this. Its arrays have fixed shapes, its
-loops have fixed lengths, and its functions have no side effects. The function
-`jax.vmap` therefore turns a step for one state into a step for many states
-without a change of the code. What remains is to remove work that a batch
-repeats millions of times.
+Four systems cover impact, sliding, rolling over an edge and sticking:
 
-Five parts of the simulator need a form that suits a batch:
-
-| Part | Parts II to IV | Batch | Section |
+| System | Bodies | Start | Reference |
 |---|---|---|---|
-| Rotation | matrix with nine numbers | unit quaternion with four | 2 |
-| Free step | Newton's method on automatic derivatives | closed form | 3 |
-| Contacts | all pairs that could touch | the $m$ closest | 4 |
-| Solver | enough iterations for every case | a fixed budget and a returned residual | 5 |
-| Parameters | the same in every simulation | one set for each simulation | 7 |
+| Falling block | 1 kg, 0.2 × 0.2 × 0.1 m | centre at 0.6 m, tilted, 2.3 rad/s, 0.54 m/s sideways | energy balance |
+| Sliding block | the same block | 1 m/s on a square face | distance $v^2 / (2 \mu g)$ |
+| Rocking block | 1 kg, 0.1 × 0.1 × 0.3 m | tilted by 0.2 rad over one edge | impact rule of Housner |
+| Grasp | cube of 0.2 kg and 0.06 m, two fingers of 0.05 kg | at rest | statics |
 
-The running example is the scene of the next chapter. A cube of 0.2 kg with
-sides of 60 mm lies on a palm, and four spherical fingertips of 50 g surround
-it. A **servo**, a spring with a damper, pulls each fingertip to a target
-position. The scene has five bodies and 12 possible contacts, eight between
-the corners of the cube and the palm and four with the fingertips.
+The friction coefficient is $\mu = 0.5$, gravity is 9.81 m/s², and the step is
+$h = 0.01$ s unless stated otherwise. A floor contact is one of the eight
+corners of a block (`BoxOnFloor`). A finger is a ball of 1 cm radius on a
+slider (`SpheresOnBox` and `Slider`), and a force pushes it toward the cube.
+All runs use the exponential map and the trapezoidal rule.
 
-We begin with the state, which every other part of the simulator reads.
+The reference model is exact Coulomb friction, solved by the interior-point
+method of [Chapter 22](chapter22.md). Every run checks the error that
+`contact_rollout` returns with the trajectory. Unless the text says otherwise,
+the contact law holds to $10^{-7}$ m/s in every step.
 
-## 2. Rotations as unit quaternions
+## 2. A block that falls and comes to rest
 
-A product of many rotation matrices loses its orthogonality. Each
-multiplication adds a rounding error, and nothing removes it. After 100,000
-steps, the entries of $R^\top R - I$ have grown to $5 \times 10^{-14}$ in
-64-bit numbers, which is harmless, and to $3 \times 10^{-5}$ in the 32-bit
-numbers that graphics processors prefer. We want a representation that is
-smaller and that one cheap operation repairs.
+A falling block passes through every state of a contact within one second. Its
+corners hit the floor, slide, stick, lift off and hit again, and at the end
+the block has to lie still. We want to know which features of such a
+simulation we can trust. Below, we look first at the energy of one fall and
+then at the outcome of many. Readers who want an experiment with an exact
+solution can skip to Section 3.
 
-A **unit quaternion** describes a rotation by four numbers:
+The energy is constant in the air, falls at every impact and is constant again
+at the end ([](#fig-falling-block)). It starts at 6.04 J, and the first corner
+touches the floor after 0.30 s. While the block turns about a corner, the
+energy can rise by up to $1.2 \times 10^{-4}$ J in one step of 10 ms, and by a
+third of this in one of 5 ms. The discretization causes these gains, and they
+vanish against the losses. No corner enters the floor by more than the
+rounding error. After 1.2 s, the block lies still, and its energy equals the
+potential energy of the final pose.
 
-(chapter24-eq-quaternion)=
-$$
-a = \begin{bmatrix} a_0 \\ a_v \end{bmatrix}
-= \begin{bmatrix} \cos \tfrac{\theta}{2} \\ \sin \tfrac{\theta}{2}\; n \end{bmatrix},
-\qquad
-R(a) = (a_0^2 - a_v \cdot a_v)\, I + 2\, a_v a_v^\top + 2\, a_0\, \hat{a}_v .
-$$
+:::{figure} figures/FallingBlock.svg
+:label: fig-falling-block
+:alt: Top: six poses of a flat block at 0, 0.3, 0.4, 0.55, 0.75 and 1.1 seconds. It turns in the air, lands on a corner at 0.3 seconds, tumbles and comes to rest on a square face. Bottom: the energy is constant at 6 joules until 0.3 seconds, falls in steps at the impacts and stays constant at the end, at 1 joule for a step of 10 milliseconds and at 0.5 joule for a step of 5 milliseconds.
 
-Here $\theta$ is the angle and $n$ the unit axis of the rotation. The vector
-has length one, and $a$ and $-a$ describe the same rotation. Below, we give
-the product, the inverse and the Cayley map. Readers who know quaternions from
-a robotics library can skip to Section 3 after the formula of the Cayley map.
-
-Two rotations are composed with 16 multiplications:
-
-$$
-a\, b = \begin{bmatrix} a_0 b_0 - a_v \cdot b_v \\
-a_0\, b_v + b_0\, a_v + a_v \times b_v \end{bmatrix},
-\qquad
-a^{-1} = \begin{bmatrix} a_0 \\ -a_v \end{bmatrix} .
-$$
-
-The product satisfies $R(a b) = R(a) R(b)$, and rounding errors change only
-the length of $a$ and its direction by a negligible angle. A division by
-$\lVert a \rVert$ after every step restores the length. Solà derives these
-formulas and discusses the conventions in use [\[1\]](#ch24-sola2017).
-
-The Cayley map of a quaternion is one division:
-
-(chapter24-eq-cayley)=
-$$
-\mathrm{cay}(w) = \frac{1}{\sqrt{1 + \tfrac{1}{4} \lVert w \rVert^2}}
-\begin{bmatrix} 1 \\ \tfrac{1}{2} w \end{bmatrix},
-\qquad
-\mathrm{cay}^{-1}(a) = \frac{2\, a_v}{a_0} .
-$$
-
-It is the map of Section 6 of [Chapter 10](chapter10.md) and needs no
-trigonometric function. The proof is in the dropdown.
-
-:::{dropdown} Proof that both forms of the Cayley map agree
-The matrix $\mathrm{cay}(w) = (I - \tfrac{1}{2} \hat{w})^{-1} (I +
-\tfrac{1}{2}
-\hat{w})$ commutes with $\hat{w}$ and keeps $w$ fixed, so it is a rotation about $w$. In the plane perpendicular to $w$, the matrix $\hat{w}$ acts as the multiplication by $i
-\lVert w \rVert$ in the complex plane. The rotation is therefore the
-multiplication by
-
-$$
-\frac{1 + \tfrac{i}{2} \lVert w \rVert}{1 - \tfrac{i}{2} \lVert w \rVert},
-$$
-
-whose angle is $\theta = 2 \arctan(\lVert w \rVert / 2)$. Hence
-$\tan(\theta / 2) = \lVert w \rVert / 2$. The quaternion with
-$a_v / a_0 = \tan(\theta / 2)\, n = w / 2$ and length one is
-[](#chapter24-eq-cayley).
+The block lands on a corner and tumbles, and its energy falls only when a
+corner hits the floor or slides.
 :::
 
-The class `UnitQuaternion` satisfies the protocol `LieGroup` of [Chapter
-11](chapter11.md). It implements `compose`, `inverse`, `exp`, `log` and `Ad`
-with the formulas of this section, and `QuaternionCayley` satisfies
-`Retraction`. The generic step of Part II therefore runs on quaternions
-without a change. In the notebook, 20 steps on `SO3` and on `UnitQuaternion`
-lead to the same rotation up to $10^{-15}$.
+The final pose of one fall depends on the step. With $h = 10$ ms, the block
+ends on a narrow side with an energy of 0.98 J, and with $h = 5$ ms, it ends
+on a square face with 0.49 J. After 0.6 s, the block stands almost upright on
+an edge. To pass over this edge, it needs an energy of 1.097 J. It has 1.089 J
+in the first run, so it falls back, and 1.105 J in the second run. The final
+face of a thrown die depends on its start in the same way
+[\[1\]](#ch24-strzalko2010). Neither run is wrong, and a comparison of two
+simulators on a single fall says little about their quality.
 
-The state of a body now consists of 13 numbers. They are the quaternion, the
-position, the angular momentum in the body frame and the linear momentum. The
-next question is how to advance them with as little work as possible.
+The distribution of many falls is stable. We drop the block 480 times from
+0.4 m with random attitudes and random angular velocities, and we count the
+falls that end on a square face:
 
-## 3. The step in closed form
-
-The generic step spends its time on derivatives that are known in advance. It
-differentiates the discrete Lagrangian twice to obtain a Jacobian of size
-$30 \times 30$ for the five bodies, and it repeats this in every Newton
-iteration. For bodies without joints, the bodies do not interact during the
-free step, and Chapter 10 has already differentiated the Lagrangian by hand.
-We want to use these results.
-
-For one body, the step consists of explicit formulas and one cubic equation:
-
-(chapter24-eq-step)=
-$$
-\begin{aligned}
-\nu &= \frac{P_k + \tfrac{h}{2} F(x_k)}{m + \tfrac{h}{2} d}, \\
-\pi_k &= \mathcal{I} \omega + \tfrac{h}{2}\, \omega \times \mathcal{I} \omega
- + \tfrac{h^2}{4} (\omega \cdot \mathcal{I} \omega)\, \omega, \\
-x_{k+1} &= x_k + h\, \nu, \qquad
-a_{k+1} = a_k\, \mathrm{cay}(h\, \omega), \\
-P_{k+1} &= m\, \nu + \tfrac{h}{2} \big( F(x_{k+1}) - d\, \nu \big), \qquad
-\pi_{k+1} = \pi_k - h\, \omega \times \mathcal{I} \omega .
-\end{aligned}
-$$
-
-Here $\pi$ is the angular momentum in the body frame and $P$ the linear
-momentum. The force $F(x) = k\, (x^* - x) - m g\, e_z$ contains the spring of
-the servo with the target $x^*$ and the weight, and $d$ is the damping of the
-servo. Below, we explain where the formulas come from, derive the response to
-an impulse and assemble the step with contact. Readers who only use the step
-can skip to the listing.
-
-The lines for the rotation are the Cayley step [](#chapter10-eq-cayley). The
-lines for the translation are the Störmer-Verlet step of Chapter 4, in which
-the damping acts on the velocity of the step. The cubic equation for $\omega$
-is solved by three Newton iterations on a $3 \times 3$ matrix. A fingertip
-that a mechanism keeps from turning gets a large moment of inertia, so the
-same formulas serve every body.
-
-The contact problem needs the change of the velocity per unit impulse. For the
-translation, it is $1 / (m + \tfrac{h}{2} d)$. For the rotation, it follows
-from the derivative of the cubic equation:
-
-(chapter24-eq-response)=
-$$
-\begin{aligned}
-\Delta \omega &= S^{-1} \Delta \pi, \\
-S &= \mathcal{I} + \tfrac{h}{4} \big( \hat{\omega} \mathcal{I} - \mathcal{I} \hat{\omega} \big)
- + \tfrac{h^2}{4} \big( (\omega \cdot \mathcal{I} \omega) I + \omega (\mathcal{I} \omega)^\top + (\mathcal{I} \omega)\, \omega^\top \big) .
-\end{aligned}
-$$
-
-This matrix is the symmetric part of the derivative, as Section 6 of Chapter
-22 requires. The code inverts it by Cramer's rule, which uses three cross
-products. A general routine for linear systems would treat the small matrices
-of a batch one by one. It takes more than ten times as long in the notebook.
-
-:::{dropdown} Derivation of the response
-Let $\pi(\omega)$ denote the right-hand side of the cubic equation. A change
-$\Delta \omega$ changes it by
-
-$$
-\Delta \pi = \Big( \mathcal{I} + \tfrac{h}{2} \big( \hat{\omega} \mathcal{I} - \widehat{\mathcal{I} \omega} \big)
- + \tfrac{h^2}{4} \big( (\omega \cdot \mathcal{I} \omega) I + 2\, \omega (\mathcal{I} \omega)^\top \big) \Big) \Delta \omega .
-$$
-
-The symmetric part of $\widehat{\mathcal{I} \omega}$ is zero, and that of
-$\hat{\omega} \mathcal{I}$ is
-$\tfrac{1}{2} (\hat{\omega} \mathcal{I} - \mathcal{I} \hat{\omega})$. The
-symmetric part of $2\, \omega (\mathcal{I} \omega)^\top$ is
-$\omega (\mathcal{I} \omega)^\top + (\mathcal{I} \omega)\, \omega^\top$. Their
-sum is $S$.
-:::
-
-The function `batch_step` combines these formulas with the geometry, the law
-and the solver of Chapter 22:
-
-```python
-def batch_step(bodies, geometry, law, solver, s, target, h, iterations=3):
-    omega, nu = step_velocity(bodies, s, target, h, iterations)
-    v = jnp.concatenate([omega, nu], axis=1).reshape(-1)
-    response = body_response(bodies, omega, h)
-    contacts = geometry((jax.vmap(rotation)(s.quat), s.x))
-    G, b = law.terms(contacts, h)
-    problem = ContactProblem(response, v, contacts.J, G, b, contacts.mu,
-                             law.beta, law.cone)
-    lam = solver(problem)
-    kick = (problem.rows.T @ lam.reshape(-1)).reshape(-1, 6)
-    s = State(s.quat, s.x, s.spin + kick[:, :3], s.push + kick[:, 3:])
-    omega, nu = step_velocity(bodies, s, target, h, iterations)
-    ...
-```
-
-The listing leaves out the field `approach` of the contacts, which only a law
-with restitution reads, and the last lines, which update the state by
-[](#chapter24-eq-step). The structure is that of `contact_step`: a free
-velocity, a contact problem, and a final velocity with the impulses added to
-the momentum. The geometry, the contact law and the solver are the same
-objects as before.
-
-The closed form equals the generic step to rounding error. In ten random
-states of the scene, positions, momenta and impulses of the two
-implementations differ by less than $10^{-12}$. This test matters more than
-the speed, because it transfers every property that Parts I to IV proved for
-the generic step. For a batch of 80 simulations, the time per step falls from
-220 to 22 microseconds on one core.
-
-Most of the remaining time goes into the contact problem, whose size depends
-on the number of contacts.
-
-## 4. A fixed number of contacts
-
-The number of touching points changes during a simulation, whereas the shape
-of an array must not. A cube on a palm touches it with four corners, with two
-when it tips over an edge, and with none in the air. A list of the current
-contacts would have a different length in every simulation. We want arrays of
-one size that represent all cases.
-
-A contact that does not touch needs no special treatment. The offset
-$b = \phi(q_k) / h$ of Chapter 19 is large for a corner far above the floor,
-the relative velocity stays positive, and the contact law returns the impulse
-zero. A geometry can therefore return every pair that could ever touch. The
-impulses select the active contacts themselves ([](#fig-contact-slots)).
-
-:::{figure} figures/ContactSlots.svg
-:label: fig-contact-slots
-:alt: Three scenes with a cube, a palm and four fingertips, and a row of twelve cells below each scene. The first eight cells belong to the corners of the cube and the last four to the fingertips. When the cube rests on the palm, four corner cells are filled. When it tips over an edge, two corner cells and three finger cells are filled. When the fingers hold it in the air, only the four finger cells are filled.
-
-Every simulation of a batch has the same contact slots, and the slots of
-points that do not touch carry a zero impulse.
-:::
-
-Contacts that cannot touch still cost time. The matrix $W$ grows with the
-square of the number of contacts, and at most four of the eight corners of a
-cube touch the palm at the same time. The class `Closest` wraps another
-geometry and keeps the $m$ contacts with the smallest gaps:
-
-```python
-@model
-class Closest:
-    """The m contacts of a geometry that have the smallest gaps."""
-    geometry: ContactGeometry
-    m: int = static()
-
-    def __call__(self, q):
-        contacts = self.geometry(q)
-        _, keep = jax.lax.top_k(-contacts.gap, self.m)
-        return jax.tree.map(lambda leaf: leaf[keep], contacts)
-```
-
-Eight of the 12 contacts suffice for the scene. A step then takes 11 instead
-of 22 microseconds. The paths of the bodies differ by less than $10^{-7}$ m in
-80 simulations of half a second.
-
-The capacity $m$ has to cover the largest number of points that touch at once.
-A contact that is left out does not exist for the solver, and the bodies pass
-through each other there. For a scene with many bodies, a test should count
-the gaps below zero among the contacts that were dropped.
-
-The contact problem now has a fixed size. The time to solve it depends on the
-number of iterations.
-
-## 5. A fixed number of iterations
-
-A convergence test would make every simulation wait for the slowest one. In a
-batch of 1,000 contact problems, one difficult problem occurs almost always,
-so the batch would always run for the largest number of iterations. We want to
-choose the number in advance and to know what it costs in accuracy.
-
-Each sweep of Gauss-Seidel buys accuracy at a constant price:
-
-| Sweeps | Time per step | Median residual | Largest residual | Drift of a held cube in 10 s |
+| Step | 10 ms | 5 ms | 2.5 ms | 1.25 ms |
 |---|---|---|---|---|
-| 5 | 6 µs | 16 mm/s | 60 mm/s | 0.44 mm |
-| 10 | 8 µs | 5.4 mm/s | 30 mm/s | 0.49 mm |
-| 20 | 11 µs | 1.4 mm/s | 11 mm/s | 0.003 mm |
-| 40 | 17 µs | 0.35 mm/s | 5 mm/s | 0.0003 mm |
-| 100 | 34 µs | 0.05 mm/s | 2 mm/s | 0.0002 mm |
+| Falls that end on a square face | 57.7% | 59.6% | 61.3% | 61.0% |
 
-The last column shows the effect of the error on a task. The fingers hold the
-cube for 10 s with constant targets, and the cube should not move. With 5 or
-10 sweeps it creeps by half a millimetre, and with 20 sweeps it stays in
-place.
+The fraction settles when the step decreases. From 2.5 to 1.25 ms, it changes
+by 0.3 points, which is less than its standard error of 2.2 points. About 3
+percent of the falls change their outcome when the step is halved from 10 ms.
+A user who trains or tests a controller on tumbling objects needs this
+distribution and not a single trajectory. These runs use operator splitting
+with 300 iterations, and the residual of every step stays below 20 mm/s.
 
-A solver that stops early must still return moderate impulses. The iterates of
-Gauss-Seidel lie in the friction cone after every sweep, and a truncated run
-is only inaccurate. Newton's method of Chapter 21 behaves differently. After 8
-iterations, it has solved half of the steps to rounding error, but some steps
-end with a residual of many metres per second, because the impulse is the
-residual velocity divided by a small compliance. One such step ends a
-simulation. Newton's method therefore needs its full budget of 20 iterations,
-which costs about 30 times as much as 20 sweeps.
+A fall combines all effects of contact and has no exact solution. The next two
+experiments isolate one effect each.
 
-Every step returns its residual. The caller can then discard a simulation
-whose residual exceeds a limit, and a long run can report its largest
-residual. A batch without this number hides its failures, because nobody looks
-at 1,000 animations.
+## 3. A block that slides to rest
 
-## 6. Batches, devices and precision
+A sliding block tests the magnitude and the direction of friction. A block
+that slides without spin stops after a known distance. A block that also spins
+has corners that move in different directions, and each corner needs its own
+friction force. We want to see both cases come to rest correctly.
 
-All pieces now have fixed shapes and fixed lengths. We want to run them on all
-cores of a processor and to know how many simulations are worth starting at
-once.
+Four starts with the same speed of 1 m/s and different spins give:
 
-One line turns a rollout into a batch:
+| Spin at the start | Distance | Sliding stops | Spinning stops |
+|---|---|---|---|
+| 0 | 0.102 m | 0.20 s | |
+| 5 rad/s | 0.111 m | 0.22 s | 0.22 s |
+| 10 rad/s | 0.138 m | 0.25 s | 0.25 s |
+| 20 rad/s | 0.210 m | 0.33 s | 0.33 s |
 
-```python
-rollouts = jax.jit(jax.vmap(partial(
-    batch_rollout, bodies, geometry, law, solver, state, h=0.01)))
-states, impulses, residuals = rollouts(targets)   # targets: (B, steps, n, 3)
-```
+Without spin, the distance agrees with $v^2 / (2 \mu g) = 0.1019$ m to 0.04
+mm. The friction force is constant during the motion, and the trapezoidal rule
+is exact for a constant force. The remaining difference is the distance of the
+last step, in which friction stops the block at once.
 
-The function maps over the first axis of `targets`, so all simulations start
-from the same state and follow different targets. The argument `in_axes` of
-`jax.vmap` selects other arrays, for example one start state for each
-simulation. A second function, `jax.device_put` with a sharding, distributes
-the batch over several devices. These can be the cores of a processor or
-several graphics processors.
+Spin makes the block slide farther. Friction opposes the velocity of each
+corner. When the block spins fast, opposite corners move in almost opposite
+directions, and so do the friction forces on them. The sum of the four forces
+is small, and the centre loses speed slowly. The block with 20 rad/s slides
+twice as far as the one without spin.
 
-The throughput saturates at about 64 simulations per core
-([](#fig-throughput)):
+Sliding and spinning stop in the same step. Neither the model nor the code
+contains a rule for this. Farkas and coauthors found the same behaviour for
+sliding discs in theory and experiment [\[2\]](#ch24-farkas2003). It arises
+because friction acts on the velocity of each contact point and not on the
+velocity of the centre.
 
-:::{figure} figures/Throughput.svg
-:label: fig-throughput
-:alt: Two curves of time steps per second against the number of simulations in the batch, from 1 to 4096 on a logarithmic axis. The curve of one device rises from about 60,000 to about 90,000 and stays flat. The curve of eight devices crosses the dashed goal of 200,000 at 64 simulations, reaches about 320,000 at 512 and falls to about 230,000 at 4096.
+The block keeps its four contacts while it slides. A rocking block exchanges
+them at every impact.
 
-A batch on eight cores exceeds the 200,000 steps per second that the
-controller needs.
+## 4. A block that rocks from edge to edge
+
+Every step of a walking robot is an impact in which one contact takes over
+from another. The simplest system of this kind is a tall block that leans over
+one edge. It falls back, lands on the opposite edge and leans to the other
+side. We want to know how accurately the simulation reproduces the loss of
+energy at such an exchange, since it decides how long the block rocks.
+
+Between two impacts, the block is an inverted pendulum about one edge. An
+impact multiplies its angular velocity by a constant factor
+[\[3\]](#ch24-housner1963):
+
+(chapter25-eq-rocking)=
+$$
+\ddot{\theta} = -p^2 \sin(\alpha - \theta), \quad p^2 = \frac{3 g}{4 R},
+\qquad
+\lvert \dot{\theta}^{+} \rvert = r\, \lvert \dot{\theta}^{-} \rvert, \quad
+r = 1 - \tfrac{3}{2} \sin^2 \alpha .
+$$
+
+Here $\theta$ is the tilt and $R$ is the distance from an edge to the centre.
+The angle $\alpha$ lies between this line and the side of the block. The signs
+$-$ and $+$ mark the values before and after the impact. Below, we compare
+these equations with the simulation, which does not know them. The derivation
+is in the dropdown. Readers who accept that an impact costs accuracy can skip
+to Section 5.
+
+:::{dropdown} Derivation of the impact rule
+The moment of inertia of a rectangle about its centre is $\tfrac{1}{3} m R^2$,
+because $\tfrac{1}{12} m (a^2 + b^2)$ with the sides $a$ and $b$ equals
+$\tfrac{1}{12} m (2 R)^2$. About an edge, it is
+$\tfrac{1}{3} m R^2 + m R^2 = \tfrac{4}{3} m R^2$. The weight has the lever
+arm $R \sin(\alpha - \theta)$ and turns the block back, so
+$\tfrac{4}{3} m R^2\, \ddot{\theta} = -m g R \sin(\alpha - \theta)$.
+
+At the impact, the new edge receives an impulse, which has no moment about
+this edge. The old edge lifts off without an impulse. The angular momentum
+about the new edge is therefore conserved. Before the impact, the centre moves
+on a circle about the old edge with the speed $R\, \dot{\theta}^-$. The radii
+from the two edges to the centre enclose the angle $2 \alpha$, so the angular
+momentum about the new edge is
+$\big( \tfrac{1}{3} + \cos 2 \alpha \big) m R^2\, \dot{\theta}^-$. After the
+impact, it is $\tfrac{4}{3} m R^2\, \dot{\theta}^+$. Their equality gives
+
+$$
+r = \tfrac{1}{4} (1 + 3 \cos 2 \alpha) = 1 - \tfrac{3}{2} \sin^2 \alpha .
+$$
 :::
 
-On the laptop of the notebook, one device reaches about 90,000 steps per
-second and eight devices reach about 300,000. The goal of 200,000 steps per
-second is met. The rate falls again for 4,096 simulations, and a larger set
-runs faster as several batches of 512, one after the other. A
-graphics processor runs the same code. Its larger number of cores rewards
-batches of thousands of simulations, and simulators that were designed for it
-report hundreds of thousands to millions of steps per second
-[\[2\]](#ch24-makoviychuk2021), [\[3\]](#ch24-freeman2021). We have not
-measured the code of this book on one.
+Each impact takes 28 percent of the kinetic energy of the block. Its constants
+are $\alpha = 0.322$ rad, $p = 6.82$ s$^{-1}$ and $r = 0.85$. The tilts become
+smaller and the impacts follow each other faster, as for the bouncing ball of
+[Chapter 19](chapter19.md).
 
-Numbers with 32 bits suffice for rollouts of a few seconds. After 10 s, the
-positions of the held cube differ by less than $10^{-6}$ m between 32-bit and
-64-bit numbers, which is less than the error of 20 sweeps. Tests of energy and
-momentum over many steps need 64 bits, because their errors are smaller than
-the rounding error of a 32-bit number. For this reason, the companion code
-enables 64 bits by default.
+The simulation finds the impact rule from the contact law alone
+([](#fig-rocking-block)). No line of the code mentions an edge or the factor
+$r$. When the second edge lands, its impulses stop it. The first edge then has
+a velocity away from the floor, its impulses are zero, and the block turns
+about the second edge.
 
-So far, all simulations of a batch had the same bodies.
+:::{figure} figures/RockingBlock.svg
+:label: fig-rocking-block
+:alt: Left: a tall block leans over its lower right edge by the angle theta. Its weight acts at the centre, at the distance R from the edge, and the line to the centre makes the angle alpha with the side of the block. Right: the tilt against time. The exact curve swings between both sides with falling amplitude, 0.2, 0.12, 0.08 and 0.06 radians. The curve for a step of 2.5 milliseconds stays close to it. The curve for 10 milliseconds has smaller amplitudes and comes to rest after 0.7 seconds.
 
-## 7. Different parameters in every simulation
+A step of 10 ms damps the rocking motion, and smaller steps approach the exact
+curve.
+:::
 
-A controller does not know the mass and the friction of the object in its
-hand. A plan that works for one friction coefficient can drop the cube for
-another. We want to try a plan on many plausible objects at once.
+The simulated tilt loses accuracy at the first impact:
 
-A batch can vary every number that is a leaf of a class. The mass is a leaf of
-`DrivenBodies`, and the friction coefficient is a leaf of `BoxOnFloor` and
-`SpheresOnBox`. The function `jax.vmap` maps over them as it maps over states.
-In the notebook, four fingers squeeze 200 cubes with random masses and
-friction coefficients and lift them by 30 mm. Friction can carry the weight if
-$4 \mu N \geq m g$ for the normal force $N$ of each finger. The 185 cubes that
-satisfy this condition rise with the fingers, and the other 15 stay on the
-palm.
+| | Exact | $h = 10$ ms | 5 ms | 2.5 ms | 1.25 ms |
+|---|---|---|---|---|---|
+| First impact | 0.239 s | 0.240 s | 0.239 s | 0.239 s | 0.239 s |
+| Second impact | 0.553 s | 0.477 s | 0.500 s | 0.529 s | 0.545 s |
+| Largest tilt between them | 0.123 rad | 0.081 rad | 0.095 rad | 0.111 rad | 0.119 rad |
 
-Training on random parameters is called **domain randomization**. Peng and
-coauthors trained a controller on simulations with random masses, friction
-coefficients and delays, and it worked on the real robot without further
-training [\[4\]](#ch24-peng2018). A controller that plans can use the same
-idea and average the cost of a plan over several objects.
+The simulation resolves an impact only to within one step, which costs energy.
+In the step in which the second edge lands, its impulses already carry part of
+the weight. Until the true time of the impact, up to 10 ms later, the first
+edge should carry it. The force on the first edge pushes this edge up and
+thereby turns the block forward. Without this force, the block loses speed.
+With $h = 10$ ms, the angular velocity after the first impact is 1.45 rad/s
+instead of 1.72 rad/s. Averaged over many initial tilts, the error of the next
+tilt is 0.038, 0.021 and 0.010 rad for steps of 10, 5 and 2.5 ms. An impact
+thus reduces the order of the method from two to one.
 
-The same batch serves as an environment for reinforcement learning. Such an
-environment is a function from a state and an action to a new state and a
-reward. Here the action is the vector of targets, `batch_step` returns the new
-state, and the reward is a function of it. A simulation that has ended is
-reset by `jnp.where` between its state and a start state, so the batch never
-changes its shape. The learning algorithm is a separate subject, and the
-simulator does not depend on it.
+The remedy is a smaller step or a method that finds the time of the impact.
+[Chapter 29](chapter29.md) places a node of the trajectory at the impact, so
+that the action is stationary for its time as well.
 
-## 8. Summary
+The rocking block has lost its energy through exchanges of contacts. A grasp
+must keep its contacts for minutes.
+
+## 5. A cube between two fingers
+
+Two fingers can hold a cube only by friction. This is the experiment in which
+the contact models of Chapter 21 differ most, because a grasp adds up the
+smallest sliding velocity over its whole duration. We want to know how hard
+the fingers have to press and how fast the cube sinks under each model.
+
+Three formulas give the smallest force of the fingers and the creep of the
+damper and of the barrier:
+
+(chapter25-eq-creep)=
+$$
+2 \mu N \geq m g, \quad
+\lVert w_t \rVert_{\text{damper}} = \frac{f_t}{d_t}, \quad
+\lVert w_t \rVert_{\text{barrier}} = \frac{t}{h}\,
+\frac{f_t}{\mu^2 N^2 - f_t^2}, \quad f_t = \frac{m g}{2} .
+$$
+
+Here $N$ is the force of a finger, $f_t$ is the friction force that each
+finger has to supply, $d_t$ is the tangential damping of a compliant contact,
+and $t$ is the barrier parameter ([](#fig-finger-grasp), left). Below, we
+check the three formulas. Readers who only need the choice of a model can go
+to the table of this section.
+
+The simulation reproduces the limit of the inequality. For a cube of 0.2 kg,
+the fingers must press with 1.962 N. With $N = 1.95$ N, the cube falls by 4.8
+mm in 0.4 s, and with $N = 1.90$ N by 24.8 mm. Both values agree with a
+fall at the acceleration $g - 2 \mu N / m$ to $10^{-6}$ mm. With $N = 1.97$ N,
+the cube stays where it is.
+
+The creep of the damper and of the barrier follow from their contact laws. A
+damper produces a friction force only when the contact slides, with the
+velocity $f_t / d_t$ (Section 5 of Chapter 21). For the barrier, the two
+equations [](#chapter23-eq-path) have the solution $\lVert w_t \rVert = t\,
+\lVert \lambda_t \rVert / (\mu^2 \lambda_n^2 - \lVert \lambda_t
+\rVert^2)$, and the impulses are $\lambda_n = h N$ and $\lVert \lambda_t
+\rVert = h f_t$.
+
+A grasp of 10 s with $N = 3$ N separates the models:
+
+| Contact model | Parameter | Sinks in 10 s, $h = 10$ ms | $h = 5$ ms |
+|---|---|---|---|
+| Exact Coulomb friction | | 0 | 0 |
+| Convex contact | | 0 | 0 |
+| Spring and damper | $d_t = 10^4$ N s/m | 0.98 mm | 0.98 mm |
+| Spring and damper | $d_t = 10^6$ N s/m | 0.0098 mm | 0.0098 mm |
+| Barrier | $t = 10^{-6}$ J | 0.76 mm | 1.52 mm |
+
+The rigid models hold the cube without creep. The entries 0 stand for less
+than $10^{-9}$ mm. Convex contact is as good as exact friction here, because
+the two models differ only for sliding contacts. A grasp that never slides can
+therefore use the convex problem, which is easier to solve.
+
+The compliant models need a damping that suits the duration of the grasp. With
+$d_t = 10^6$ N s/m, the cube sinks by 1 mm in 17 minutes, and Newton's method
+still solves every step to $10^{-11}$ m/s. The barrier creeps faster when the
+step decreases, since the impulses shrink with $h$ and $t$ does not. A user
+who halves the step has to halve $t$ as well.
+
+The cube hung still between the fingers. Moving loads and other parameters
+reveal the limits of the method.
+
+## 6. Failure modes and trade-offs
+
+The experiments so far succeeded because their parameters stayed within limits
+that we did not state. We now cross these limits one at a time. Each failure
+looks like physics in an animation, and each has a cause that a user can
+remove.
+
+A spring bounces when the step is small enough to resolve it. A block that
+lands flat with 1 m/s rebounds with these speeds:
+
+| Damping of the contact | $h = 10$ ms | 5 ms | 2.5 ms | 1.25 ms | 0.1 ms |
+|---|---|---|---|---|---|
+| $d = 10^2$ N s/m, the default | 0 | 0.03 m/s | 0.08 m/s | 0.17 m/s | 0.40 m/s |
+| $d = 10^3$ N s/m | 0 | 0 | 0 | 0.01 m/s | 0.02 m/s |
+
+A large step hides the vibration of the spring. On its four springs of
+$k = 10^5$ N/m, the block vibrates with a period of 10 ms. A step of 10 ms
+cannot represent this vibration and damps it. A smaller step shows it, so a
+refinement changes the physics instead of improving the accuracy. The falls of
+Section 2 show the consequence. With the default damping, 56.7, 58.3 and 63.7
+percent of the blocks end on a square face for steps of 10, 5 and 2.5 ms. With
+$d = 10^3$ N s/m, about 55 percent do so at 10 ms and at 2.5 ms. A damping of
+at least $2 \sqrt{k m}$, here 630 N s/m, removes the bounce almost completely.
+Where a bounce is wanted, it should come from a coefficient of restitution
+(Section 6 of Chapter 21).
+
+A sticking contact slips when the body swings about it:
+
+(chapter25-eq-drift)=
+$$
+\dot{\ell} = \frac{h}{2}\, \omega^2\, \ell .
+$$
+
+Here $\ell$ is the distance from the fingers to the centre of a cube that
+hangs between them and swings with the angular velocity $\omega$. The contact
+law sets the *velocity* of a sticking point to zero. During a step, the centre
+thus moves along the tangent of its circle by $h \omega \ell$, and the
+distance grows by the factor $\sqrt{1 + h^2 \omega^2}$. The formula agrees
+with the simulation to 0.06 mm in 1 s ([](#fig-finger-grasp), right). A cube
+that hangs 20 mm below the fingers and swings from 1 rad slips to its edge
+within 1.26 s for $h = 10$ ms and falls. The exact contact law with an exact
+solver does not prevent this. A smaller step reduces the slip in proportion.
+
+The slip also removes energy. While the distance grows, the contact forces
+keep the angular momentum about the fingers constant, so the cube slows down.
+Without gravity, a cube that turns about the fingers at 6 rad/s keeps 93.3
+percent of its kinetic energy after 0.5 s for $h = 10$ ms, 96.5 percent for
+5 ms and 98.2 percent for 2.5 ms.
+
+Two remedies fix the position of the contact. A joint does not slip, because
+it constrains positions. A contact can do the same if the code remembers the
+point at which it began to stick and adds the displacement from this point,
+divided by $h$, to the offset $b$. In the notebook, this memory keeps the
+distance within 0.2 mm of its value during 2 s at $h = 10$ ms. Section 4 of
+[Chapter 28](chapter28.md) removes the slip without a memory.
+
+:::{figure} figures/FingerGrasp.svg
+:label: fig-finger-grasp
+:alt: Left: a cube between two balls on rails. A force N pushes each ball toward the cube. The weight mg acts at the centre, and the friction force at each contact is half of the weight. Right: the distance from the fingers to the centre of a swinging cube against time. It starts at 20 millimetres. With a step of 10 milliseconds, it reaches the edge of the cube at 30 millimetres after 1.3 seconds, and the cube falls. After 2 seconds, it is 28 millimetres with 5 milliseconds and 24 millimetres with 2.5 milliseconds.
+
+Friction holds a cube at rest without creep, and a cube that swings slips
+through the fingers at a rate proportional to the step.
+:::
+
+Two point contacts give no torque about the line through them. A cube that is
+held 20 mm below its centre turns over. A tilt of 0.01 rad grows to 0.082 rad
+within 0.2 s, as the equation of an inverted pendulum predicts, and to 1.3 rad
+within 0.4 s. A soft fingertip touches an area and resists this rotation,
+which grasp analysis describes by a separate torsional friction
+[\[4\]](#ch24-murray1994). In a simulator with point contacts, several balls
+per fingertip have the same effect. With two balls on each side, the cube
+stays upright.
+
+More contacts than necessary make the friction forces ambiguous. The four
+balls hold the same cube with different forces under different solvers.
+Operator splitting returns 0.49 N at each contact. The interior-point method
+lets two balls push up with 1.43 N and the other two down with 0.45 N, and it
+adds horizontal forces of 0.46 N that cancel each other. Both sets satisfy the
+contact law, and the motion is the same. A controller that reads the force of
+a single finger needs a compliance, which removes this ambiguity of contacts
+that stick (Section 4 of [Chapter 20](chapter20.md)).
+
+The experiments suggest a contact model and a step for each task:
+
+| Task | Contact model | Largest step |
+|---|---|---|
+| Tumbling objects, statistics of outcomes | exact, or spring and damper with $d \geq 2 \sqrt{k m}$ | 5 ms |
+| Sliding and stopping distances | exact | 10 ms |
+| Rocking and other sequences of impacts | exact | 1 ms |
+| Grasp at rest | exact, convex, or damper with $d_t \geq 10^6$ N s/m | 10 ms |
+| Grasp with a swinging load | the same | small enough for [](#chapter25-eq-drift) |
+
+## 7. Summary
 
 Three things carry forward from this chapter.
 
-- A batch needs a step whose operations do not depend on the data: a fixed
-  number of contacts, a fixed number of iterations and no search for
-  convergence.
-- With unit quaternions and the Cayley map [](#chapter24-eq-cayley), the free
-  step has the closed form [](#chapter24-eq-step). It equals the generic step
-  to rounding error.
-- A fixed budget trades accuracy for time. Every step returns its residual, so
-  the caller knows the price.
+- The contact step reproduces the stopping distance of a sliding block, the
+  smallest force of a grasp and the impact rule [](#chapter25-eq-rocking) of a
+  rocking block, without any rule specific to these systems.
+- Rigid contact holds a grasp without creep. A damper and a barrier let it
+  sink with the velocities [](#chapter25-eq-creep), which a user can make
+  small enough for the duration of the grasp.
+- Errors of order $h$ arise where a contact begins and where a sticking
+  contact moves with its body [](#chapter25-eq-drift). They limit the step
+  more than the smooth motion does.
 
-**Where this leads.** The batch now simulates hundreds of futures within a few
-hundredths of a second. In [Chapter 25](chapter25.md), a controller uses it to
-turn a cube in a hand.
+**Where this leads.** One rollout of the cube takes a fraction of a second. A
+controller that plans by simulation needs thousands of them in the time of one
+control step. In [Chapter 25](chapter25.md), the same code runs for many
+simulations at once. In [Chapter 26](chapter26.md), a controller uses them to
+turn a block between spherical fingertips.
 
-(chapter24-references)=
-## 9. References
+(chapter25-references)=
+## 8. References
 
-(ch24-sola2017)=
-\[1\] J. Solà, [Quaternion kinematics for the error-state Kalman filter](https://arxiv.org/abs/1711.02508), arXiv:1711.02508, 2017. Formulas and conventions for unit quaternions as rotations.
+(ch24-strzalko2010)=
+\[1\] J. Strzałko, J. Grabski, A. Stefański, and T. Kapitaniak,
+[Can the dice be fair by
+dynamics?](https://doi.org/10.1142/S021812741002637X), *International Journal
+of Bifurcation and Chaos*, 20(4):1175-1184, 2010. Simulations of a bouncing
+die and the dependence of its final face on the start.
 
-(ch24-makoviychuk2021)=
-\[2\] V. Makoviychuk et al., [Isaac Gym: High performance GPU-based physics simulation for robot learning](https://arxiv.org/abs/2108.10470), arXiv:2108.10470, 2021. Thousands of simulations of robots on one graphics processor.
+(ch24-farkas2003)=
+\[2\] Z. Farkas, G. Bartels, T. Unger, and D. E. Wolf,
+[Frictional coupling between sliding and spinning
+motion](https://doi.org/10.1103/PhysRevLett.90.248302), *Physical Review
+Letters*, 90:248302, 2003. Theory and experiments on discs that slide and spin
+at the same time.
 
-(ch24-freeman2021)=
-\[3\] C. D. Freeman, E. Frey, A. Raichuk, S. Girgin, I. Mordatch, and O. Bachem, [Brax: A differentiable physics engine for large scale rigid body simulation](https://arxiv.org/abs/2106.13281), arXiv:2106.13281, 2021. A simulator written in JAX, with measured throughput on accelerators.
+(ch24-housner1963)=
+\[3\] G. W. Housner,
+[The behavior of inverted pendulum structures during
+earthquakes](https://doi.org/10.1785/BSSA0530020403), *Bulletin of the
+Seismological Society of America*, 53(2):403-417, 1963. The equations of the
+rocking block and its impact rule.
 
-(ch24-peng2018)=
-\[4\] X. B. Peng, M. Andrychowicz, W. Zaremba, and P. Abbeel, [Sim-to-real
-transfer of robotic control with dynamics
-randomization](https://doi.org/10.1109/ICRA.2018.8460528), *IEEE International
-Conference on Robotics and Automation (ICRA)*, 3803-3810, 2018. Random
-physical parameters during training.
+(ch24-murray1994)=
+\[4\] R. M. Murray, Z. Li, and S. S. Sastry, [*A Mathematical Introduction to
+Robotic Manipulation*](https://doi.org/10.1201/9781315136370), CRC Press,
+1994. Chapter 6 on grasps, with models of point contacts and soft fingers.
 
 ---
 
-Previous: [Chapter 23: A falling block, a rocking block and a two-finger grasp](chapter23.md).
-Next: [Chapter 25: Turning a cube in the hand](chapter25.md).
+Previous: [Chapter 23: Contact in code](chapter23.md).
+Next: [Chapter 25: Many simulations at once](chapter25.md).
