@@ -424,91 +424,92 @@ constraint force and leaves **d'Alembert's principle**
 **NOT** zero individually because it equals $-N_i$; only its projection
 onto allowed displacements vanishes.
 
-Equation [](#chapter01-eq-dalembert) removes ideal constraint forces,
-yet still uses Cartesian displacements $\delta x_i$, which the chain
-rule converts into one equation per independent coordinate:
+Equation [](#chapter01-eq-dalembert) eliminates ideal constraint forces
+yet still contains Cartesian terms $\delta x_i$, $m_i \ddot{x}_i$ and
+$F_i$, which we remove in three steps:
 
-$$
-\sum_i \big( F_i - m_i \ddot{x}_i \big) \cdot \frac{\partial x_i}{\partial q^j} = 0,
-\qquad j = 1, \dots, n .
-$$
+- To remove Cartesian displacements $\delta x_i$, the chain rule converts
+  [](#chapter01-eq-dalembert) into one equation per independent
+  coordinate:
 
-Following Lagrange in 1788 [\[2\]](#ch01-lagrange1788), we express every
-allowed position $x_i(q)$ in the independent coordinates
-$q = (q^1, \dots, q^n)$, so every allowed displacement takes the form
-$\delta x_i = \sum_j \frac{\partial x_i}{\partial q^j}\, \delta q^j$
-with arbitrary variations $\delta q^j$. Substituting this expansion into
-[](#chapter01-eq-dalembert) and choosing one $\delta q^j$ nonzero at a
-time forces each coordinate's coefficient to vanish. The resulting
-equation still contains Cartesian accelerations $\ddot{x}_i$ and
-Cartesian forces $F_i$, which we remove next using kinetic and potential
-energy.
+  $$
+  \sum_i \big( F_i - m_i \ddot{x}_i \big) \cdot \frac{\partial x_i}{\partial q^j} = 0,
+  \qquad j = 1, \dots, n .
+  $$
 
-We remove the Cartesian accelerations $\ddot{x}_i$ by rewriting their
-projection through the coordinate-independent **kinetic energy** $T$:
+  Following Lagrange in 1788 [\[2\]](#ch01-lagrange1788), we express every
+  allowed position $x_i(q)$ in the independent coordinates
+  $q = (q^1, \dots, q^n)$, so every allowed displacement takes the form
+  $\delta x_i = \sum_j \frac{\partial x_i}{\partial q^j}\, \delta q^j$
+  with arbitrary variations $\delta q^j$. Substituting this expansion into
+  [](#chapter01-eq-dalembert) and choosing one $\delta q^j$ nonzero at a
+  time forces each coordinate's coefficient to vanish.
 
-(chapter01-eq-identity)=
-$$
-\sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}
- = \frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
- - \frac{\partial T}{\partial q^j},
-\qquad T(q, \dot{q}) = \sum_i \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2 .
-$$
+- To remove Cartesian accelerations $m_i \ddot{x}_i$, we rewrite their
+  projection through the coordinate-independent **kinetic energy** $T$:
 
-Here $\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$
-expresses $T$ as a scalar function of $(q, \dot{q})$ that does not
-depend on Cartesian axes. Instead of computing centrifugal and Coriolis
-terms coordinate by coordinate, we write $T$ once and differentiate it.
-The proof is in the dropdown.
+  (chapter01-eq-identity)=
+  $$
+  \sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}
+   = \frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
+   - \frac{\partial T}{\partial q^j},
+  \qquad T(q, \dot{q}) = \sum_i \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2 .
+  $$
 
-:::{dropdown} Proof of the kinetic-energy identity
-Because $\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$
-is linear in $\dot{q}$, we have $\frac{\partial \dot{x}_i}{\partial
-\dot{q}^j} = \frac{\partial x_i}{\partial q^j}$. Exchanging time and
-coordinate derivatives gives $\frac{d}{dt} \frac{\partial x_i}{\partial
-q^j} = \frac{\partial \dot{x}_i}{\partial q^j}$. Differentiating $T$ with
-respect to $\dot{q}^j$ and $q^j$ yields
+  The proof is in the dropdown.
+  Here $\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$
+  expresses $T$ as a scalar function of $(q, \dot{q})$ that does not
+  depend on Cartesian axes. Instead of computing centrifugal and Coriolis
+  terms coordinate by coordinate, we write $T$ once and differentiate it.
 
-$$
-\frac{\partial T}{\partial \dot{q}^j}
- = \sum_i m_i \dot{x}_i \cdot \frac{\partial x_i}{\partial q^j}, \qquad
-\frac{\partial T}{\partial q^j}
- = \sum_i m_i \dot{x}_i \cdot \frac{\partial \dot{x}_i}{\partial q^j} .
-$$
+  :::{dropdown} Proof of the kinetic-energy identity
+  Because $\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$
+  is linear in $\dot{q}$, we have $\frac{\partial \dot{x}_i}{\partial
+  \dot{q}^j} = \frac{\partial x_i}{\partial q^j}$. Exchanging time and
+  coordinate derivatives gives $\frac{d}{dt} \frac{\partial x_i}{\partial
+  q^j} = \frac{\partial \dot{x}_i}{\partial q^j}$. Differentiating $T$ with
+  respect to $\dot{q}^j$ and $q^j$ yields
 
-Applying the product rule to the first expression gives
+  $$
+  \frac{\partial T}{\partial \dot{q}^j}
+   = \sum_i m_i \dot{x}_i \cdot \frac{\partial x_i}{\partial q^j}, \qquad
+  \frac{\partial T}{\partial q^j}
+   = \sum_i m_i \dot{x}_i \cdot \frac{\partial \dot{x}_i}{\partial q^j} .
+  $$
 
-$$
-\frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
- = \sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}
- + \sum_i m_i \dot{x}_i \cdot \frac{\partial \dot{x}_i}{\partial q^j} .
-$$
+  Applying the product rule to the first expression gives
 
-Subtracting $\frac{\partial T}{\partial q^j}$ yields
-[](#chapter01-eq-identity).
-:::
+  $$
+  \frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
+   = \sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}
+   + \sum_i m_i \dot{x}_i \cdot \frac{\partial \dot{x}_i}{\partial q^j} .
+  $$
 
-We remove the remaining Cartesian applied forces $F_i$ by splitting them
-into conservative forces from $V$ and **non-conservative** forces
-$F_i^{\mathrm{nc}}$:
+  Subtracting $\frac{\partial T}{\partial q^j}$ yields
+  [](#chapter01-eq-identity).
+  :::
 
-(chapter01-eq-split)=
-$$
-F_i = -\frac{\partial V}{\partial x_i} + F_i^{\mathrm{nc}}
-\quad \Longrightarrow \quad
-\sum_i F_i \cdot \frac{\partial x_i}{\partial q^j}
- = -\frac{\partial V}{\partial q^j} + f_j,
-\qquad f_j = \sum_i F_i^{\mathrm{nc}} \cdot \frac{\partial x_i}{\partial q^j} .
-$$
+- To remove Cartesian applied forces $F_i$, we split them into
+  conservative forces from $V$ and **non-conservative** forces
+  $F_i^{\mathrm{nc}}$:
 
-By the chain rule, the conservative forces contribute
-$-\frac{\partial V}{\partial q^j}$ once $V$ is written in terms of $q$,
-just as in Section 2. Non-conservative forces have no potential energy:
-a motor torque is chosen by a controller, and friction or damping
-dissipates work depending on the path taken. Their projection $f_j$ is
-the **generalized force** along coordinate $q^j$, giving the work of the
-non-conservative forces per unit change of $q^j$ (for a joint angle, the
-net motor minus friction torque at that joint).
+  (chapter01-eq-split)=
+  $$
+  F_i = -\frac{\partial V}{\partial x_i} + F_i^{\mathrm{nc}}
+  \quad \Longrightarrow \quad
+  \sum_i F_i \cdot \frac{\partial x_i}{\partial q^j}
+   = -\frac{\partial V}{\partial q^j} + f_j,
+  \qquad f_j = \sum_i F_i^{\mathrm{nc}} \cdot \frac{\partial x_i}{\partial q^j} .
+  $$
+
+  By the chain rule, the conservative forces contribute
+  $-\frac{\partial V}{\partial q^j}$ once $V$ is written in terms of $q$,
+  just as in Section 2. Non-conservative forces have no potential energy:
+  a motor torque is chosen by a controller, and friction or damping
+  dissipates work depending on the path taken. Their projection $f_j$ is
+  the **generalized force** along coordinate $q^j$, giving the work of the
+  non-conservative forces per unit change of $q^j$ (for a joint angle, the
+  net motor minus friction torque at that joint).
 
 Substituting [](#chapter01-eq-identity) and [](#chapter01-eq-split) into
 the coordinate form of d'Alembert's principle and setting $L = T - V$
