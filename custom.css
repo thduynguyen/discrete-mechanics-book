@@ -145,18 +145,22 @@ main h6 {
   scroll-margin-top: 5rem;
 }
 
-/* Immediate highlight when clicking a Contents outline item (even for headings
-   near the bottom of the page or already in view). */
-.myst-outline-list.myst-outline-manual
+/* Accurate scroll-spy + click highlight for the Contents outline, overriding
+   MyST's built-in IntersectionObserver highlight which jumps on scroll. */
+.myst-outline-list.myst-outline-managed
   .myst-outline-item-active:not(.myst-outline-item-selected) {
   color: inherit;
   border-left-color: var(--myst-color-border-strong);
   background-color: transparent;
 }
-.myst-outline-list.myst-outline-manual
+.myst-outline-list.myst-outline-managed
   .myst-outline-item-active:not(.myst-outline-item-selected) > a {
   color: var(--myst-color-text-tertiary);
   font-weight: 400;
+}
+.myst-outline-list.myst-outline-managed
+  .myst-outline-item-active:not(.myst-outline-item-selected) > a.pl-2 {
+  color: var(--myst-color-text);
 }
 .myst-outline-item.myst-outline-item-selected {
   color: var(--myst-color-active);
