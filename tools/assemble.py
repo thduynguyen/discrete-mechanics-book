@@ -200,6 +200,7 @@ def write_toc():
         "  # Readers' comments: loads the public Hypothesis client on every page.",
         "  plugins:",
         "    - plugins/hypothesis.mjs",
+        "    - plugins/outline-highlight.mjs",
         "  toc:",
         "    - file: index.md",
     ]

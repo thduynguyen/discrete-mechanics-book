@@ -133,3 +133,41 @@ html.dark .keys-0 .overflow-auto > table th:first-child,
 html.dark .keys-0 .overflow-auto > table td:first-child {
   border-right: none;
 }
+
+/* Offset anchor jumps below the sticky top bar so headings stay visible and
+   land inside the Contents outline's active-heading detection band. */
+main h1,
+main h2,
+main h3,
+main h4,
+main h5,
+main h6 {
+  scroll-margin-top: 5rem;
+}
+
+/* Immediate highlight when clicking a Contents outline item (even for headings
+   near the bottom of the page or already in view). */
+.myst-outline-list.myst-outline-manual
+  .myst-outline-item-active:not(.myst-outline-item-selected) {
+  color: inherit;
+  border-left-color: var(--myst-color-border-strong);
+  background-color: transparent;
+}
+.myst-outline-list.myst-outline-manual
+  .myst-outline-item-active:not(.myst-outline-item-selected) > a {
+  color: var(--myst-color-text-tertiary);
+  font-weight: 400;
+}
+.myst-outline-item.myst-outline-item-selected {
+  color: var(--myst-color-active);
+  border-left-color: var(--myst-color-active);
+  background-color: var(--myst-color-active-surface);
+}
+.myst-outline-item.myst-outline-item-selected > a {
+  color: var(--myst-color-active);
+  font-weight: 700;
+}
+html.dark .myst-outline-item.myst-outline-item-selected > a {
+  color: var(--myst-color-text);
+}
+

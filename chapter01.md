@@ -20,17 +20,18 @@ virtual work and coordinate-independent scalar energies to eliminate
 unknown constraint forces and handle any mechanism uniformly.
 
 In this chapter, we derive Lagrange's equations, the modern robotics
-standard that resolves Newton's problems yet breaks conservation laws
-during discrete-time integration. Starting from $F = ma$, virtual work
-and potential energy eliminate ideal constraint forces in statics, and
-d'Alembert's principle with kinetic energy extends that elimination to
-motion in arbitrary independent coordinates. Testing two Euler schemes
-on a frictionless pendulum then shows why discretizing Lagrange's
-equations directly fails to preserve energy—the problem that
-[Chapter 2](chapter02.md) solves through variational principles. We
-assume Newton's second law and multivariable calculus including
-Jacobians. Readers familiar with virtual work and Lagrange's equations
-can proceed to [Chapter 2](chapter02.md).
+standard that resolves Newton's problems yet can corrupt predicted
+states during discrete-time integration. Starting from $F = ma$, virtual
+work and potential energy eliminate ideal constraint forces in statics,
+and d'Alembert's principle with kinetic energy extends that elimination
+to motion in arbitrary independent coordinates. Testing two Euler
+schemes on a frictionless pendulum then shows how discretizing
+Lagrange's equations directly can break energy conservation and distort
+positions and velocities—the problem that [Chapter 2](chapter02.md)
+addresses through variational principles. We assume Newton's second law
+and multivariable calculus including Jacobians. Readers familiar with
+virtual work and Lagrange's equations can proceed to
+[Chapter 2](chapter02.md).
 
 ## 1. Newton's second law and its two problems
 
@@ -530,18 +531,22 @@ and $V$ eliminate both continuous obstacles of Section 1.
 ## 4. The computational problem of Lagrange's equations
 
 Lagrange's equations [](#chapter01-eq-lagrange) are the industry standard
-in robotics simulators, yet turning them into finite time steps can
-inject fake energy. A computer cannot solve continuous differential
-equations directly, so engines such as MuJoCo [\[3\]](#ch01-mujoco) and
-Drake must discretize [](#chapter01-eq-lagrange)—approximating time
-derivatives to advance the state across discrete steps of size $h$.
-Discretizing the differential equation directly breaks physical
-conservation laws: a frictionless mechanism can gain energy that is not
-there and blow up, or lose momentum it should keep. Below, we compare
-two first-order schemes on the frictionless pendulum
-[](#chapter01-eq-pendulum-theta) ($f = 0$) that differ by a single
-variable index, showing why the differential equation alone cannot guide
-discretization.
+in robotics simulators, yet discretizing them directly can corrupt
+predicted positions and velocities. A simulator's goal is to predict
+accurate positions and velocities over time, not merely to track energy.
+Because a computer cannot solve continuous differential equations
+directly, engines such as MuJoCo [\[3\]](#ch01-mujoco) and Drake must
+discretize [](#chapter01-eq-lagrange), approximating time derivatives
+across finite steps of size $h$. Direct ODE discretization gives no
+guarantee of preserving conservation laws: explicit schemes can inject
+fake energy so positions overshoot and velocities blow up, whereas
+implicit schemes can artificially damp motion away. Existing engines
+manage these artifacts through small time steps and hand-picked schemes,
+yet the differential equation alone offers no systematic rule for
+choosing an accurate discretization. Below, we compare two first-order
+schemes on the frictionless pendulum [](#chapter01-eq-pendulum-theta)
+($f = 0$) that differ by a single variable index, showing why the
+differential equation alone cannot guide discretization.
 
 Evaluating both pendulum derivatives at the start of the time step $h$
 gives the **explicit Euler method**:
