@@ -208,7 +208,7 @@ encoding gravity and springs in $V(q)$. Readers who already know how
 virtual work and potential energy lead to [](#chapter01-eq-statics) can
 skip to Section 3.
 
-### Eliminating constraint forces by virtual work
+### 2.1 Eliminating constraint forces by virtual work
 
 We can remove constraint forces from the equations by noting that their
 projections along allowed directions of motion sum to zero. For a
@@ -283,7 +283,7 @@ forces. Unknown contact and Coulomb friction forces are kept as explicit
 unknowns and solved alongside the motion using friction-cone laws in
 Part IV.
 
-### Switching to independent coordinates through potential energy
+### 2.2 Switching to independent coordinates through potential energy
 
 Equation [](#chapter01-eq-virtual-work) removes ideal constraint forces,
 yet still uses Cartesian forces $F_i$ and displacements $\delta x_i$,
@@ -300,8 +300,12 @@ such as $V(z) = mgz$ above a floor. Moving from $x_0$ to $x_1$ therefore
 does work $V(x_0) - V(x_1)$, because going from $x_0$ to the reference
 via $x_1$ must match going directly. For an infinitesimal virtual
 displacement $\delta x_i$, this decrease in total potential energy
-equals the total virtual work of all conservative forces, giving
-$\sum_i F_i^{\mathrm{c}} \cdot \delta x_i = -\delta V$.
+equals the total virtual work of all conservative forces:
+
+(chapter01-eq-potential-work)=
+$$
+\sum_i F_i^{\mathrm{c}} \cdot \delta x_i = -\delta V .
+$$
 
 Writing $-\delta V$ in independent coordinates $q$ turns
 [](#chapter01-eq-virtual-work) directly into the equilibrium law

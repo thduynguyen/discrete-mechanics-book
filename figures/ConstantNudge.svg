@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 390" width="860" height="390" role="img" aria-labelledby="title desc">
+  <title id="title">A constant nudge changes neither the velocities nor the shape</title>
+  <desc id="desc">Left: position against time for one particle; the nudged path is the actual path shifted by the same amount at every time, and the velocity arrows on both are equal. Right: a robot of three links with a spring, and a dashed copy shifted by the same arrow at every joint; the spring has the same length in both.</desc>
+  <rect width="860" height="390" fill="#ffffff"/>
+  <rect x="30.00" y="60.00" width="380.00" height="275.00" fill="#fafbfc" stroke="#d0d7de" stroke-width="1.0"/>
+  <text x="220.00" y="24.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">One particle over time</text>
+  <polyline points="30.00,190.62 34.75,188.07 39.50,185.55 44.25,183.08 49.00,180.66 53.75,178.27 58.50,175.93 63.25,173.63 68.00,171.38 72.75,169.16 77.50,166.99 82.25,164.87 87.00,162.78 91.75,160.74 96.50,158.74 101.25,156.79 106.00,154.88 110.75,153.01 115.50,151.18 120.25,149.40 125.00,147.66 129.75,145.96 134.50,144.30 139.25,142.69 144.00,141.12 148.75,139.60 153.50,138.12 158.25,136.68 163.00,135.28 167.75,133.93 172.50,132.62 177.25,131.35 182.00,130.12 186.75,128.94 191.50,127.80 196.25,126.71 201.00,125.66 205.75,124.65 210.50,123.68 215.25,122.76 220.00,121.88 224.75,121.04 229.50,120.24 234.25,119.49 239.00,118.78 243.75,118.12 248.50,117.49 253.25,116.91 258.00,116.38 262.75,115.88 267.50,115.43 272.25,115.02 277.00,114.66 281.75,114.33 286.50,114.05 291.25,113.82 296.00,113.63 300.75,113.47 305.50,113.37 310.25,113.30 315.00,113.28 319.75,113.30 324.50,113.37 329.25,113.47 334.00,113.62 338.75,113.82 343.50,114.05 348.25,114.33 353.00,114.66 357.75,115.02 362.50,115.43 367.25,115.88 372.00,116.38 376.75,116.91 381.50,117.49 386.25,118.12 391.00,118.78 395.75,119.49 400.50,120.24 405.25,121.04 410.00,121.88" fill="none" stroke="#57606a" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+  <polyline points="30.00,293.75 34.75,291.19 39.50,288.68 44.25,286.21 49.00,283.78 53.75,281.40 58.50,279.05 63.25,276.76 68.00,274.50 72.75,272.29 77.50,270.12 82.25,267.99 87.00,265.91 91.75,263.87 96.50,261.87 101.25,259.91 106.00,258.00 110.75,256.13 115.50,254.30 120.25,252.52 125.00,250.78 129.75,249.08 134.50,247.43 139.25,245.82 144.00,244.25 148.75,242.72 153.50,241.24 158.25,239.80 163.00,238.41 167.75,237.05 172.50,235.74 177.25,234.47 182.00,233.25 186.75,232.07 191.50,230.93 196.25,229.83 201.00,228.78 205.75,227.77 210.50,226.80 215.25,225.88 220.00,225.00 224.75,224.16 229.50,223.37 234.25,222.62 239.00,221.91 243.75,221.24 248.50,220.62 253.25,220.04 258.00,219.50 262.75,219.01 267.50,218.55 272.25,218.15 277.00,217.78 281.75,217.46 286.50,217.18 291.25,216.94 296.00,216.75 300.75,216.60 305.50,216.49 310.25,216.43 315.00,216.41 319.75,216.43 324.50,216.49 329.25,216.60 334.00,216.75 338.75,216.94 343.50,217.18 348.25,217.46 353.00,217.78 357.75,218.15 362.50,218.55 367.25,219.01 372.00,219.50 376.75,220.04 381.50,220.62 386.25,221.24 391.00,221.91 395.75,222.62 400.50,223.37 405.25,224.16 410.00,225.00" fill="none" stroke="#1a4fa0" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="68.00" y1="274.50" x2="68.00" y2="183.38" stroke="#cf222e" stroke-width="2.6"/>
+  <polygon points="68.00,172.38 72.95,183.38 63.05,183.38" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="163.00" y1="238.41" x2="163.00" y2="147.28" stroke="#cf222e" stroke-width="2.6"/>
+  <polygon points="163.00,136.28 167.95,147.28 158.05,147.28" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="353.00" y1="217.78" x2="353.00" y2="126.66" stroke="#cf222e" stroke-width="2.6"/>
+  <polygon points="353.00,115.66 357.95,126.66 348.05,126.66" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="163.00" y1="238.41" x2="252.19" y2="212.59" stroke="#24292f" stroke-width="2.4"/>
+  <polygon points="261.80,209.81 253.45,216.91 250.94,208.26" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="265.80" y="201.81" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">ẋ<tspan font-size="72%" dy="4">i</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <line x1="163.00" y1="135.28" x2="252.19" y2="109.46" stroke="#24292f" stroke-width="2.4"/>
+  <polygon points="261.80,106.68 253.45,113.78 250.94,105.14" fill="#24292f" stroke="#24292f" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="265.80" y="98.68" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="bold" text-anchor="start">ẋ<tspan font-size="72%" dy="4">i</tspan><tspan dy="-4">&#8203;</tspan></text>
+  <text x="77.00" y="227.94" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">ε</text>
+  <text x="90.00" y="227.94" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">a</text>
+  <line x1="89.00" y1="213.94" x2="97.00" y2="213.94" stroke="#cf222e" stroke-width="1.4"/>
+  <polygon points="102.00,213.94 97.00,216.19 97.00,211.69" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="265.60" y="248.73" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">actual path</text>
+  <text x="334.00" y="99.62" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">nudged path</text>
+  <text x="30.00" y="50.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="start">position</text>
+  <text x="220.00" y="359.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">time</text>
+  <rect x="450.00" y="60.00" width="380.00" height="275.00" fill="#fafbfc" stroke="#d0d7de" stroke-width="1.0"/>
+  <text x="640.00" y="24.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="15" font-weight="bold" text-anchor="middle">The whole robot at one time</text>
+  <polyline points="650.00,200.00 675.28,186.91 687.22,198.50 692.78,182.83 704.72,194.42 710.28,178.75 722.22,190.34 727.78,174.66 739.72,186.25 745.28,170.58 757.22,182.17 762.78,166.50 774.72,178.09 800.00,165.00" fill="none" stroke="#1e7b34" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="650.00,200.00 615.00,130.00 700.00,100.00 800.00,165.00" fill="none" stroke="#57606a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="6 4"/>
+  <polyline points="540.00,305.00 565.28,291.91 577.22,303.50 582.78,287.83 594.72,299.42 600.28,283.75 612.22,295.34 617.78,279.66 629.72,291.25 635.28,275.58 647.22,287.17 652.78,271.50 664.72,283.09 690.00,270.00" fill="none" stroke="#1e7b34" stroke-width="2.0" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="540.00,305.00 505.00,235.00 590.00,205.00 690.00,270.00" fill="none" stroke="#1a4fa0" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="540.00" y1="305.00" x2="642.04" y2="207.60" stroke="#cf222e" stroke-width="2.4"/>
+  <polygon points="650.00,200.00 645.46,211.18 638.63,204.01" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="505.00" y1="235.00" x2="607.04" y2="137.60" stroke="#cf222e" stroke-width="2.4"/>
+  <polygon points="615.00,130.00 610.46,141.18 603.63,134.01" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="590.00" y1="205.00" x2="692.04" y2="107.60" stroke="#cf222e" stroke-width="2.4"/>
+  <polygon points="700.00,100.00 695.46,111.18 688.63,104.01" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <line x1="690.00" y1="270.00" x2="792.04" y2="172.60" stroke="#cf222e" stroke-width="2.4"/>
+  <polygon points="800.00,165.00 795.46,176.18 788.63,169.01" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <circle cx="540.00" cy="305.00" r="6.00" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+  <circle cx="650.00" cy="200.00" r="6.00" fill="#ffffff" stroke="#57606a" stroke-width="2"/>
+  <circle cx="505.00" cy="235.00" r="6.00" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+  <circle cx="615.00" cy="130.00" r="6.00" fill="#ffffff" stroke="#57606a" stroke-width="2"/>
+  <circle cx="590.00" cy="205.00" r="6.00" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+  <circle cx="700.00" cy="100.00" r="6.00" fill="#ffffff" stroke="#57606a" stroke-width="2"/>
+  <circle cx="690.00" cy="270.00" r="6.00" fill="#1a4fa0" stroke="#1a4fa0" stroke-width="1.5"/>
+  <circle cx="800.00" cy="165.00" r="6.00" fill="#ffffff" stroke="#57606a" stroke-width="2"/>
+  <text x="518.00" y="172.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">ε</text>
+  <text x="531.00" y="172.00" fill="#cf222e" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="bold" text-anchor="start">a</text>
+  <line x1="530.00" y1="158.00" x2="538.00" y2="158.00" stroke="#cf222e" stroke-width="1.4"/>
+  <polygon points="543.00,158.00 538.00,160.25 538.00,155.75" fill="#cf222e" stroke="#cf222e" stroke-width="0.5" stroke-linejoin="round"/>
+  <text x="625.00" y="322.00" fill="#1a4fa0" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">actual robot</text>
+  <text x="765.00" y="100.00" fill="#57606a" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="14" font-weight="bold" text-anchor="middle">nudged robot</text>
+  <text x="640.00" y="359.00" fill="#24292f" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="13" font-weight="normal" text-anchor="middle">space</text>
+</svg>

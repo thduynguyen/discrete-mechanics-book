@@ -9,60 +9,412 @@ numbering:
 **This book is a work in progress.** It is still being written and revised: its content is incomplete and may contain errors.
 :::
 
-Lagrange's equations from [Chapter 1](chapter01.md) are the modern
-standard in robotics simulators, yet discretizing them directly fails
-to preserve conservation laws. Engines such as MuJoCo and Drake build
-their dynamics on Lagrange's equations, and as Section 4 of
-[Chapter 1](chapter01.md) showed, two first-order schemes of identical
-local accuracy—explicit Euler and semi-implicit Euler—produce opposite
-long-term behavior on the same frictionless pendulum. Because the
-differential equation alone does not encode the structure responsible
-for conservation of energy and momentum, discretizing the ODE forces
-simulator designers to rely on trial and error, which breaks down for
-rotations, joints and contact.
+Discretizing Lagrange's equations directly can make a simulator predict
+wrong motions, because nothing guarantees that it conserves momentum or
+energy. In the true motion, momentum changes only through external forces,
+and energy only through forces such as motors and friction. A simulator
+that violates these laws predicts wrong positions and velocities: false
+energy gain can make velocities grow until the simulation blows up, false
+energy loss makes a swinging robot arm stop too early, and false momentum
+makes a floating robot drift without a push. In Section 4 of
+[Chapter 1](chapter01.md), explicit Euler and semi-implicit Euler
+approximated the same differential equation to the same order, yet
+explicit Euler pumped energy into a frictionless pendulum until its swing
+more than doubled. Engines such as MuJoCo and Drake manage such errors
+through small time steps and hand-picked schemes. To choose a scheme
+systematically, we must know where conservation comes from and make sure
+that discretization keeps it.
 
-In this book, we fix that problem by building integrators from
-Hamilton's variational principle and the Lagrange-d'Alembert principle
-rather than from Lagrange's equations. Following
-Marsden and West [\[1\]](#ch02-marsden2001), discretizing the action
-$S \approx S_d$ and enforcing $\delta S_d = 0$ preserves the variational
-structure in discrete time, so the resulting simulator inherits discrete
-conservation laws—exact momentum balance, symplecticity and bounded
-energy—automatically, as [Chapter 3](chapter03.md) proves. Below,
-Section 1 introduces Hamilton's principle and derives semi-implicit Euler
-directly from a discrete action; Section 2 adds non-conservative forces
-via the Lagrange-d'Alembert principle and verifies coordinate
-invariance; and Section 3 derives conjugate momentum, Noether's theorem
-and energy balance from the action's boundary term. We assume
-[Chapter 1](chapter01.md) and integration by parts. Readers familiar
-with Hamilton's principle, the Lagrange-d'Alembert principle and
-Noether's theorem can proceed to [Chapter 3](chapter03.md).
+In this chapter, we trace momentum conservation to a principle about
+whole trajectories that remains usable in discrete time. We start from
+$\dot{p} = F$ and [d'Alembert's principle](#chapter01-eq-dalembert), and find that the change of
+momentum over a time interval equals the change of one scalar, the time
+integral of $L = T - V$. Marsden and West [\[1\]](#ch02-marsden2001)
+discretize that scalar instead of the differential equation. As
+[Chapter 3](chapter03.md) shows, the resulting integrators conserve
+momentum exactly when the discretization keeps the symmetry behind it,
+and their energy error stays bounded for small enough steps. Section 1
+derives the scalar and Hamilton's principle, Section 2 adds
+non-conservative forces, and Section 3 derives the momentum and energy
+balances in any coordinates. We assume [Chapter 1](chapter01.md) and
+integration by parts. Readers who know Hamilton's principle, the
+Lagrange-d'Alembert principle and Noether's theorem can proceed to
+[Chapter 3](chapter03.md).
 
 ## 1. Hamilton's principle
 
-[Chapter 1](chapter01.md) showed that Lagrange's equations hold at a
-single instant and cannot distinguish a structure-preserving
-discretization from an unstable one. To derive integrators that respect
-conservation laws systematically, we need a variational formulation
-whose structure survives discretization. Drawing on Fermat's
-stationary-time principle in optics, Hamilton formulated that principle
-in 1834 for systems with conservative forces only [\[2\]](#ch02-lanczos1970).
+To build a simulator that conserves momentum, we first find what makes
+momentum constant in continuous time. Lagrange's equations describe
+motion at one instant, whereas a simulator must carry momentum across a
+whole time step. In this section, we therefore turn momentum conservation
+into a statement about a time interval, in four steps: we recall why
+momentum is constant without force, define the variation $\delta$ of a
+path, express the rate of change of momentum through $L$ by d'Alembert's
+principle, and integrate over time. The result is
+Hamilton's principle [](#chapter02-eq-hamilton), which we then discretize
+to obtain semi-implicit Euler. Readers who know Hamilton's principle can
+skip to [the integrator](#chapter02-sec-integrator).
 
-Hamilton's principle replaces the instantaneous equation of motion with
-a single scalar over an entire trajectory, the **action** $S[q]$:
+### 1.1 Why momentum is conserved
+
+Newton's second law says that only a force can change the momentum
+$p = m \dot{x}$ of a body:
+
+(chapter02-eq-newton-momentum)=
+$$
+\dot{p} = m \ddot{x} = F .
+$$
+
+Without force, the momentum of the body has zero rate of change and stays
+constant:
+
+$$
+F = 0
+\quad \Longrightarrow \quad
+\dot{p} = 0
+\quad \Longrightarrow \quad
+p \ \text{is constant} .
+$$
+
+A puck on frictionless ice keeps its velocity because nothing pushes it
+along the ice. For several bodies, the forces they exert on each other
+cancel in pairs, so their total momentum changes only through external
+forces. A simulated robot that floats at rest in empty space should not
+start to drift or spin on its own; otherwise, it would break Newton's
+law.
+
+Applying [](#chapter02-eq-newton-momentum) to each body of a robot brings
+back the unknown constraint forces of [Chapter 1](chapter01.md). The
+force on each link includes the forces at its joints, which
+$\dot{p} = F$ alone does not determine.
+[D'Alembert's principle](#chapter01-eq-dalembert) removed those forces,
+so we use it to find the momentum that is conserved.
+
+### 1.2 Variations of a path
+
+To show that momentum is constant, we must compare it at different times.
+D'Alembert's principle works at a single instant: it tests the forces with
+a displacement $\delta x$ at that instant only. We therefore need a
+displacement $\delta x(t)$ at every time along the motion, and a rule for
+how it changes the velocity and the energy. This subsection defines both
+through one derivative, $\delta$. Readers who know variations can skip to
+[Section 1.3](#chapter02-sec-momentum).
+
+:::{figure} figures/PathVariation.svg
+:label: fig-path-variation
+:alt: Position against time for an actual path, drawn solid, and three nudged paths, drawn dashed above it. At one time t, a vertical arrow labelled epsilon delta x leads from the actual path to the outermost nudged path. Arrows along the two paths show their velocities, and the nudged path is steeper.
+
+Nudging the actual path $x$ (blue) gives a family of nearby paths
+$x_\varepsilon$ (dashed), which lie farther away as the size $\varepsilon$ of
+the nudge grows. At a fixed time $t$, the nudge displaces the system by
+$\varepsilon\, \delta x$ (red), from $x(t)$ to $x_\varepsilon(t)$. The nudged
+path has a different slope there, so the velocity (black) also changes, from
+$\dot{x}$ to $\dot{x} + \varepsilon\, \delta \dot{x}$.
+:::
+
+We displace a moving system by nudging its whole path $x(t)$ along a chosen
+function $\eta(t)$ ([](#fig-path-variation)), which also nudges its velocity:
+
+(chapter02-eq-nudge)=
+$$
+x_\varepsilon(t) = x(t) + \varepsilon\, \eta(t)
+\quad \Longrightarrow \quad
+\dot{x}_\varepsilon(t) = \dot{x}(t) + \varepsilon\, \dot{\eta}(t) .
+$$
+
+The function $\eta(t)$ gives the direction of the nudge at each time, and
+the number $\varepsilon$ gives its size. At $\varepsilon = 0$, we recover
+the original path.
+
+The **variation** $\delta A$ of any quantity $A$ is its rate of change as
+the nudge grows from zero:
+
+(chapter02-eq-delta)=
+$$
+\delta A = \frac{d}{d\varepsilon} A[x_\varepsilon] \Big|_{\varepsilon = 0} .
+$$
+
+Applying this definition to [](#chapter02-eq-nudge) gives the variations of
+position and velocity:
+
+(chapter02-eq-delta-velocity)=
+$$
+\delta x = \eta, \qquad
+\delta \dot{x} = \dot{\eta} = \frac{d}{dt} \delta x .
+$$
+
+The displacement $\delta x$ is thus the nudge itself, and the variation of
+the velocity is the time derivative of $\delta x$.
+
+:::{dropdown} How $\delta$ differs from the time derivative
+The variation $\delta$ crosses from one path to another, whereas the time
+derivative $\frac{d}{dt}$ follows a single path ([](#fig-path-variation)).
+The time derivative compares one path at two times, with $\varepsilon$
+fixed. The variation compares two neighbouring paths at one time, with $t$
+fixed. Because $t$ and $\varepsilon$ vary independently, the two derivatives
+can be taken in either order, which is why
+$\delta \dot{x} = \frac{d}{dt} \delta x$. As a derivative, $\delta$ also
+obeys the sum, product and chain rules.
+:::
+
+Replacing $\eta$ by $\delta x$ in [](#chapter02-eq-nudge) writes the nudged
+path and its velocity in terms of variations:
+
+(chapter02-eq-nudged)=
+$$
+x_\varepsilon = x + \varepsilon\, \delta x, \qquad
+\dot{x}_\varepsilon = \dot{x} + \varepsilon\, \delta \dot{x} .
+$$
+
+To compute the variation of any quantity, we substitute these two formulas
+into it and differentiate with respect to $\varepsilon$. For a constrained
+system such as a pendulum, we nudge the angle instead of the position, and
+the same rules hold; the dropdown shows why.
+
+:::{dropdown} Variations of a constrained system
+A straight nudge $x + \varepsilon\, \eta$ would pull a pendulum bob off its
+circle, whereas nudging its angle to $\theta + \varepsilon\, \delta\theta$
+keeps the bob on it. For the bob at
+$x = (\ell \sin\theta, -\ell \cos\theta)$, the definition
+[](#chapter02-eq-delta) and the chain rule give
+
+$$
+\delta x
+ = \frac{d}{d\varepsilon}
+   \begin{pmatrix}
+   \ell \sin(\theta + \varepsilon\, \delta\theta) \\
+   -\ell \cos(\theta + \varepsilon\, \delta\theta)
+   \end{pmatrix} \Big|_{\varepsilon = 0}
+ = \begin{pmatrix} \ell \cos\theta \\ \ell \sin\theta \end{pmatrix}
+   \delta\theta .
+$$
+
+This $\delta x$ is tangent to the circle, which is the allowed direction of
+[Chapter 1](chapter01.md). The rule
+$\delta \dot{x} = \frac{d}{dt} \delta x$ still holds, because the
+derivatives in $\varepsilon$ and $t$ can be taken in either order. Because
+the circle bends away from its tangent, [](#chapter02-eq-nudged) gains
+terms in $\varepsilon^2$ and higher. Their derivatives vanish at
+$\varepsilon = 0$, so they change no variation.
+:::
+
+(chapter02-sec-momentum)=
+### 1.3 Momentum from d'Alembert's principle
+
+With variations defined, we can find how the momentum of a whole robot
+changes without computing its joint forces. The law $\dot{p} = F$ cannot
+tell us, because it needs the joint forces on every link. In this
+subsection, we use d'Alembert's principle to express the change of momentum
+through one scalar, the Lagrangian $L = T - V$. The result is
+[](#chapter02-eq-momentum-rate), which [Section 1.4](#chapter02-sec-interval)
+integrates over a time step.
+
+To remove the joint forces from [](#chapter02-eq-newton-momentum),
+[d'Alembert's principle](#chapter01-eq-dalembert) of Chapter 1 projects
+Newton's law onto an allowed displacement $\delta x$:
+
+(chapter02-eq-dalembert)=
+$$
+\sum_i \big( F_i - m_i \ddot{x}_i \big) \cdot \delta x_i = 0
+\qquad \text{for every allowed displacement } \delta x_i .
+$$
+
+Here $i$ runs over all particles of all bodies in the system, and $F_i$ is
+the applied force on particle $i$, such as gravity. The dot product with
+$\delta x_i$ is the projection: it keeps the component along $\delta x_i$,
+scaled by the length of $\delta x_i$. We sum over all particles because
+ideal constraint forces do zero virtual work only in total: a joint pushes
+on two links with equal and opposite forces, which cancel only when both
+links are counted.
+
+Under conservative forces, the momentum projected onto the same displacement
+changes at the rate $\delta L$, as we derive in the dropdown below:
+
+(chapter02-eq-momentum-rate)=
+$$
+\frac{d}{dt} \Big( \sum_i m_i \dot{x}_i \cdot \delta x_i \Big)
+ = \delta T - \delta V = \delta L .
+$$
+
+The sum $\sum_i m_i \dot{x}_i \cdot \delta x_i$ is a scalar, the momentum of
+the system along the displacement $\delta x$. On the right are the variations
+[](#chapter02-eq-delta) of $T$, $V$ and $L = T - V$. The term
+$-\delta V$ is the projected conservative force, and $\delta T$ accounts for
+a displacement $\delta x$ that changes over time and is zero when $\delta x$
+is constant. Non-conservative forces like motor torques and friction have no
+potential energy, so we leave them out here and restore them in Section 2.
+
+For a falling ball, [](#chapter02-eq-momentum-rate) is Newton's law. Let $x$
+be the height of the ball, with $L = \tfrac{1}{2} m \dot{x}^2 - m g x$, and
+nudge it upward by the constant $\delta x = 1$. The projected momentum is
+$m \dot{x}$. The nudge leaves the velocity unchanged, so $\delta T = 0$, and
+it raises the potential energy at the rate $\delta V = m g$. Equation
+[](#chapter02-eq-momentum-rate) therefore reads
+$\frac{d}{dt} (m \dot{x}) = -m g$, where the right side is the force of
+gravity.
+
+:::{dropdown} Derivation of the rate of change of momentum
+We expand the left side of [](#chapter02-eq-momentum-rate) by the product
+rule and show that its two terms equal $\delta T$ and $-\delta V$:
+
+(chapter02-eq-inertia-momentum)=
+$$
+\frac{d}{dt} \Big( \sum_i m_i \dot{x}_i \cdot \delta x_i \Big)
+ = \underbrace{\sum_i m_i \dot{x}_i \cdot \delta \dot{x}_i}_{\text{displacement changes}}
+ + \underbrace{\sum_i m_i \ddot{x}_i \cdot \delta x_i}_{\text{particles accelerate}} .
+$$
+
+The first term is $\delta T$, the variation of the kinetic energy:
+
+(chapter02-eq-delta-t)=
+$$
+\begin{aligned}
+\delta T
+ &= \frac{d}{d\varepsilon} T[x_\varepsilon] \Big|_{\varepsilon = 0}
+  = \frac{d}{d\varepsilon} \sum_i \tfrac{1}{2} m_i
+    \lVert \dot{x}_i + \varepsilon\, \delta \dot{x}_i \rVert^2
+    \Big|_{\varepsilon = 0} \\
+ &= \frac{d}{d\varepsilon} \Big(
+    \sum_i \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2
+  + \varepsilon \sum_i m_i \dot{x}_i \cdot \delta \dot{x}_i
+  + \varepsilon^2 \sum_i \tfrac{1}{2} m_i \lVert \delta \dot{x}_i \rVert^2
+    \Big) \Big|_{\varepsilon = 0} \\
+ &= \sum_i m_i \dot{x}_i \cdot \delta \dot{x}_i .
+\end{aligned}
+$$
+
+The first line substitutes the nudged velocity from
+[](#chapter02-eq-nudged), and the second expands the square. Differentiating
+then keeps only the coefficient of $\varepsilon$: the first sum does not
+depend on $\varepsilon$, and the derivative of the last is proportional to
+$\varepsilon$, which is zero at $\varepsilon = 0$.
+
+The second term is the virtual work of the conservative forces
+$F_i^{\mathrm{c}}$, by d'Alembert's principle [](#chapter02-eq-dalembert)
+with $F_i = F_i^{\mathrm{c}}$:
+
+(chapter02-eq-inertia-force)=
+$$
+\sum_i m_i \ddot{x}_i \cdot \delta x_i
+ = \sum_i F_i^{\mathrm{c}} \cdot \delta x_i .
+$$
+
+Equation [](#chapter01-eq-potential-work) of Chapter 1 then replaces that
+virtual work by $-\delta V$, the potential energy that the forces use up:
+
+(chapter02-eq-inertia-work)=
+$$
+\sum_i m_i \ddot{x}_i \cdot \delta x_i = -\delta V .
+$$
+
+Adding the two terms of [](#chapter02-eq-inertia-momentum) gives
+$\delta T - \delta V = \delta (T - V)$, which proves
+[](#chapter02-eq-momentum-rate).
+:::
+
+As a check, [](#chapter02-eq-momentum-rate) must reproduce the constant
+total momentum of a robot floating in empty space. Nudge the whole robot in one
+direction, so that every particle moves by the same constant vector,
+$\delta x_i = \vec{a}$ ([](#fig-constant-nudge)):
+
+:::{figure} figures/ConstantNudge.svg
+:label: fig-constant-nudge
+:alt: Left: position against time for one particle. The nudged path, dashed, is the actual path shifted up by the same amount at every time, and the velocity arrows on the two paths are parallel and equally long. Right: a robot of three links with a spring between its two ends, and a dashed copy shifted by the same arrow at every joint. The spring has the same length in both.
+
+A constant nudge shifts everything by the same vector
+$\varepsilon\, \vec{a}$ (red). Left: the nudged path of each particle is
+parallel to its actual path, so the velocity $\dot{x}_i$ (black) is the same
+on both. Right: at any one time, the robot moves without changing shape, so
+its spring (green) keeps its length.
+:::
+
+Two things stay the same:
+
+- The velocities do not change, because $\delta \dot{x}_i = \frac{d}{dt}
+  \vec{a} = 0$. Hence $\delta T = 0$.
+- The potential energy does not change, because there is no gravity and
+  the springs inside the robot keep their lengths. Hence $\delta V = 0$.
+
+The right side of [](#chapter02-eq-momentum-rate) is therefore zero, which
+leaves
+
+$$
+\frac{d}{dt} \Big( \sum_i m_i \dot{x}_i \cdot \vec{a} \Big) = 0
+\quad \Longrightarrow \quad
+\sum_i m_i \dot{x}_i \ \text{is constant},
+$$
+
+because $\vec{a}$ can point in any direction. This agrees with
+[Section 1.1](#chapter02-eq-newton-momentum), where the forces between
+bodies cancelled in pairs.
+
+A different nudge gives a different conserved momentum. Rotate the whole
+floating robot about the origin, with a constant vector $\vec{\omega}$ along
+the rotation axis, so that $\delta x_i = \vec{\omega} \times x_i$. The
+rotation turns every velocity without changing its length, and it keeps the
+length of every spring, so again $\delta T = \delta V = 0$. Equation
+[](#chapter02-eq-momentum-rate) then gives
+
+$$
+\begin{aligned}
+&\frac{d}{dt} \Big( \sum_i m_i \dot{x}_i \cdot
+  (\vec{\omega} \times x_i) \Big)
+ = \frac{d}{dt} \Big( \vec{\omega} \cdot
+   \sum_i x_i \times m_i \dot{x}_i \Big) = 0 \\
+&\quad \Longrightarrow \quad
+\sum_i x_i \times m_i \dot{x}_i \ \text{is constant},
+\end{aligned}
+$$
+
+which is conservation of angular momentum. In general, if a nudge leaves
+$L$ unchanged, the momentum along that nudge is constant.
+
+For a simulator, the first gain is that the single scalar $L$ determines
+how conservative forces change momentum. If a nudge does change $L$, as a
+vertical nudge does under gravity, then $\delta L$ is the rate at which the
+momentum along it changes. In both cases, no joint force appears.
+
+The second gain is that $L$ has the same value in any coordinates. As in
+[Chapter 1](#chapter01-eq-lagrange), $T$ and $V$ are properties of the
+motion: the kinetic energy of a pendulum is one number, whether we compute
+it from $\dot{x}$ or from $\dot{\theta}$. The variation $\delta L$ is
+therefore also the same, so a simulator can nudge independent coordinates
+$q$, such as joint angles, instead of positions $x$. Every such nudge is an
+allowed displacement.
+
+(chapter02-sec-interval)=
+### 1.4 From one instant to a time interval
+
+Integrating [](#chapter02-eq-momentum-rate) from $t_0$ to $t_1$ gives the
+change of momentum over the interval that a simulator must cross:
+
+(chapter02-eq-interval)=
+$$
+\Big[ \sum_i m_i \dot{x}_i \cdot \delta x_i \Big]_{t_0}^{t_1}
+ = \int_{t_0}^{t_1} \delta L\, dt
+ = \delta \int_{t_0}^{t_1} L\, dt .
+$$
+
+The left side, called the **boundary term**, is the momentum along
+$\delta x$ at the end of the interval minus that at the start. The right
+side is the variation of a single number. If a displacement
+leaves that number unchanged, the momentum along it is the same at both
+ends.
+
+The integral $\int L\, dt$ on the right side is defined as the **action**
+$S[q]$, written here in independent coordinates $q$:
 
 (chapter02-eq-action)=
 $$
 S[q] = \int_{t_0}^{t_1} L\big(q(t), \dot{q}(t)\big)\, dt .
 $$
 
-The brackets in $S[q]$ emphasize that $S$ takes an entire path $q(t)$ on
-$[t_0, t_1]$ as input and returns one number with units of energy times
-time. Unlike energy or momentum, the action evaluates a whole trajectory
-instead of a state at one instant.
+The brackets indicate that $S$ takes an entire path $q(t)$ on
+$[t_0, t_1]$ and returns one number. By [](#chapter02-eq-interval), the
+variation of that number equals the change of momentum along the nudge.
 
-Under **Hamilton's principle**, the true conservative motion makes the
-action stationary among paths with fixed endpoints:
+Holding both ends of the path fixed removes the boundary term and leaves
+**Hamilton's principle**, also known as the **principle of least action**:
 
 (chapter02-eq-hamilton)=
 $$
@@ -71,26 +423,42 @@ $$
 \text{ with } \delta q(t_0) = \delta q(t_1) = 0 .
 $$
 
-A **variation** $\delta q(t)$ is a small smooth change of the path that
-vanishes at both ends, and $\delta S$ is the resulting first-order change
-in $S[q]$. Just as a ball rests at a stationary point $\delta V = 0$ of
-potential energy, a conservative system moves along a stationary path
-$\delta S = 0$ of the action. A stationary path is **NOT** necessarily a
-minimum; the traditional phrase "principle of least action" holds only
-for sufficiently short intervals. Discretizing $S$ into a sum $S_d$ and
-enforcing $\delta S_d = 0$ preserves this variational structure in
-discrete time. Below, we first prove that [](#chapter02-eq-hamilton)
-matches d'Alembert's principle and confirm its flatness numerically, then
-discretize [](#chapter02-eq-action) to derive semi-implicit Euler
-directly. Readers who already know why [](#chapter02-eq-hamilton)
-matches d'Alembert's principle can skip to the next subsection on
-building an integrator.
+The condition $\delta S = 0$ means that a small nudge of the true motion
+does not change the action to first order. By the definition
+[](#chapter02-eq-delta), $\delta S$ is the slope of $S[q_\varepsilon]$ at
+$\varepsilon = 0$ for a family of nudged paths $q_\varepsilon(t)$. A zero
+slope for every nudge makes the true motion a flat point of $S$, or a
+**stationary** path, just as $\delta V = 0$ in [Chapter 1](chapter01.md)
+makes an equilibrium a flat point of $V$. Despite the name "least action",
+a stationary path is **NOT** necessarily a minimum of $S$; a minimum is
+guaranteed only for sufficiently short intervals. Hamilton stated the principle in 1834, guided
+by an analogy with optics [\[2\]](#ch02-lanczos1970).
 
-### Equivalence with d'Alembert's principle
+Hamilton's principle selects the motion from all paths that join the same
+two ends. Suppose that a ball leaves your hand and returns to it one second
+later. Many paths $x(t)$ join these two events, and one of them stays at
+the height of the hand, $x(t) = 0$. Nudging that path upward changes its
+action at the rate $\delta S = -\int m g\, \delta x\, dt$, which is not
+zero, so the ball does not hover. On the path with $\ddot{x} = -g$, every
+nudge with fixed ends gives $\delta S = 0$, so this is the path that the ball
+takes. In [Section 1.5](#chapter02-sec-equivalence), we prove that the
+principle selects the same motion as d'Alembert's principle for any
+conservative system.
 
-To verify that [](#chapter02-eq-hamilton) recovers the conservative
-motion of [Chapter 1](chapter01.md), we express $\delta S$ as the time
-integral of d'Alembert's expression:
+Nudges that move the ends of the true motion serve a second purpose, to
+track momentum. The boundary term in [](#chapter02-eq-interval) then
+remains, and $\delta S$ equals the change of momentum along the nudge from
+$t_0$ to $t_1$. If the nudge leaves the action unchanged, that momentum is
+conserved. One scalar $S$ therefore gives a simulator both the motion and
+its conserved momenta.
+
+(chapter02-sec-equivalence)=
+### 1.5 Equivalence with d'Alembert's principle
+
+Hamilton's principle can replace d'Alembert's principle only if it
+determines the same motion. We derived it from d'Alembert's principle, so
+the converse remains. For any path, whether or not it is a motion,
+integrating the kinetic term by parts with fixed ends gives
 
 (chapter02-eq-delta-s)=
 $$
@@ -101,36 +469,17 @@ $$
    \cdot \delta x_i\, dt .
 $$
 
-Expanding $S[x + \delta x] = \int_{t_0}^{t_1} \big(\sum_i \tfrac{1}{2} m_i
-\lVert \dot{x}_i + \delta \dot{x}_i \rVert^2 - V(x + \delta x)\big)\, dt$
-to first order in the allowed variation $\delta x_i$ gives the first
-integral. Integrating the kinetic term by parts yields $m_i \dot{x}_i \cdot
-\delta \dot{x}_i = \frac{d}{dt}(m_i \dot{x}_i \cdot \delta x_i) - m_i
-\ddot{x}_i \cdot \delta x_i$. The boundary term $[\sum_i m_i \dot{x}_i
-\cdot \delta x_i]_{t_0}^{t_1}$ vanishes because $\delta x_i(t_0) = \delta
-x_i(t_1) = 0$, and substituting $F_i^{\mathrm{c}} = -\nabla_i V$ gives the
-second integral.
+Hamilton's principle implies d'Alembert's principle at every instant.
+Suppose that $\delta S = 0$ for every variation with fixed ends. If the
+sum in the last integral were nonzero for some allowed displacement at
+some instant, a variation concentrated around that instant would make
+$\delta S$ nonzero. The sum therefore vanishes at every instant, which is
+d'Alembert's principle. Only the projection onto allowed displacements
+vanishes, so $F_i^{\mathrm{c}} - m_i \ddot{x}_i = -N_i$ still balances
+the ideal constraint forces.
 
-Because the integrand of [](#chapter02-eq-delta-s) is d'Alembert's
-expression, Hamilton's principle matches Newton's law with ideal
-constraints at every instant. If $\sum_i (F_i^{\mathrm{c}} - m_i
-\ddot{x}_i) \cdot \delta x_i = 0$ at every time for every allowed
-$\delta x_i$, then $\delta S = 0$. Conversely, if that sum were nonzero
-for some allowed displacement at some time, concentrating the variation
-around that instant would make $\delta S$ nonzero. Hamilton's principle
-requires only that the projection onto allowed displacements vanish,
-leaving $F_i^{\mathrm{c}} - m_i \ddot{x}_i = -N_i$ free to balance the
-ideal constraint forces.
-
-Computing the action of varied pendulum trajectories confirms this
-first-order flatness directly ([](#fig-stationary-action)). For the
-pendulum released from 1 radian over $[0, 1]$ seconds, adding a bump
-$\varepsilon \sin(\pi t)$ to the true trajectory changes the action from
-9.959 by 0.003 at $\varepsilon = 0.1$ and by 0.00003 at $\varepsilon =
-0.01$. Shrinking $\varepsilon$ by ten shrinks the change in action by a
-hundred, showing that the linear term $\delta S$ vanishes; the companion
-notebook [chapter01_examples.ipynb](chapter01_examples.ipynb) asserts
-these numbers.
+Computing the action of varied pendulum trajectories confirms that the
+action is stationary at the true motion ([](#fig-stationary-action)):
 
 :::{figure} figures/StationaryAction.svg
 :label: fig-stationary-action
@@ -141,15 +490,26 @@ at second order, so the curve of $S$ against perturbation size $\varepsilon$
 is flat at the true trajectory.
 :::
 
-### From the action to an integrator
+For the pendulum released from 1 radian over $[0, 1]$ seconds, adding a
+bump $\varepsilon \sin(\pi t)$ to the true trajectory, a family of paths as
+in [](#chapter02-eq-delta), changes the action from 9.959 by 0.003 at
+$\varepsilon = 0.1$ and by 0.00003 at $\varepsilon = 0.01$. Shrinking
+$\varepsilon$ by ten shrinks the change in action by a hundred, showing
+that the linear term $\delta S$ vanishes; the companion notebook
+[chapter01_examples.ipynb](chapter01_examples.ipynb) asserts these numbers.
 
-We now derive the semi-implicit Euler update
-[](#chapter01-eq-semi-implicit-euler) directly from
-[](#chapter02-eq-hamilton) without guessing from the ODE. Instead of
-replacing derivatives in Lagrange's equations by finite differences, a
-variational integrator replaces the action integral
-[](#chapter02-eq-action) by a finite sum $S_d$ over discrete
-configurations and sets every interior partial derivative to zero.
+(chapter02-sec-integrator)=
+### 1.6 From the action to an integrator
+
+Discretizing the action, rather than the differential equation, keeps the
+link between the action and momentum. A sum over time steps can be varied
+just as the integral can: variations of the interior configurations give
+the update rule, and variations of the two ends give the momentum.
+Shifting every configuration together then conserves momentum by the
+argument of [](#chapter02-eq-interval), provided that the sum is
+unchanged by the shift; the proof is in [Chapter 3](chapter03.md). Here,
+we apply the construction to the pendulum and obtain semi-implicit Euler
+[](#chapter01-eq-semi-implicit-euler).
 
 Approximating the pendulum's action integral over discrete time steps $h$
 gives the discrete action sum $S_d$:
@@ -197,9 +557,8 @@ $\delta S$.
 
 ## 2. The Lagrange-d'Alembert principle
 
-Section 1 derived an energy-respecting integrator from Hamilton's
-principle, yet left out non-conservative forces such as motor torques and
-damping. Because non-conservative forces have no potential energy $V$,
+Section 1 derived an integrator from Hamilton's principle, yet left out
+non-conservative forces such as motor torques and damping. Because non-conservative forces have no potential energy $V$,
 they cannot enter the Lagrangian $L = T - V$. A robotics simulator
 therefore needs a variational principle that handles both conservative
 and non-conservative forces in arbitrary coordinates $q$.
@@ -210,10 +569,12 @@ $\delta S$:
 
 (chapter02-eq-principle)=
 $$
+\begin{gathered}
 \delta S[q] + \int_{t_0}^{t_1} f\big(q(t), \dot{q}(t), t\big)
- \cdot \delta q(t)\, dt = 0
-\qquad \text{for every variation } \delta q
+ \cdot \delta q(t)\, dt = 0 \\
+\text{for every variation } \delta q
 \text{ with } \delta q(t_0) = \delta q(t_1) = 0 .
+\end{gathered}
 $$
 
 Conservative forces enter through $L(q, \dot{q})$ inside $S[q]$, whereas
@@ -312,14 +673,12 @@ steps that the discrete action can repeat.
 
 ## 3. Conservation of momentum and energy
 
-Section 2 derived the forced Euler-Lagrange equations by fixing the
-endpoints of [](#chapter02-eq-variation), leaving its boundary term
-unused. Explicit Euler violated energy conservation by injecting energy
-into a free pendulum, and a floating robot that drifts or spins in empty
-space violates momentum conservation. To see how variational integrators
-prevent both errors in arbitrary coordinates, we must derive both
-conservation laws directly from [](#chapter02-eq-variation) and its
-boundary term.
+Section 1 found momentum conservation in particle positions without
+non-conservative forces, yet a simulator works in coordinates $q$ with
+motors and friction. Section 2 supplied both, but fixed the endpoints and
+so dropped the boundary term of [](#chapter02-eq-variation). In this
+section, we restore that term to derive how momentum and energy change in
+any coordinates.
 
 A physical simulator must respect two conservation laws, both of which
 follow from [](#chapter02-eq-variation) and its boundary term:
@@ -336,7 +695,7 @@ the energy balance for any time-independent Lagrangian. Readers who
 already know conjugate momentum, Noether's theorem and energy balance in
 Lagrangian mechanics can skip to Section 4.
 
-### Conjugate momentum and endpoint derivatives
+### 3.1 Conjugate momentum and endpoint derivatives
 
 Allowing endpoints to move turns the boundary term of
 [](#chapter02-eq-variation) into a velocity-free momentum definition that
@@ -422,7 +781,7 @@ $q = \varphi(r)$, the chain rule gives $\tilde{p} = \frac{\partial
 \tilde{L}}{\partial \dot{r}} = D\varphi(r)^\top p$, so $\tilde{p} \cdot
 \delta r = p \cdot D\varphi(r)\, \delta r = p \cdot \delta q$.
 
-### Momentum balance and Noether's theorem
+### 3.2 Momentum balance and Noether's theorem
 
 The preceding subsection defined conjugate momentum $p$, yet individual
 components $p_j$ are not conserved when forces couple coordinates or
@@ -450,14 +809,9 @@ simplest symmetry is a coordinate $q^j$ absent from $L$
 $q^j \mapsto q^j + s$ and $\xi$ is the $j$-th unit vector; for a thrown
 ball with $L = \tfrac{1}{2} m (\dot{x}^2 + \dot{z}^2) - m g z$,
 horizontal translation is a symmetry and vertical translation is not.
-Symmetries can also move several coordinates together. Two bodies on ice
-interacting through a potential $V(x_1 - x_2)$ that depends only on their
-separation have $L = \tfrac{1}{2} m_1 \dot{x}_1^2 + \tfrac{1}{2} m_2
-\dot{x}_2^2 - V(x_1 - x_2)$, which is invariant under the joint shift
-$\Phi_s(x_1, x_2) = (x_1 + s, x_2 + s)$ with generator $\xi = (1, 1)$
-([](#fig-momentum-exchange)). Similarly, a particle in the plane under a
-central potential $V(x^2 + y^2)$ is invariant under rotations about the
-origin, whose generator is $\xi(x, y) = (-y, x)$.
+
+A symmetry can also move several coordinates together, as for two bodies
+that push each other apart on ice ([](#fig-momentum-exchange)):
 
 :::{figure} figures/MomentumExchange.svg
 :label: fig-momentum-exchange
@@ -467,6 +821,14 @@ When two isolated bodies interact through a potential depending only on
 their relative position, translation symmetry keeps their total momentum
 $p_1 + p_2$ constant.
 :::
+
+Two bodies on ice interacting through a potential $V(x_1 - x_2)$ that
+depends only on their separation have $L = \tfrac{1}{2} m_1 \dot{x}_1^2 +
+\tfrac{1}{2} m_2 \dot{x}_2^2 - V(x_1 - x_2)$, which is invariant under the
+joint shift $\Phi_s(x_1, x_2) = (x_1 + s, x_2 + s)$ with generator $\xi =
+(1, 1)$. Similarly, a particle in the plane under a central potential
+$V(x^2 + y^2)$ is invariant under rotations about the origin, whose
+generator is $\xi(x, y) = (-y, x)$.
 
 Varying a solution along the symmetry generator $\xi(q)$ delivers the
 integral form of **Noether's theorem** from the boundary term of
@@ -510,7 +872,7 @@ rotational symmetry and does not conserve angular momentum. In
 discrete action proves the exact discrete counterpart of
 [](#chapter02-eq-noether-int) at any time step $h$.
 
-### Energy balance
+### 3.3 Energy balance
 
 Noether's theorem derived momentum balance from spatial symmetries, yet a
 simulator also needs an energy balance valid for any time-independent
