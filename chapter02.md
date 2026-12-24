@@ -410,11 +410,23 @@ S[q] = \int_{t_0}^{t_1} L\big(q(t), \dot{q}(t)\big)\, dt .
 $$
 
 The brackets indicate that $S$ takes an entire path $q(t)$ on
-$[t_0, t_1]$ and returns one number. By [](#chapter02-eq-interval), the
-variation of that number equals the change of momentum along the nudge.
+$[t_0, t_1]$ and returns one number.
 
-Holding both ends of the path fixed removes the boundary term and leaves
-**Hamilton's principle**, also known as the **principle of least action**:
+For the true motion, [](#chapter02-eq-interval) says that the variation of
+the action equals the change of momentum along the nudge:
+
+(chapter02-eq-action-momentum)=
+$$
+\delta S[q]
+ = \Big[ \sum_i m_i \dot{x}_i \cdot \delta x_i \Big]_{t_0}^{t_1} .
+$$
+
+This equation has two corollaries, one for nudges that keep the ends of the
+path fixed and one for nudges that move them.
+
+The first corollary of [](#chapter02-eq-action-momentum), for fixed-end
+nudges, which make the boundary term zero, is **Hamilton's principle**, also
+known as the **principle of least action**:
 
 (chapter02-eq-hamilton)=
 $$
@@ -423,34 +435,25 @@ $$
 \text{ with } \delta q(t_0) = \delta q(t_1) = 0 .
 $$
 
-The condition $\delta S = 0$ means that a small nudge of the true motion
-does not change the action to first order. By the definition
-[](#chapter02-eq-delta), $\delta S$ is the slope of $S[q_\varepsilon]$ at
-$\varepsilon = 0$ for a family of nudged paths $q_\varepsilon(t)$. A zero
-slope for every nudge makes the true motion a flat point of $S$, or a
-**stationary** path, just as $\delta V = 0$ in [Chapter 1](chapter01.md)
-makes an equilibrium a flat point of $V$. Despite the name "least action",
-a stationary path is **NOT** necessarily a minimum of $S$; a minimum is
-guaranteed only for sufficiently short intervals. Hamilton stated the principle in 1834, guided
-by an analogy with optics [\[2\]](#ch02-lanczos1970).
+The condition $\delta S = 0$ selects the true motion from all paths that
+join the same two ends. It says that the true motion is a **stationary**
+path, where the slope [](#chapter02-eq-delta) of $S$ is zero for every nudge.
+For example, a ball that leaves your hand and returns one second later could
+in principle hover at the hand. Nudging the hovering path upward gives
+$\delta S = -\int m g\, \delta x\, dt \neq 0$, so the ball does not hover;
+only the path with $\ddot{x} = -g$ gives $\delta S = 0$ for every nudge.
+Despite the name "least action", a stationary path is **NOT** necessarily a
+minimum of $S$ [\[2\]](#ch02-lanczos1970).
 
-Hamilton's principle selects the motion from all paths that join the same
-two ends. Suppose that a ball leaves your hand and returns to it one second
-later. Many paths $x(t)$ join these two events, and one of them stays at
-the height of the hand, $x(t) = 0$. Nudging that path upward changes its
-action at the rate $\delta S = -\int m g\, \delta x\, dt$, which is not
-zero, so the ball does not hover. On the path with $\ddot{x} = -g$, every
-nudge with fixed ends gives $\delta S = 0$, so this is the path that the ball
-takes. In [Section 1.5](#chapter02-sec-equivalence), we prove that the
-principle selects the same motion as d'Alembert's principle for any
-conservative system.
-
-Nudges that move the ends of the true motion serve a second purpose, to
-track momentum. The boundary term in [](#chapter02-eq-interval) then
+The second corollary of [](#chapter02-eq-action-momentum) tracks momentum
+for nudges that move the ends of the true motion. The boundary term then
 remains, and $\delta S$ equals the change of momentum along the nudge from
-$t_0$ to $t_1$. If the nudge leaves the action unchanged, that momentum is
-conserved. One scalar $S$ therefore gives a simulator both the motion and
-its conserved momenta.
+$t_0$ to $t_1$. For the same ball, the constant upward nudge $\delta x = 1$
+gives $\delta S = -m g\, (t_1 - t_0)$, which is the upward momentum that
+gravity removes during the flight. A constant sideways nudge changes neither
+$T$ nor $V$, so $\delta S = 0$ and the sideways momentum is conserved. One
+scalar $S$ therefore gives a simulator both the motion and its conserved
+momenta.
 
 (chapter02-sec-equivalence)=
 ### 1.5 Equivalence with d'Alembert's principle
