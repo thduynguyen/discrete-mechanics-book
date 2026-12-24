@@ -21,7 +21,7 @@ comments on any page with [Hypothesis](https://hypothes.is).
 **Part I: The variational principle in flat coordinates**
 
 - 1. [Newton's second law and Lagrange's equations](chapter01.md) ([notebook](chapter01_examples.ipynb))
-- 2. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter02.md)
+- 2. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter02.md) ([notebook](chapter02_examples.ipynb))
 - 3. [The discrete variational principle](chapter03.md)
 - 4. [Newton's law and the Euler-Lagrange equations](chapter04.md)
 - 5. [Integrators as choices of discrete Lagrangian](chapter05.md) ([notebook](chapter05_examples.ipynb))

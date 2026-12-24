@@ -25,7 +25,7 @@ cases, maps the parts of the book, and explains how to leave margin comments.
 Lagrange's equations, Hamilton's principle and the Lagrange-d'Alembert principle, their discrete counterparts, and the classical symplectic integrators as special cases.
 
 1. [Newton's second law and Lagrange's equations](chapter01.md). Newton's second law, virtual work, Lagrange's equations, and the conservation problem of direct ODE discretization. [Run the examples](chapter01_examples.ipynb).
-2. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter02.md). Hamilton's principle, the Lagrange-d'Alembert principle, conjugate momentum, Noether's theorem and energy balance.
+2. [Hamilton's principle and the Lagrange-d'Alembert principle](chapter02.md). Hamilton's principle, the Lagrange-d'Alembert principle, conjugate momentum, Noether's theorem and energy balance. [Run the examples](chapter02_examples.ipynb).
 3. [The discrete variational principle](chapter03.md). The discrete action, the forced discrete Euler-Lagrange equations, discrete momentum, discrete Noether's theorem and symplecticity.
 4. [Newton's law and the Euler-Lagrange equations](chapter04.md). The continuous limit of the discrete principle, and why constraint forces drop out of the Euler-Lagrange equations.
 5. [Integrators as choices of discrete Lagrangian](chapter05.md). Symplectic Euler, Störmer-Verlet, implicit midpoint and Newmark methods, each from one choice of discrete Lagrangian. [Run the examples](chapter05_examples.ipynb).

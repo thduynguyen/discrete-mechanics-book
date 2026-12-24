@@ -29,6 +29,8 @@ project:
           children:
             - file: chapter01_examples.ipynb
         - file: chapter02.md
+          children:
+            - file: chapter02_examples.ipynb
         - file: chapter03.md
         - file: chapter04.md
         - file: chapter05.md

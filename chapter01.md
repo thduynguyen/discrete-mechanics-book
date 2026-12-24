@@ -368,9 +368,9 @@ pendulum acceleration in Section 1. Moreover, real robots also
 experience applied forces that have no potential energy, including joint
 torques from motors and viscous damping.
 
-In this section, we derive a constraint-free law of motion in
-independent coordinates $q$, built from one scalar **Lagrangian**
-$L = T - V$:
+In this section, we derive **Lagrange's equations**, a law of motion without
+constraint forces in independent coordinates $q$, built from one scalar, the
+**Lagrangian** $L = T - V$:
 
 (chapter01-eq-lagrange)=
 $$
@@ -382,10 +382,9 @@ $$
 Here $T(q, \dot{q})$ is the system's kinetic energy, $V(q)$ is its
 potential energy, and $f_j$ is the generalized non-conservative force
 along coordinate $q^j$, such as a net motor minus damping torque at a
-robot joint. Unlike Newton's Cartesian equations, **Lagrange's
-equations** [](#chapter01-eq-lagrange) require neither unknown
-constraint forces nor particle-by-particle acceleration projections: for
-the pendulum of Section 1, $T = \tfrac{1}{2} m \ell^2 \dot{\theta}^2$
+robot joint. Unlike Newton's Cartesian equations, Lagrange's
+equations require neither unknown constraint forces nor
+particle-by-particle acceleration projections: for the pendulum of Section 1, $T = \tfrac{1}{2} m \ell^2 \dot{\theta}^2$
 and $V = -m g \ell \cos\theta$ give
 $L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$, and
 [](#chapter01-eq-lagrange) with $f = 0$ immediately returns
@@ -402,9 +401,9 @@ energy, and splitting applied forces into conservative and
 non-conservative parts. Readers who already know how d'Alembert's
 principle yields [](#chapter01-eq-lagrange) can skip to Section 4.
 
-We eliminate ideal constraint forces during motion by moving
-$m_i \ddot{x}_i$ to the force side of Newton's law and applying virtual
-work:
+**D'Alembert's principle** eliminates ideal constraint forces during motion
+by moving $m_i \ddot{x}_i$ to the force side of Newton's law and applying
+virtual work:
 
 (chapter01-eq-dalembert)=
 $$
@@ -417,8 +416,7 @@ writing Newton's law for each particle as
 $F_i + N_i - m_i \ddot{x}_i = 0$, dotting with an allowed virtual
 displacement $\delta x_i$, and summing over all particles $i$. For ideal
 constraints, $\sum_i N_i \cdot \delta x_i = 0$, which removes every
-constraint force and leaves **d'Alembert's principle**
-[](#chapter01-eq-dalembert). With constraints, $F_i - m_i \ddot{x}_i$ is
+constraint force and leaves [](#chapter01-eq-dalembert). With constraints, $F_i - m_i \ddot{x}_i$ is
 **NOT** zero individually because it equals $-N_i$; only its projection
 onto allowed displacements vanishes.
 
@@ -532,6 +530,25 @@ $\dot{q}^j$ leaves $\frac{\partial T}{\partial \dot{q}^j}$ unchanged.
 Together, ideal virtual work and the coordinate-independent scalars $T$
 and $V$ eliminate both continuous obstacles of Section 1.
 
+Stacking the $n$ component equations of [](#chapter01-eq-lagrange) into vectors
+gives the compact form used in the rest of the book:
+
+(chapter01-eq-lagrange-vec)=
+$$
+\frac{d}{dt} \frac{\partial L}{\partial \dot{q}}
+ - \frac{\partial L}{\partial q} = f .
+$$
+
+Here $q = (q^1, \dots, q^n)^\top$, $\dot{q} = (\dot{q}^1, \dots, \dot{q}^n)^\top$
+and $f = (f_1, \dots, f_n)^\top$ are column vectors in $\mathbb{R}^n$, and
+$\frac{\partial L}{\partial q} = (\frac{\partial L}{\partial q^1}, \dots,
+\frac{\partial L}{\partial q^n})^\top$ and $\frac{\partial L}{\partial \dot{q}}
+= (\frac{\partial L}{\partial \dot{q}^1}, \dots, \frac{\partial L}{\partial
+\dot{q}^n})^\top$ are the gradient vectors of $L$. The field also calls
+[](#chapter01-eq-lagrange-vec) the **forced Euler-Lagrange equations**,
+honoring Euler, who derived the same stationarity condition for integrals
+$\int L\, dt$, with "forced" marking the non-conservative right-hand side $f$.
+
 ## 4. The computational problem of Lagrange's equations
 
 Lagrange's equations [](#chapter01-eq-lagrange) are the industry standard
@@ -608,18 +625,84 @@ derive structure-preserving integrators systematically,
 
 ## 5. Summary
 
-Three things carry forward from this chapter.
+This chapter moved from Newton's second law to Lagrange's equations and exposed
+the discretization gap:
 
-- Newton's second law introduces unknown constraint forces in Cartesian
-  coordinates and coupled coordinate-dependent accelerations in
-  independent coordinates.
-- For ideal constraints, virtual work eliminates constraint forces, and
-  potential energy $V(q)$ reduces static equilibrium to $\nabla V(q) = 0$
-  ([](#chapter01-eq-statics)).
-- Combining d'Alembert's principle with kinetic energy $T(q, \dot{q})$
-  yields Lagrange's equations [](#chapter01-eq-lagrange) in arbitrary
-  independent coordinates, yet discretizing them directly does not
-  preserve conservation laws.
+1. **The two obstacles of Newton's law.** Applying Newton's law to connected
+   bodies introduces unknown constraint forces $N_i$ (beside applied forces
+   $F_i$) in Cartesian coordinates and coupled accelerations in joint
+   coordinates:
+
+   $$
+   m_i \ddot{x}_i = F_i + N_i .
+   $$
+
+2. **Principle of virtual work and static equilibrium.** At rest
+   ($\ddot{x}_i = 0$), projecting $F_i + N_i = 0$ onto allowed displacements
+   $\delta x_i$ drops ideal constraint forces
+   ($\sum_i N_i \cdot \delta x_i = 0$, [](#chapter01-eq-virtual-work)). When
+   all applied forces are conservative ($F_i = F_i^{\mathrm{c}}$), their
+   virtual work equals $-\delta V$ ([](#chapter01-eq-potential-work)), giving
+   static equilibrium [](#chapter01-eq-statics) in independent coordinates $q$:
+
+   $$
+   0 = \sum_i F_i^{\mathrm{c}} \cdot \delta x_i
+     = -\delta V
+     = -\sum_{j=1}^n \frac{\partial V}{\partial q^j}\, \delta q^j
+   \quad \Longrightarrow \quad
+   \frac{\partial V}{\partial q^j} = 0 .
+   $$
+
+3. **D'Alembert's principle.** During motion, rewriting Newton's law as
+   $F_i + N_i - m_i \ddot{x}_i = 0$ and projecting onto allowed displacements
+   $\delta x_i$ drops $N_i$ in the same way ([](#chapter01-eq-dalembert)):
+
+   $$
+   \sum_i \big( F_i - m_i \ddot{x}_i \big) \cdot \delta x_i = 0 .
+   $$
+
+4. **Lagrange's equations.** Expressing $\delta x_i$ in independent coordinates
+   $q$ turns d'Alembert's principle into one balance per coordinate $q^j$.
+   Kinetic energy $T(q, \dot{q})$ rewrites the acceleration side, while
+   splitting $F_i = F_i^{\mathrm{c}} + F_i^{\mathrm{nc}}$ rewrites the force
+   side through $V(q)$ and the non-conservative generalized forces $f_j$:
+
+   $$
+   \underbrace{\sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}}_{\displaystyle \frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j} - \frac{\partial T}{\partial q^j}}
+    = \underbrace{\sum_i F_i \cdot \frac{\partial x_i}{\partial q^j}}_{\displaystyle -\frac{\partial V}{\partial q^j} + f_j},
+   \qquad \text{where }
+   f_j = \sum_i F_i^{\mathrm{nc}} \cdot \frac{\partial x_i}{\partial q^j} .
+   $$
+
+   Moving $-\frac{\partial V}{\partial q^j}$ to the left and defining
+   $L = T - V$ yields Lagrange's equations in component
+   ([](#chapter01-eq-lagrange)) and vector ([](#chapter01-eq-lagrange-vec))
+   form:
+
+   $$
+   \frac{d}{dt} \frac{\partial L}{\partial \dot{q}^j}
+    - \frac{\partial L}{\partial q^j} = f_j
+   \qquad \Longleftrightarrow \qquad
+   \frac{d}{dt} \frac{\partial L}{\partial \dot{q}}
+    - \frac{\partial L}{\partial q} = f .
+   $$
+
+5. **The discretization problem.** Discretizing those equations directly fails
+   to guarantee conservation: explicit Euler
+   ([](#chapter01-eq-explicit-euler)) pumps energy into a pendulum while
+   semi-implicit Euler ([](#chapter01-eq-semi-implicit-euler)) keeps it
+   bounded, despite matching the same ODE to the same local order:
+
+   $$
+   \begin{aligned}
+   \text{Explicit Euler:}\quad
+   &\theta_{k+1} = \theta_k + h\, \omega_k, &
+   &\omega_{k+1} = \omega_k - h\, \frac{g}{\ell} \sin\theta_k, \\
+   \text{Semi-implicit Euler:}\quad
+   &\omega_{k+1} = \omega_k - h\, \frac{g}{\ell} \sin\theta_k, &
+   &\theta_{k+1} = \theta_k + h\, \omega_{k+1} .
+   \end{aligned}
+   $$
 
 **Where this leads.** In [Chapter 2](chapter02.md), Hamilton's principle
 and the Lagrange-d'Alembert principle reformulate mechanics as a

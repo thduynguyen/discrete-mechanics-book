@@ -158,6 +158,33 @@ begins from $q_0$ and the initial conjugate momentum $p_0 =
 \frac{\partial L}{\partial \dot{q}}(q_0, \dot{q}_0)$ prescribed by the
 continuous problem.
 
+:::{dropdown} Example: semi-implicit Euler for a pendulum from [](#chapter04-eq-del)
+For a pendulum, evaluating $L$ with the angle at the start of the step and the
+velocity replaced by $\omega_{k+1} = (\theta_{k+1} - \theta_k) / h$ gives the
+discrete action
+
+$$
+S_d = \sum_{k=0}^{N-1} h \left[ \tfrac{1}{2} m \ell^2
+ \left( \frac{\theta_{k+1} - \theta_k}{h} \right)^2
+ + m g \ell \cos\theta_k \right] .
+$$
+
+Setting $\partial S_d / \partial \theta_k = 0$ for each interior angle
+$\theta_k$ yields
+
+$$
+m \ell^2 \big( \omega_k - \omega_{k+1} \big) - h\, m g \ell \sin\theta_k = 0,
+\qquad k = 1, \dots, N - 1 .
+$$
+
+Solving for $\omega_{k+1}$ gives
+$\omega_{k+1} = \omega_k - h\, (g/\ell) \sin\theta_k$, and the definition of
+$\omega_{k+1}$ gives $\theta_{k+1} = \theta_k + h\, \omega_{k+1}$, which is
+semi-implicit Euler [](#chapter01-eq-semi-implicit-euler). The rod constraint
+force never appears, and [Chapter 5](chapter05.md) recovers other classical
+integrators from other quadrature rules.
+:::
+
 ## 3. Conservation laws, symplecticity, and accuracy
 
 The position-momentum update [](#chapter04-eq-pm) advances a state, yet we
@@ -203,6 +230,16 @@ $$
 Substitute $D_1 L_d = -p_k - f_d^-$ and $D_2 L_d = p_{k+1} - f_d^+$ from
 [](#chapter04-eq-pm) and rearrange to obtain [](#chapter04-eq-noether).
 :::
+
+On the floating robot of [Chapter 2](chapter02.md), a translation-invariant
+$L_d$ eliminates the center-of-mass drift entirely. Replacing each link's
+velocity by its position change over the step divided by $h$ leaves $L_d$
+unchanged under rigid shifts of the whole robot, so [](#chapter04-eq-noether)
+conserves total linear momentum at every step. At $h = 0.01\text{ s}$, where
+MuJoCo's Euler integrator let the center of mass drift 7.4 cm, this variational
+integrator holds it within $10^{-9}\text{ m}$, the accuracy of floating-point
+arithmetic and of the nonlinear solve (verified in
+[chapter02_examples.ipynb](chapter02_examples.ipynb)).
 
 ### 3.2 Symplecticity and bounded energy
 
