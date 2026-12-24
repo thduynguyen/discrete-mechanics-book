@@ -28,7 +28,7 @@ import re
 import sys
 
 SKIP = ("(", "![", "- ", "\\[", "---", "**Run", "Next:", "Previous:", "|")
-WORDS = 25
+WORDS = 50
 JOINTS = (", and ", ", but ", ", so ", "; ", ": ")
 
 

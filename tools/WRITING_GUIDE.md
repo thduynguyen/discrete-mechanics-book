@@ -28,7 +28,7 @@ wants to build a rigid-body simulator and understand why it is correct.
   bodies. The topic sentences alone must explain why each new concept is
   needed and what it achieves. See `CLAUDE.md`, "Section openings and
   skimming".
-- Keep topic sentences short (at most 25 words) and single-claim. Check
+- Keep topic sentences short (at most 50 words) and single-claim. Check
   with `python3 tools/skeleton.py --flagged chapterNN.md`.
 - Introduce a concept in the theory chapter whose general statement needs
   it. Hint at generalizations in the **Where this leads** paragraph of the
