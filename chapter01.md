@@ -279,7 +279,7 @@ bound depends on the unknown normal force. Eliminating such forces by
 virtual work would lose the physics of sticking and slipping. Instead,
 known dissipative forces such as viscous joint damping remain among the
 applied forces $F_i$, which Sections 3 and 5 handle through generalized
-forces. Unknown contact and Coulomb friction forces are kept as explicit
+non-conservative forces. Unknown contact and Coulomb friction forces are kept as explicit
 unknowns and solved alongside the motion using friction-cone laws in
 Part IV.
 
@@ -368,9 +368,9 @@ pendulum acceleration in Section 1. Moreover, real robots also
 experience applied forces that have no potential energy, including joint
 torques from motors and viscous damping.
 
-In this section, we derive **Lagrange's equations**, a law of motion without
-constraint forces in independent coordinates $q$, built from one scalar, the
-**Lagrangian** $L = T - V$:
+The goal of this section is **Lagrange's equations** (derived in Sections 3.1
+and 3.2 below), a law of motion without constraint forces in independent
+coordinates $q$, built from one scalar, the **Lagrangian** $L = T - V$:
 
 (chapter01-eq-lagrange)=
 $$
@@ -379,27 +379,54 @@ L(q, \dot{q}) = T(q, \dot{q}) - V(q), \qquad
  - \frac{\partial L}{\partial q^j} = f_j, \qquad j = 1, \dots, n .
 $$
 
-Here $T(q, \dot{q})$ is the system's kinetic energy, $V(q)$ is its
-potential energy, and $f_j$ is the generalized non-conservative force
-along coordinate $q^j$, such as a net motor minus damping torque at a
-robot joint. Unlike Newton's Cartesian equations, Lagrange's
-equations require neither unknown constraint forces nor
-particle-by-particle acceleration projections: for the pendulum of Section 1, $T = \tfrac{1}{2} m \ell^2 \dot{\theta}^2$
-and $V = -m g \ell \cos\theta$ give
-$L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$, and
-[](#chapter01-eq-lagrange) with $f = 0$ immediately returns
-[](#chapter01-eq-pendulum-theta) without ever writing $\tau$ or
-computing $(\ddot{x}, \ddot{y})$. For a robot arm with kinetic energy
-$T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$ defined by a symmetric
-mass matrix $M(q)$, expanding the left-hand side of
-[](#chapter01-eq-lagrange) gives the manipulator equation
-$M(q)\, \ddot{q} + C(q, \dot{q})\, \dot{q} + \nabla V(q) = f$, as
-derived in Section 4 of [Chapter 4](chapter04.md). Below, we derive
-[](#chapter01-eq-lagrange) in three steps—removing ideal constraint
-forces during motion, rewriting Cartesian accelerations via kinetic
-energy, and splitting applied forces into conservative and
-non-conservative parts. Readers who already know how d'Alembert's
-principle yields [](#chapter01-eq-lagrange) can skip to Section 4.
+Besides the potential energy $V(q)$ of Section 2, the Lagrangian contains the
+**kinetic energy** $T$, summed over all particles:
+
+(chapter01-eq-kinetic-energy)=
+$$
+T(q, \dot{q}) \triangleq \sum_i \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2 .
+$$
+
+The function $x_i(q)$ gives the Cartesian position of particle $i$ in the
+independent coordinates, so its velocity
+$\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$ depends
+only on $q$ and $\dot{q}$.
+
+The right-hand side $f_j$ is the **generalized non-conservative force** along
+coordinate $q^j$:
+
+(chapter01-eq-generalized-force)=
+$$
+f_j \triangleq \sum_i F_i^{\mathrm{nc}} \cdot \frac{\partial x_i}{\partial q^j} .
+$$
+
+The force $F_i^{\mathrm{nc}}$ is the **non-conservative** part of the applied
+force on particle $i$, the part that has no potential energy: a controller
+chooses a motor torque, and the work of friction or damping depends on the
+path taken. Thus $f_j$ is the work of these forces per unit change of $q^j$.
+For a joint angle, $f_j$ is the net motor minus damping torque at that
+joint. The field calls the projection of any force onto $q^j$ a
+**generalized force**. The conservative forces also have one,
+$-\frac{\partial V}{\partial q^j}$, but it already enters through $V$ in $L$,
+so $f_j$ must **NOT** include it.
+
+We derive [](#chapter01-eq-lagrange) from Newton's law
+$F_i + N_i = m_i \ddot{x}_i$ in four steps, each removing one Cartesian
+quantity:
+
+1. Remove the constraint forces $N_i$ by virtual work, which gives
+   d'Alembert's principle (Section 3.1).
+2. Remove the displacements $\delta x_i$ by the chain rule, which gives one
+   equation per coordinate $q^j$ (Section 3.2).
+3. Remove the accelerations $\ddot{x}_i$ by writing them through $T$
+   (Section 3.2).
+4. Remove the applied forces $F_i$ by writing them through $V$ and $f_j$
+   (Section 3.2).
+
+Combining the four steps yields [](#chapter01-eq-lagrange) at the end of
+Section 3.2. Readers who already know this derivation can skip to Section 4.
+
+### 3.1 Step 1: d'Alembert's principle
 
 **D'Alembert's principle** eliminates ideal constraint forces during motion
 by moving $m_i \ddot{x}_i$ to the force side of Newton's law and applying
@@ -416,18 +443,20 @@ writing Newton's law for each particle as
 $F_i + N_i - m_i \ddot{x}_i = 0$, dotting with an allowed virtual
 displacement $\delta x_i$, and summing over all particles $i$. For ideal
 constraints, $\sum_i N_i \cdot \delta x_i = 0$, which removes every
-constraint force and leaves [](#chapter01-eq-dalembert). With constraints, $F_i - m_i \ddot{x}_i$ is
-**NOT** zero individually because it equals $-N_i$; only its projection
+constraint force and leaves [](#chapter01-eq-dalembert). With constraints,
+$F_i - m_i \ddot{x}_i$ is **NOT** zero individually because it equals $-N_i$; only its projection
 onto allowed displacements vanishes.
 
-Equation [](#chapter01-eq-dalembert) eliminates ideal constraint forces
-yet still contains Cartesian terms $\delta x_i$, $m_i \ddot{x}_i$ and
-$F_i$, which we remove in three steps:
+### 3.2 Steps 2 to 4: from d'Alembert's principle to Lagrange's equations
 
-- To remove Cartesian displacements $\delta x_i$, the chain rule converts
-  [](#chapter01-eq-dalembert) into one equation per independent
-  coordinate:
+Equation [](#chapter01-eq-dalembert) contains no constraint forces, yet it
+still contains the Cartesian quantities $\delta x_i$, $m_i \ddot{x}_i$ and
+$F_i$. Steps 2 to 4 remove them in this order:
 
+- Step 2 removes the displacements $\delta x_i$ by the chain rule, turning
+  [](#chapter01-eq-dalembert) into one equation per coordinate $q^j$:
+
+  (chapter01-eq-projected)=
   $$
   \sum_i \big( F_i - m_i \ddot{x}_i \big) \cdot \frac{\partial x_i}{\partial q^j} = 0,
   \qquad j = 1, \dots, n .
@@ -441,22 +470,21 @@ $F_i$, which we remove in three steps:
   [](#chapter01-eq-dalembert) and choosing one $\delta q^j$ nonzero at a
   time forces each coordinate's coefficient to vanish.
 
-- To remove Cartesian accelerations $m_i \ddot{x}_i$, we rewrite their
-  projection through the coordinate-independent **kinetic energy** $T$:
+- Step 3 removes the accelerations $\ddot{x}_i$ from
+  [](#chapter01-eq-projected) by writing their projection through the
+  kinetic energy $T$:
 
   (chapter01-eq-identity)=
   $$
   \sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}
    = \frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
-   - \frac{\partial T}{\partial q^j},
-  \qquad T(q, \dot{q}) = \sum_i \tfrac{1}{2} m_i \lVert \dot{x}_i \rVert^2 .
+   - \frac{\partial T}{\partial q^j} .
   $$
 
-  The proof is in the dropdown.
-  Here $\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$
-  expresses $T$ as a scalar function of $(q, \dot{q})$ that does not
-  depend on Cartesian axes. Instead of computing centrifugal and Coriolis
-  terms coordinate by coordinate, we write $T$ once and differentiate it.
+  The proof is in the dropdown. The scalar $T(q, \dot{q})$ of
+  [](#chapter01-eq-kinetic-energy) does not depend on Cartesian axes. Instead
+  of computing centrifugal and Coriolis terms coordinate by coordinate, we
+  write $T$ once and differentiate it.
 
   :::{dropdown} Proof of the kinetic-energy identity
   Because $\dot{x}_i = \sum_k \frac{\partial x_i}{\partial q^k}\, \dot{q}^k$
@@ -485,50 +513,51 @@ $F_i$, which we remove in three steps:
   [](#chapter01-eq-identity).
   :::
 
-- To remove Cartesian applied forces $F_i$, we split them into
-  conservative forces from $V$ and **non-conservative** forces
-  $F_i^{\mathrm{nc}}$:
+- Step 4 removes the applied forces $F_i$ from [](#chapter01-eq-projected)
+  by splitting them into conservative forces from $V$ and non-conservative
+  forces $F_i^{\mathrm{nc}}$:
 
   (chapter01-eq-split)=
   $$
   F_i = -\frac{\partial V}{\partial x_i} + F_i^{\mathrm{nc}}
   \quad \Longrightarrow \quad
   \sum_i F_i \cdot \frac{\partial x_i}{\partial q^j}
-   = -\frac{\partial V}{\partial q^j} + f_j,
-  \qquad f_j = \sum_i F_i^{\mathrm{nc}} \cdot \frac{\partial x_i}{\partial q^j} .
+   = -\frac{\partial V}{\partial q^j} + f_j .
   $$
 
   By the chain rule, the conservative forces contribute
   $-\frac{\partial V}{\partial q^j}$ once $V$ is written in terms of $q$,
-  just as in Section 2. Non-conservative forces have no potential energy:
-  a motor torque is chosen by a controller, and friction or damping
-  dissipates work depending on the path taken. Their projection $f_j$ is
-  the **generalized force** along coordinate $q^j$, giving the work of the
-  non-conservative forces per unit change of $q^j$ (for a joint angle, the
-  net motor minus friction torque at that joint).
+  just as in Section 2. The non-conservative forces contribute
+  $f_j$ by its definition [](#chapter01-eq-generalized-force).
 
-Substituting [](#chapter01-eq-identity) and [](#chapter01-eq-split) into
-the coordinate form of d'Alembert's principle and setting $L = T - V$
-delivers [](#chapter01-eq-lagrange):
+Combining the steps by substituting [](#chapter01-eq-identity) and
+[](#chapter01-eq-split) into [](#chapter01-eq-projected) yields Lagrange's
+equations [](#chapter01-eq-lagrange):
 
 $$
-\frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
+\begin{aligned}
+&\frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j}
  - \frac{\partial T}{\partial q^j}
- = -\frac{\partial V}{\partial q^j} + f_j
-\quad \Longrightarrow \quad
-\frac{d}{dt} \frac{\partial L}{\partial \dot{q}^j}
+ = -\frac{\partial V}{\partial q^j} + f_j \\
+\Longrightarrow \quad
+&\frac{d}{dt} \frac{\partial (T - V)}{\partial \dot{q}^j}
+ - \frac{\partial (T - V)}{\partial q^j} = f_j \\
+\Longrightarrow \quad
+&\frac{d}{dt} \frac{\partial L}{\partial \dot{q}^j}
  - \frac{\partial L}{\partial q^j} = f_j,
 \qquad j = 1, \dots, n .
+\end{aligned}
 $$
 
-Moving $-\frac{\partial V}{\partial q^j}$ to the left-hand side combines
-$\frac{\partial T}{\partial q^j} - \frac{\partial V}{\partial q^j}$ into
-$\frac{\partial (T - V)}{\partial q^j} = \frac{\partial L}{\partial q^j}$,
-which is where the minus sign in $L = T - V$ comes from. Because $V(q)$
-does not depend on $\dot{q}$, differentiating $L$ with respect to
-$\dot{q}^j$ leaves $\frac{\partial T}{\partial \dot{q}^j}$ unchanged.
-Together, ideal virtual work and the coordinate-independent scalars $T$
-and $V$ eliminate both continuous obstacles of Section 1.
+The first line equates the results of Steps 3 and 4. The second line moves
+$-\frac{\partial V}{\partial q^j}$ to the left-hand side, which is where the
+minus sign in $L = T - V$ comes from. It also replaces
+$\frac{\partial T}{\partial \dot{q}^j}$ by
+$\frac{\partial (T - V)}{\partial \dot{q}^j}$, which changes nothing because
+$V(q)$ does not depend on $\dot{q}$. The third line substitutes $L = T - V$
+and completes the derivation of [](#chapter01-eq-lagrange). Together, ideal
+virtual work and the coordinate-independent scalars $T$ and $V$ eliminate
+both continuous obstacles of Section 1.
 
 Stacking the $n$ component equations of [](#chapter01-eq-lagrange) into vectors
 gives the compact form used in the rest of the book:
@@ -548,6 +577,20 @@ $\frac{\partial L}{\partial q} = (\frac{\partial L}{\partial q^1}, \dots,
 [](#chapter01-eq-lagrange-vec) the **forced Euler-Lagrange equations**,
 honoring Euler, who derived the same stationarity condition for integrals
 $\int L\, dt$, with "forced" marking the non-conservative right-hand side $f$.
+
+Unlike Newton's Cartesian equations, Lagrange's equations require neither
+unknown constraint forces nor particle-by-particle acceleration
+projections. For the pendulum of Section 1,
+$T = \tfrac{1}{2} m \ell^2 \dot{\theta}^2$ and $V = -m g \ell \cos\theta$ give
+$L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$, and
+[](#chapter01-eq-lagrange-vec) with $f = 0$ immediately returns
+[](#chapter01-eq-pendulum-theta) without ever writing $\tau$ or
+computing $(\ddot{x}, \ddot{y})$. For a robot arm with kinetic energy
+$T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$ defined by a symmetric
+mass matrix $M(q)$, expanding the left-hand side of
+[](#chapter01-eq-lagrange-vec) gives the manipulator equation
+$M(q)\, \ddot{q} + C(q, \dot{q})\, \dot{q} + \nabla V(q) = f$, as
+derived in Section 4 of [Chapter 4](chapter04.md).
 
 ## 4. The computational problem of Lagrange's equations
 
@@ -665,7 +708,7 @@ the discretization gap:
    $q$ turns d'Alembert's principle into one balance per coordinate $q^j$.
    Kinetic energy $T(q, \dot{q})$ rewrites the acceleration side, while
    splitting $F_i = F_i^{\mathrm{c}} + F_i^{\mathrm{nc}}$ rewrites the force
-   side through $V(q)$ and the non-conservative generalized forces $f_j$:
+   side through $V(q)$ and the generalized non-conservative forces $f_j$:
 
    $$
    \underbrace{\sum_i m_i \ddot{x}_i \cdot \frac{\partial x_i}{\partial q^j}}_{\displaystyle \frac{d}{dt} \frac{\partial T}{\partial \dot{q}^j} - \frac{\partial T}{\partial q^j}}

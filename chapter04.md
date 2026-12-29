@@ -74,7 +74,7 @@ $$
 Here $v_{k+1/2} = (q_{k+1} - q_k)/h$ is the finite-difference velocity on
 step $k$. As $h \to 0$ along a smooth path $q_k = q(t_k)$, this difference
 equation converges to the forced Euler-Lagrange equations
-[](#chapter02-eq-el). Readers who accept this continuum limit can skip to
+[](#chapter01-eq-lagrange-vec). Readers who accept this continuum limit can skip to
 Section 3.
 
 Taking the limit requires a concrete discrete Lagrangian and discrete
@@ -101,7 +101,7 @@ same limit.
 
 ## 3. Newton's second law
 
-The forced Euler-Lagrange equations [](#chapter02-eq-el) hold for any
+The forced Euler-Lagrange equations [](#chapter01-eq-lagrange-vec) hold for any
 Lagrangian and must reproduce Newton's second law for unconstrained
 particles. Evaluating the derivatives of the Cartesian particle Lagrangian
 recovers $F = ma$ directly.
@@ -129,7 +129,7 @@ $$
 Differentiating [](#chapter05-eq-particles) gives the conjugate momentum
 $\frac{\partial L}{\partial \dot{x}_i} = m_i \dot{x}_i$ and the potential
 force $\frac{\partial L}{\partial x_i} = -\frac{\partial V}{\partial x_i}$.
-Substituting both into [](#chapter02-eq-el) yields [](#chapter05-eq-newton).
+Substituting both into [](#chapter01-eq-lagrange-vec) yields [](#chapter05-eq-newton).
 In these coordinates, conjugate momentum equals linear momentum, and the
 energy [](#chapter02-eq-energy) equals kinetic plus potential energy.
 

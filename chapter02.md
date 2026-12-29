@@ -35,8 +35,8 @@ discretize that scalar instead of the differential equation. As
 momentum exactly when the discretization keeps the symmetry behind it,
 and their energy error stays bounded for small enough steps. Section 1
 derives the action integral and Hamilton's principle, Section 2 adds
-non-conservative forces, and Section 3 derives the momentum and energy
-balances in any coordinates. We assume [Chapter 1](chapter01.md) and
+non-conservative forces, and Section 3 derives momentum and energy
+conservation in any coordinates. We assume [Chapter 1](chapter01.md) and
 integration by parts. Readers who know Hamilton's principle, the
 Lagrange-d'Alembert principle and Noether's theorem can proceed to
 [Chapter 3](chapter03.md).
@@ -607,16 +607,17 @@ alongside $\delta S$.
 
 ## 2. The Lagrange-d'Alembert principle
 
-Although Hamilton's principle prepares conservative systems for
-momentum-conserving discretization in [Chapter 3](chapter03.md), a simulator
-also needs non-conservative forces. Motor torques, damping and friction have no
-potential energy $V$, so they cannot enter the Lagrangian $L = T - V$. A
-robotics simulator therefore needs a variational principle that handles both
-conservative and non-conservative forces in arbitrary coordinates $q$.
+This section adds motor torques, damping and friction to Section 1 while keeping
+its two results, the true motion and momentum conservation.
+Section 1 derived both results from one scalar $S$, for conservative forces
+only. Fixed-end variations select the motion [](#chapter02-eq-hamilton), and
+moving-end variations track the momentum [](#chapter02-eq-action-momentum).
+Motor torques, damping and friction have no potential energy $V$, so they cannot
+enter $S$ through $L = T - V$ and need a term of their own.
 
-We restore non-conservative forces through the **Lagrange-d'Alembert
-principle**, adding the virtual work of generalized forces $f$ to
-$\delta S$:
+The **Lagrange-d'Alembert principle** extends Hamilton's principle
+[](#chapter02-eq-hamilton) by adding the virtual work of the generalized
+non-conservative forces $f$ to $\delta S$:
 
 (chapter02-eq-principle)=
 $$
@@ -630,32 +631,77 @@ $$
 
 Conservative forces enter through $L(q, \dot{q})$ inside $S[q]$, whereas
 non-conservative forces enter through the virtual-work integral
-$f \cdot \delta q$; when $f = 0$, [](#chapter02-eq-principle) reduces to
-Hamilton's principle [](#chapter02-eq-hamilton). Marsden and Ratiu
-[\[5\]](#ch02-marsden1999) state the same principle on general
-configuration manifolds. Below, we deliver three results: we derive
-[](#chapter02-eq-principle) from d'Alembert's principle, vary $S[q]$ in
-coordinates $q$ to obtain both the boundary term for Section 3 and the
-forced Euler-Lagrange equations, and verify that those equations keep
-their form under any coordinate change. Readers who already know how
-[](#chapter02-eq-principle) yields the forced Euler-Lagrange equations
-can skip to Section 3.
+$f \cdot \delta q$. When $f = 0$, [](#chapter02-eq-principle) is exactly
+Hamilton's principle. When $f \neq 0$, the true motion no longer makes $S$
+stationary: $\delta S$ balances the virtual work of $f$ instead of vanishing.
+Marsden and Ratiu
+[\[5\]](#ch02-marsden1999) state the same principle on general configuration
+manifolds.
 
-Carrying non-conservative forces through the time integral of
-d'Alembert's principle [](#chapter01-eq-dalembert) yields
-[](#chapter02-eq-principle) directly. Splitting the applied force in
-[](#chapter01-eq-dalembert) as $F_i = F_i^{\mathrm{c}} +
-F_i^{\mathrm{nc}}$ turns the conservative and inertial terms into
-$\delta S$ as in [](#chapter02-eq-delta-s), while the non-conservative
-term stays as an integral of virtual work: $\delta S + \int_{t_0}^{t_1}
-\sum_i F_i^{\mathrm{nc}} \cdot \delta x_i\, dt = 0$. Writing
-$\delta x_i = \sum_j \frac{\partial x_i}{\partial q^j}\, \delta q^j$
-converts $\sum_i F_i^{\mathrm{nc}} \cdot \delta x_i$ into $f \cdot \delta
-q$, where $f = (f_1, \dots, f_n)$ is the generalized force vector of
-[](#chapter01-eq-split).
+Four subsections establish the origin of this principle, its equivalence with
+Lagrange's equations, its coordinate invariance and when momentum is conserved:
 
-To extract equations of motion in coordinates $q$ and expose the endpoint
-term needed in Section 3, we vary $S[q]$ directly:
+1. **Where does it come from?** It follows from d'Alembert's principle, and
+   therefore from Newton's law (Section 2.1).
+2. **Does it predict the same motion as Lagrange's equations?** Yes, the two
+   are equivalent in continuous time (Section 2.2).
+3. **Does it depend on the choice of coordinates?** No, so one simulator works
+   for any coordinates $q$ (Section 2.3).
+4. **Is momentum still conserved?** Yes, along every direction in which it was
+   conserved in Section 1 and in which the non-conservative forces do no work
+   (Section 2.4).
+
+Readers who already know these answers can skip to Section 3.
+
+### 2.1 Derivation from d'Alembert's principle
+
+Integrating d'Alembert's principle [](#chapter01-eq-dalembert) over time, with
+non-conservative forces included, produces the boundary term alongside $\delta S$
+and the virtual work of $f$:
+
+(chapter02-eq-dalembert-int)=
+$$
+\begin{aligned}
+0 &= \int_{t_0}^{t_1} \sum_i \big( F_i^{\mathrm{c}} + F_i^{\mathrm{nc}}
+     - m_i \ddot{x}_i \big) \cdot \delta x_i\, dt \\
+  &= \int_{t_0}^{t_1} \sum_i \big( m_i \dot{x}_i \cdot \delta \dot{x}_i
+     + F_i^{\mathrm{c}} \cdot \delta x_i \big)\, dt
+     - \Big[ \sum_i m_i \dot{x}_i \cdot \delta x_i \Big]_{t_0}^{t_1}
+     + \int_{t_0}^{t_1} \sum_i F_i^{\mathrm{nc}} \cdot \delta x_i\, dt \\
+  &= \delta S - \Big[ \sum_i m_i \dot{x}_i \cdot \delta x_i \Big]_{t_0}^{t_1}
+     + \int_{t_0}^{t_1} f \cdot \delta q\, dt .
+\end{aligned}
+$$
+
+The first line splits the applied force in [](#chapter01-eq-dalembert) into
+conservative and non-conservative parts, $F_i = F_i^{\mathrm{c}} +
+F_i^{\mathrm{nc}}$. The second line applies the product rule
+$-m_i \ddot{x}_i \cdot \delta x_i = m_i \dot{x}_i \cdot \delta \dot{x}_i -
+\frac{d}{dt}(m_i \dot{x}_i \cdot \delta x_i)$ and integrates the total
+derivative to the boundary term. The third line recognizes the first integral as
+$\int_{t_0}^{t_1} (\delta T - \delta V)\, dt = \delta S$, because
+$\sum_i m_i \dot{x}_i \cdot \delta \dot{x}_i = \delta T$ by
+[](#chapter02-eq-delta-t) and
+$\sum_i F_i^{\mathrm{c}} \cdot \delta x_i = -\delta V$ by
+[](#chapter01-eq-potential-work). It also substitutes
+$\delta x_i = \sum_j \frac{\partial x_i}{\partial q^j}\, \delta q^j$ to convert
+$\sum_i F_i^{\mathrm{nc}} \cdot \delta x_i$ into $\sum_j f_j\, \delta q^j =
+f \cdot \delta q$, where $f_j$ is the generalized non-conservative force
+[](#chapter01-eq-generalized-force) and $f = (f_1, \dots, f_n)^\top$. Fixing
+the endpoints $\delta q(t_0) = \delta q(t_1) = 0$ makes the boundary term zero
+and yields the Lagrange-d'Alembert principle [](#chapter02-eq-principle).
+
+### 2.2 Equivalence with Lagrange's equations
+
+A path $q(t)$ satisfies the Lagrange-d'Alembert principle
+[](#chapter02-eq-principle) if and only if it satisfies Lagrange's equations
+[](#chapter01-eq-lagrange-vec). The principle tests a whole path against every
+variation $\delta q$, whereas Lagrange's equations hold at each instant. To
+compare them, we first write $\delta S$ as an integral against $\delta q$, and
+then prove both directions.
+
+The **first variation formula** writes $\delta S$ in terms of $\delta q$ alone
+(derived in the dropdown below):
 
 (chapter02-eq-variation)=
 $$
@@ -666,83 +712,142 @@ $$
  + \left[ \frac{\partial L}{\partial \dot{q}} \cdot \delta q \right]_{t_0}^{t_1} .
 $$
 
-Varying $q(t)$ to $q(t) + \delta q(t)$ shifts the velocity to $\dot{q}(t) +
-\delta \dot{q}(t)$, so the chain rule gives $\delta L = \frac{\partial
-L}{\partial q} \cdot \delta q + \frac{\partial L}{\partial \dot{q}} \cdot
-\delta \dot{q}$. Applying the product rule $\frac{\partial L}{\partial
-\dot{q}} \cdot \delta \dot{q} = \frac{d}{dt}\big(\frac{\partial L}{\partial
-\dot{q}} \cdot \delta q\big) - \frac{d}{dt}\frac{\partial L}{\partial
-\dot{q}} \cdot \delta q$ and integrating from $t_0$ to $t_1$ yields
-[](#chapter02-eq-variation). This identity holds for any smooth variation
-$\delta q(t)$, even when its endpoints move, which is the key to deriving
-momentum and Noether's theorem in Section 3.
+This formula is a calculus identity, **NOT** a law of motion: it holds for any
+smooth path and any smooth variation. The bracket at the end is the
+**boundary term**. It vanishes in this section because the endpoints are fixed,
+and Section 2.4 lets the endpoints move to recover the momentum.
 
-Fixing the endpoints drops the boundary term in
-[](#chapter02-eq-variation) and turns [](#chapter02-eq-principle) into
-the forced **Euler-Lagrange equations**:
+:::{dropdown} Derivation of the first variation formula [](#chapter02-eq-variation)
+Varying the path $q(t)$ to $q_\varepsilon(t) = q(t) + \varepsilon\, \delta q(t)$
+shifts the velocity to $\dot{q}_\varepsilon(t) = \dot{q}(t) + \varepsilon\,
+\delta \dot{q}(t)$. Applying the chain rule inside $S[q] = \int_{t_0}^{t_1}
+L(q, \dot{q})\, dt$ gives
 
-(chapter02-eq-el)=
 $$
-\frac{d}{dt} \frac{\partial L}{\partial \dot{q}}
- - \frac{\partial L}{\partial q} = f .
+\delta S[q]
+ = \int_{t_0}^{t_1} \left( \frac{\partial L}{\partial q} \cdot \delta q
+ + \frac{\partial L}{\partial \dot{q}} \cdot \delta \dot{q} \right) dt .
 $$
 
-With $\delta q(t_0) = \delta q(t_1) = 0$, substituting
-[](#chapter02-eq-variation) into [](#chapter02-eq-principle) leaves
-$\int_{t_0}^{t_1} \big(\frac{\partial L}{\partial q} -
-\frac{d}{dt}\frac{\partial L}{\partial \dot{q}} + f\big) \cdot \delta q\,
-dt = 0$ for every smooth $\delta q$ vanishing at the ends. Because $\delta
-q(t)$ can be chosen arbitrarily at every interior instant, the bracket must
-vanish identically, giving [](#chapter02-eq-el). These are Lagrange's
-equations [](#chapter01-eq-lagrange) in vector notation; the double name
-honors Euler, who derived the same stationarity condition for general
-integrals $\int L\, dt$, and the word forced marks the right-hand side $f$.
+To eliminate $\delta \dot{q} = \frac{d}{dt} \delta q$, rewrite the second term
+using the product rule (integration by parts):
 
-Because the action integral $S$ and virtual work are coordinate-independent
-scalars, [](#chapter02-eq-el) keeps the same form under any smooth change of
-coordinates. Let $q = \varphi(r)$ be any smooth change of coordinates and
-let $D\varphi(r)$ denote its Jacobian matrix at $r$, so velocities and
-variations transform as $\dot{q} = D\varphi(r)\, \dot{r}$ and $\delta q =
-D\varphi(r)\, \delta r$. Defining the transformed Lagrangian
-$\tilde{L}(r, \dot{r}) = L\big(\varphi(r), D\varphi(r)\, \dot{r}\big)$
-and force $\tilde{f} = D\varphi(r)^\top f$ preserves both the action integral
-$S$ and the virtual work $\tilde{f} \cdot \delta r = f \cdot D\varphi(r)\,
-\delta r = f \cdot \delta q$. Hence [](#chapter02-eq-principle) holds in $r$ if
-and only if it holds in $q$, and $r(t)$ satisfies [](#chapter02-eq-el)
-with $\tilde{L}$ and $\tilde{f}$ [\[6\]](#ch02-goldstein2002). A
-simulator can therefore accept any Lagrangian without knowing what its
-coordinates represent.
+$$
+\frac{\partial L}{\partial \dot{q}} \cdot \delta \dot{q}
+ = \frac{d}{dt} \left( \frac{\partial L}{\partial \dot{q}} \cdot \delta q \right)
+ - \left( \frac{d}{dt} \frac{\partial L}{\partial \dot{q}} \right) \cdot \delta q .
+$$
 
-Equation [](#chapter02-eq-principle) establishes the forced variational
-principle for Part I, yet we still must derive momentum and energy
-conservation from it. In [Chapter 3](chapter03.md), replacing the action
-integral $S$ by a sum and the virtual-work integral by a discrete force
-pairing turns [](#chapter02-eq-principle) into the discrete variational
-principle. First, Section 3 uses the boundary term of
-[](#chapter02-eq-variation) to derive momentum and energy balance by
-steps that the discrete action $S_d$ can repeat.
+Integrating from $t_0$ to $t_1$ turns the total time derivative into the
+boundary term $\big[\frac{\partial L}{\partial \dot{q}} \cdot \delta q\big]_{t_0}^{t_1}$
+and groups the remaining terms into [](#chapter02-eq-variation).
+:::
+
+With fixed endpoints, the first variation formula turns the left-hand side of
+[](#chapter02-eq-principle) into a single integral:
+
+(chapter02-eq-residual)=
+$$
+\delta S[q] + \int_{t_0}^{t_1} f \cdot \delta q\, dt
+ = \int_{t_0}^{t_1} \left( \frac{\partial L}{\partial q}
+ - \frac{d}{dt} \frac{\partial L}{\partial \dot{q}} + f \right)
+ \cdot \delta q\, dt .
+$$
+
+The parenthesis is zero exactly when Lagrange's equations
+[](#chapter01-eq-lagrange-vec) hold. Both directions of the equivalence follow:
+
+- **Lagrange's equations imply the principle.** If the parenthesis is zero at
+  every instant, the integral is zero for every $\delta q$, which is
+  [](#chapter02-eq-principle).
+- **The principle implies Lagrange's equations.** Suppose the integral is zero
+  for every $\delta q$, but some component of the parenthesis is positive at
+  an interior instant. By continuity, it stays positive on a short interval
+  around that instant. Choosing a smooth $\delta q$ that is positive in that
+  component inside the interval, and zero everywhere else, makes the integral
+  positive, which is a contradiction. The same argument excludes negative
+  values, so the parenthesis is zero at every instant.
+
+### 2.3 Coordinate invariance
+
+The Lagrange-d'Alembert principle [](#chapter02-eq-principle) keeps the same
+form under any smooth change of coordinates (proof in the dropdown below). The
+reason is that the action integral $S$ and the virtual work are scalars, whose
+values do not depend on the coordinates. By the equivalence of Section 2.2,
+Lagrange's equations keep their form too. A simulator can therefore accept any
+Lagrangian $L(q, \dot{q})$ and generalized non-conservative force $f$ without
+knowing what the coordinates $q$ represent.
+
+:::{dropdown} Proof of coordinate invariance
+Let $q = \varphi(r)$ be any smooth change of coordinates and let
+$D\varphi(r)$ denote its Jacobian matrix at $r$, so velocities and variations
+transform as $\dot{q} = D\varphi(r)\, \dot{r}$ and
+$\delta q = D\varphi(r)\, \delta r$. Defining the transformed Lagrangian
+$\tilde{L}(r, \dot{r}) = L\big(\varphi(r), D\varphi(r)\, \dot{r}\big)$ and
+force $\tilde{f} = D\varphi(r)^\top f$ preserves both the action integral $S$
+and the virtual work:
+
+$$
+\tilde{f} \cdot \delta r
+ = \big( D\varphi(r)^\top f \big) \cdot \delta r
+ = f \cdot D\varphi(r)\, \delta r
+ = f \cdot \delta q .
+$$
+
+Hence [](#chapter02-eq-principle) holds in $r$ if and only if it holds in $q$,
+and $r(t)$ satisfies [](#chapter01-eq-lagrange-vec) with $\tilde{L}$ and $\tilde{f}$
+[\[6\]](#ch02-goldstein2002).
+:::
+
+### 2.4 Momentum balance for non-conservative forces
+
+Under non-conservative forces, momentum is not conserved in general yet may stay
+conserved along specific directions. Keeping the endpoints free in
+[](#chapter02-eq-dalembert-int) instead of fixing them leaves the boundary term
+nonzero and yields the **momentum balance**, an equation that tracks how
+momentum changes along a given direction:
+
+(chapter02-eq-forced-momentum)=
+$$
+\underbrace{\Big[ \sum_i m_i \dot{x}_i \cdot \delta x_i
+ \Big]_{t_0}^{t_1}}_{\text{change of momentum along } \delta x}
+ = \underbrace{\delta S[q]}_{\text{as in Section 1}}
+ + \underbrace{\int_{t_0}^{t_1} f \cdot \delta q\, dt}_{\text{work of motors
+   and friction}} .
+$$
+
+Momentum along a variation is conserved whenever $\delta S$ and the work of $f$
+both vanish. The bracket is the momentum at $t_1$ minus that at $t_0$. When
+$f = 0$, this balance reduces to [](#chapter02-eq-action-momentum) of Section 1.
+For a floating robot shifted sideways, $T$ and $V$ stay unchanged, so
+$\delta S = \int_{t_0}^{t_1} (\delta T - \delta V)\, dt = 0$. Because every
+joint angle also stays unchanged, the joint motors do no virtual work
+($\int_{t_0}^{t_1} f \cdot \delta q\, dt = 0$), and the sideways momentum is
+conserved even while the motors run. On a floor, friction does work along that
+shift ($\int_{t_0}^{t_1} f \cdot \delta q\, dt \neq 0$) and changes the
+sideways momentum. Section 3 rewrites this balance in generalized coordinates
+$q$ and identifies which variations make $\delta S = 0$.
 
 ## 3. Conservation of momentum and energy
 
-Section 1 found momentum conservation in particle positions without
-non-conservative forces, yet a simulator works in coordinates $q$ with
-motors and friction. Section 2 supplied both, but fixed the endpoints and
-so dropped the boundary term of [](#chapter02-eq-variation). In this
-section, we restore that term to derive how momentum and energy change in
-any coordinates.
+The momentum balance [](#chapter02-eq-forced-momentum) still depends on particle
+momenta $m_i \dot{x}_i$, leaves conserved directions unspecified and omits
+energy. A simulator works in generalized coordinates $q$ without
+tracking individual particles, needs a systematic rule for which variations make
+$\delta S = 0$, and must also track energy.
 
-A physical simulator must respect two conservation laws, both of which
-follow from [](#chapter02-eq-variation) and its boundary term:
+This section fills all three gaps by deriving balance equations that track
+momentum and energy in arbitrary coordinates $q$ from [](#chapter02-eq-variation):
 
 | Quantity | Changes by | Conserved when |
 |---|---|---|
-| Momentum along a symmetry | work of non-conservative forces along that symmetry | the Lagrangian is invariant and those forces do zero work |
-| Mechanical energy | power of non-conservative forces | the Lagrangian has no explicit time dependence and $f = 0$ |
+| Momentum along a transformation leaving $L$ unchanged | work of non-conservative forces along that transformation | those forces do zero work |
+| Mechanical energy | power of non-conservative forces | $L$ has no explicit time dependence and $f = 0$ |
 
-Below, we deliver these two laws in three steps: we identify conjugate
-momentum as an endpoint derivative of the action integral $S$, use that
-boundary term to prove Noether's momentum balance for any symmetry of $L$, and
-derive the energy balance for any time-independent Lagrangian. Readers who
+We deliver these laws in three steps: Section 3.1 rewrites momentum in
+coordinates $q$ via endpoint derivatives of $S$, Section 3.2 identifies the
+transformations that leave $L$ unchanged (Noether's theorem), and Section 3.3
+derives energy balance when $L$ has no explicit time dependence. Readers who
 already know conjugate momentum, Noether's theorem and energy balance in
 Lagrangian mechanics can skip to Section 4.
 
@@ -766,7 +871,7 @@ $$
  \cdot \delta q \right]_{t_0}^{t_1} .
 $$
 
-With $f = 0$, the Euler-Lagrange equations [](#chapter02-eq-el) make the
+With $f = 0$, the Euler-Lagrange equations [](#chapter01-eq-lagrange-vec) make the
 integrand of [](#chapter02-eq-variation) identically zero. What remains is
 the boundary pairing of $\frac{\partial L}{\partial \dot{q}}$ with
 $\delta q$ at $t_0$ and $t_1$.
@@ -811,7 +916,7 @@ the discrete theory in [Chapter 3](chapter03.md) defines discrete momentum
 by taking the exact same endpoint derivatives of the discrete Lagrangian
 $L_d(q_k, q_{k+1})$.
 
-Rewriting [](#chapter02-eq-el) in terms of conjugate momentum separates
+Rewriting [](#chapter01-eq-lagrange-vec) in terms of conjugate momentum separates
 physical forces from coordinate curvature:
 
 (chapter02-eq-pdot)=
@@ -882,8 +987,8 @@ $V(x^2 + y^2)$ is invariant under rotations about the origin, whose
 generator is $\xi(x, y) = (-y, x)$.
 
 Varying a solution along the symmetry generator $\xi(q)$ delivers the
-integral form of **Noether's theorem** from the boundary term of
-[](#chapter02-eq-variation):
+integral form of **Noether's theorem** from the momentum balance
+[](#chapter02-eq-forced-momentum):
 
 (chapter02-eq-noether-int)=
 $$
@@ -894,10 +999,11 @@ $$
 Because [](#chapter02-eq-symmetry) keeps $L$ constant along the family of
 paths $\Phi_s(q(t))$, the action integral $S[\Phi_s(q)]$ does not depend on $s$,
 so its first-order change $\delta S$ is zero for $\delta q(t) = \xi(q(t))$.
-Substituting $\frac{\partial L}{\partial q} - \dot{p} = -f$ from
-[](#chapter02-eq-el) into [](#chapter02-eq-variation) therefore gives $0 =
--\int_{t_0}^{t_1} f \cdot \xi(q)\, dt + [p \cdot \xi(q)]_{t_0}^{t_1}$,
-which rearranges immediately into [](#chapter02-eq-noether-int). The
+Setting $\delta S = 0$ and $\delta q = \xi(q)$ in the first variation formula
+[](#chapter02-eq-variation) along a solution of [](#chapter01-eq-lagrange-vec)
+gives [](#chapter02-eq-noether-int), which is the momentum balance
+[](#chapter02-eq-forced-momentum) written in coordinates $q$ using
+[](#chapter02-eq-momentum). The
 endpoints of $\delta q = \xi(q)$ do **NOT** vanish; that nonzero boundary
 term is what produces the momentum balance.
 
@@ -935,7 +1041,7 @@ $E = p \cdot \dot{q} - L$, we extend energy balance to any
 time-independent Lagrangian in arbitrary coordinates and show that $E$
 changes only by the power of non-conservative forces.
 
-Along any solution of [](#chapter02-eq-el), the mechanical energy $E$
+Along any solution of [](#chapter01-eq-lagrange-vec), the mechanical energy $E$
 changes solely by the power of non-conservative forces:
 
 (chapter02-eq-energy)=
@@ -947,7 +1053,7 @@ Differentiating $E$ in time gives $\frac{dE}{dt} = \dot{p} \cdot \dot{q} +
 p \cdot \ddot{q} - \frac{\partial L}{\partial q} \cdot \dot{q} -
 \frac{\partial L}{\partial \dot{q}} \cdot \ddot{q}$. The second and fourth
 terms cancel by [](#chapter02-eq-momentum), and substituting $\dot{p} -
-\frac{\partial L}{\partial q} = f$ from [](#chapter02-eq-el) leaves
+\frac{\partial L}{\partial q} = f$ from [](#chapter01-eq-lagrange-vec) leaves
 $f \cdot \dot{q}$. When $f = 0$, conservative forces only transfer energy
 between $T$ and $V$ and total energy stays constant; motors add energy when
 $f \cdot \dot{q} > 0$, while friction and damping remove it when $f \cdot
@@ -968,7 +1074,7 @@ $$
 Differentiating the right-hand side at $\varepsilon = 0$ gives
 $[L]_{t_0}^{t_1}$. Differentiating the left-hand side uses the variation
 $\delta q = \dot{q}$ in [](#chapter02-eq-variation), which along a solution
-of [](#chapter02-eq-el) equals $-\int_{t_0}^{t_1} f \cdot \dot{q}\, dt +
+of [](#chapter01-eq-lagrange-vec) equals $-\int_{t_0}^{t_1} f \cdot \dot{q}\, dt +
 [p \cdot \dot{q}]_{t_0}^{t_1}$. Equating the two derivatives yields
 
 $$
@@ -1030,13 +1136,22 @@ integral that [Chapter 3](chapter03.md) can discretize directly:
 
 5. **The Lagrange-d'Alembert principle.** Adding the virtual work of
    non-conservative forces $f$ (motors, damping and friction) to $\delta S$
-   extends Hamilton's principle ([](#chapter02-eq-principle)) and recovers the
-   forced Euler-Lagrange equations [](#chapter01-eq-lagrange-vec):
+   extends Hamilton's principle ([](#chapter02-eq-principle)). The result is
+   equivalent to Lagrange's equations [](#chapter01-eq-lagrange-vec):
 
    $$
    \delta S[q] + \int_{t_0}^{t_1} f \cdot \delta q\, dt = 0
    \qquad \text{for every variation } \delta q(t)
    \text{ with } \delta q(t_0) = \delta q(t_1) = 0 .
+   $$
+
+   Letting the endpoints of the true motion move gives the momentum balance
+   ([](#chapter02-eq-forced-momentum)), which conserves momentum along any
+   variation where $\delta S = 0$ and $f$ does no virtual work:
+
+   $$
+   \Big[ \sum_i m_i \dot{x}_i \cdot \delta x_i \Big]_{t_0}^{t_1}
+    = \delta S[q] + \int_{t_0}^{t_1} f \cdot \delta q\, dt .
    $$
 
 6. **Conjugate momentum, Noether's theorem and energy balance.** Keeping the

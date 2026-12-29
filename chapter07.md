@@ -42,7 +42,7 @@ The second joint angle $q^2$ is measured relative to the first rod.
 
 Two non-symplectic integrators that discretize the Euler-Lagrange
 equations directly serve as baselines. Both advance configuration and
-velocity using the acceleration defined by [](#chapter02-eq-el), obtained
+velocity using the acceleration defined by [](#chapter01-eq-lagrange-vec), obtained
 from the Lagrangian by automatic differentiation. Explicit Euler has order
 one, whereas classical Runge-Kutta has order four and evaluates the
 acceleration four times per step. Neither method is symplectic.
