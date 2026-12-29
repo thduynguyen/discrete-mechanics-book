@@ -837,16 +837,28 @@ tracking individual particles, needs a systematic rule for which variations make
 $\delta S = 0$, and must also track energy.
 
 This section fills all three gaps by deriving balance equations that track
-momentum and energy in arbitrary coordinates $q$ from [](#chapter02-eq-variation):
+momentum and energy changes in arbitrary coordinates $q$ from
+[](#chapter02-eq-variation):
 
 | Quantity | Changes by | Conserved when |
 |---|---|---|
-| Momentum along a transformation leaving $L$ unchanged | work of non-conservative forces along that transformation | those forces do zero work |
-| Mechanical energy | power of non-conservative forces | $L$ has no explicit time dependence and $f = 0$ |
+| Momentum along a direction leaving $L$ unchanged | work of non-conservative forces $f$ along that direction | $f$ does zero work along that direction |
+| Energy | power $f \cdot \dot{q}$ of non-conservative forces $f$[^ch02-power] | $L$ has no explicit time dependence and $f = 0$ |
+
+[^ch02-power]: The **power** of a force is the rate at which it does work
+    (transfers energy per unit time), $P = f \cdot \dot{q}$. Over a tiny time
+    $dt$, the system moves by $dq = \dot{q}\, dt$, so the force does work
+    $dW = f \cdot dq = (f \cdot \dot{q})\, dt$; dividing by $dt$ gives power:
+
+    - $f \cdot \dot{q} > 0$: a motor pushing in the direction of motion adds
+      energy.
+    - $f \cdot \dot{q} < 0$: friction or damping opposing motion removes energy.
+    - $f \cdot \dot{q} = 0$: a force perpendicular to velocity (or $f = 0$) does
+      no work and leaves energy unchanged.
 
 We deliver these laws in three steps: Section 3.1 rewrites momentum in
 coordinates $q$ via endpoint derivatives of $S$, Section 3.2 identifies the
-transformations that leave $L$ unchanged (Noether's theorem), and Section 3.3
+directions that leave $L$ unchanged (Noether's theorem), and Section 3.3
 derives energy balance when $L$ has no explicit time dependence. Readers who
 already know conjugate momentum, Noether's theorem and energy balance in
 Lagrangian mechanics can skip to Section 4.
@@ -1041,7 +1053,7 @@ $E = p \cdot \dot{q} - L$, we extend energy balance to any
 time-independent Lagrangian in arbitrary coordinates and show that $E$
 changes only by the power of non-conservative forces.
 
-Along any solution of [](#chapter01-eq-lagrange-vec), the mechanical energy $E$
+Along any solution of [](#chapter01-eq-lagrange-vec), the energy $E$
 changes solely by the power of non-conservative forces:
 
 (chapter02-eq-energy)=
