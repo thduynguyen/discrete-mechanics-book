@@ -865,17 +865,17 @@ Lagrangian mechanics can skip to Section 4.
 
 ### 3.1 Conjugate momentum and endpoint derivatives
 
-Allowing endpoints to move turns the boundary term of
-[](#chapter02-eq-variation) into a velocity-free momentum definition that
-[Chapter 3](chapter03.md) reuses. A discrete simulator stores only
-configurations $q_k$ and no continuous velocities $\dot{q}_k$, so it
-cannot evaluate $m\dot{x}$ directly. Next, we identify
-$\frac{\partial L}{\partial \dot{q}}$ as the conjugate momentum $p$ and
-show that it equals the endpoint derivatives $\partial S / \partial q_1$
-and $-\partial S / \partial q_0$ of the action integral $S$.
+To rewrite momentum in coordinates $q$ without tracking $\dot{q}$, we express
+it as the velocity derivative $p = \frac{\partial L}{\partial \dot{q}}$ of the
+Lagrangian, then as endpoint derivatives of the action integral $S$. The
+momentum balance [](#chapter02-eq-forced-momentum) uses particle momenta
+$m_i \dot{x}_i$; the first form replaces these in continuous time, and the
+second removes $\dot{q}$ altogether so [Chapter 3](chapter03.md) can define
+momentum from configurations alone. Readers who already know conjugate momentum
+can skip to Section 3.2.
 
-Along a conservative solution, the interior integral of
-[](#chapter02-eq-variation) vanishes and leaves only the boundary term:
+When the endpoints of a conservative solution are allowed to move, the first
+variation formula [](#chapter02-eq-variation) leaves only its boundary term:
 
 (chapter02-eq-boundary)=
 $$
@@ -883,29 +883,32 @@ $$
  \cdot \delta q \right]_{t_0}^{t_1} .
 $$
 
-With $f = 0$, the Euler-Lagrange equations [](#chapter01-eq-lagrange-vec) make the
-integrand of [](#chapter02-eq-variation) identically zero. What remains is
-the boundary pairing of $\frac{\partial L}{\partial \dot{q}}$ with
-$\delta q$ at $t_0$ and $t_1$.
+With $f = 0$, Lagrange's equations [](#chapter01-eq-lagrange-vec) make the
+integral in [](#chapter02-eq-variation) identically zero. Comparing this
+boundary term with [](#chapter02-eq-action-momentum) shows that
+$\frac{\partial L}{\partial \dot{q}} \cdot \delta q$ plays the exact same role
+as the particle momentum pairing $\sum_i m_i \dot{x}_i \cdot \delta x_i$.
 
-The derivative $\frac{\partial L}{\partial \dot{q}}$ appearing in that
-boundary term defines the **conjugate momentum** $p$:
+The velocity derivative $\frac{\partial L}{\partial \dot{q}}$ in that boundary
+term defines the **conjugate momentum** $p$:
 
 (chapter02-eq-momentum)=
 $$
-p = \frac{\partial L}{\partial \dot{q}}(q, \dot{q}) .
+p \triangleq \frac{\partial L}{\partial \dot{q}}(q, \dot{q}) .
 $$
 
-In Cartesian coordinates with $L = \tfrac{1}{2} m \lVert \dot{x} \rVert^2 -
-V(x)$, this formula gives the linear momentum $p = m \dot{x}$. For the
-pendulum, $L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$
-gives the angular momentum $p = m \ell^2 \dot{\theta}$ about the pivot. For
-a robot arm with $T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$, it gives
+Here *conjugate* means paired: each component $p_j = \frac{\partial L}{\partial
+\dot{q}^j}$ is the momentum paired with coordinate $q^j$ in the dot product
+$p \cdot \delta q$. In Cartesian coordinates with
+$L = \tfrac{1}{2} m \lVert \dot{x} \rVert^2 - V(x)$, this formula gives the
+linear momentum $p = m \dot{x}$. For the pendulum,
+$L = \tfrac{1}{2} m \ell^2 \dot{\theta}^2 + m g \ell \cos\theta$ gives the
+angular momentum $p = m \ell^2 \dot{\theta}$ about the pivot. For a robot arm
+with $T = \tfrac{1}{2}\, \dot{q}^\top M(q)\, \dot{q}$, it gives
 $p = M(q)\, \dot{q}$.
 
-Viewed as a function of endpoint configurations, the action integral $S$ of a
-conservative solution has partial derivatives equal to the endpoint
-momenta:
+Viewing the action integral $S$ of a conservative solution as a function of its
+endpoints turns [](#chapter02-eq-boundary) into a velocity-free formula for $p$:
 
 (chapter02-eq-endpoints)=
 $$
@@ -923,13 +926,13 @@ solution, and [](#chapter02-eq-boundary) becomes $\delta S = p(t_1) \cdot
 constant velocity $v = (x_1 - x_0)/(t_1 - t_0)$, the action integral is
 $S(x_0, x_1) = \tfrac{1}{2} m (x_1 - x_0)^2 / (t_1 - t_0)$, and differentiating
 gives $\partial S/\partial x_1 = m v$ and $\partial S/\partial x_0 = -m v$.
-Because a discrete path stores only configurations $q_k$ and no velocities,
-the discrete theory in [Chapter 3](chapter03.md) defines discrete momentum
-by taking the exact same endpoint derivatives of the discrete Lagrangian
-$L_d(q_k, q_{k+1})$.
+Unlike standard ODE solvers that step $(q_k, \dot{q}_k)$ forward, a variational
+integrator in [Chapter 3](chapter03.md) approximates $S(q_0, q_1)$ by a
+discrete Lagrangian $L_d(q_k, q_{k+1})$ depending only on configurations, and
+defines discrete momentum by taking these exact same endpoint derivatives.
 
-Rewriting [](#chapter01-eq-lagrange-vec) in terms of conjugate momentum separates
-physical forces from coordinate curvature:
+Rewriting Lagrange's equations [](#chapter01-eq-lagrange-vec) in terms of $p$
+separates physical forces from coordinate curvature:
 
 (chapter02-eq-pdot)=
 $$
